@@ -1,0 +1,111 @@
+// UAP Report — Banco de dados da ufologia
+// Database: Supabase (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL") // use para migrations; opcional se DATABASE_URL já for conexão direta
+}
+
+// Tipos de fenômeno
+enum PhenomenonType {
+  nave
+  luz_no_ceu
+  criatura
+  abducao
+  radar_militar
+  video_foto
+}
+
+// Ambiente do avistamento
+enum EnvironmentType {
+  urbano
+  rural
+  militar
+  oceano
+}
+
+// Tipo de credibilidade da testemunha/evidência
+enum CredibilityType {
+  testemunha_civil
+  piloto
+  militar
+  radar
+}
+
+model Case {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  summary     String?  // resumo para SEO e cards
+  latitude    Float
+  longitude   Float
+  locationName String? // ex: "Varginha, MG"
+  country     String   @default("BR")
+
+  // Data do evento (pode ser aproximada)
+  date        DateTime @db.Date
+  datePrecision String? // "exact" | "month" | "year"
+  year        Int      // para filtro no mapa
+
+  phenomenonType  PhenomenonType
+  environmentType EnvironmentType
+  credibilityType CredibilityType
+
+  // Score de confiabilidade (0–10). Lógica de cálculo depois.
+  credibilityScore Float?
+
+  // Conteúdo (gerado por IA ou manual)
+  // Seções opcionais: um único JSON; chaves ausentes = seção não se aplica ao caso.
+  // Chaves conhecidas: relato, linha_do_tempo, testemunhos, evidencias, explicacoes_ceticas, impacto_cultural, analise, links_externos
+  sections        Json?    // ver types/case-sections.ts
+  // Tags livres para filtros futuros (ex: "operacao_prato", "documento_liberado")
+  tags            String[] @default([]) // PostgreSQL: text[]
+
+  // Contagem para score futuro
+  witnessCount Int      @default(0)
+  hasOfficialInvestigation Boolean @default(false)
+  hasRadarData Boolean  @default(false)
+  hasPhotoVideo Boolean @default(false)
+
+  publishedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sources   Source[]
+  documents Document[]
+  photos    Photo[]
+}
+
+model Source {
+  id        String   @id @default(cuid())
+  caseId    String
+  case      Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  url       String
+  title     String?
+  accessedAt DateTime @default(now())
+  snippet   String?  // trecho usado na citação
+}
+
+model Document {
+  id       String @id @default(cuid())
+  caseId   String
+  case     Case   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  title    String
+  url      String // link externo ou path para arquivo
+  type     String? // "pdf" | "link" | "official"
+}
+
+model Photo {
+  id       String  @id @default(cuid())
+  caseId   String
+  case     Case    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  url      String
+  alt      String?
+  caption  String?
+  order    Int     @default(0)
+}
