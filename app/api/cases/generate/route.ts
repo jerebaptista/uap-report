@@ -15,13 +15,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const { report, tavilyResultsCount } = await generateCaseReport({
-      nomeCaso: nomeCaso.trim(),
-      data: body.data as string | undefined,
-      local: body.local as string | undefined,
-    });
+    const { report, tavilyResultsCount, images, youtubeVideos, spotifyPodcasts } =
+      await generateCaseReport({
+        nomeCaso: nomeCaso.trim(),
+        data: body.data as string | undefined,
+        local: body.local as string | undefined,
+        maxReferencias: body.maxReferencias === true,
+        relatorioCompleto: body.relatorioCompleto === true,
+      });
 
-    const { caseId, slug } = await saveCaseReport(report);
+    const { caseId, slug } = await saveCaseReport(report, {
+      images,
+      youtubeVideos,
+      spotifyPodcasts,
+    });
 
     return NextResponse.json({
       ok: true,

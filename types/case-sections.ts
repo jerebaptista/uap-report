@@ -4,14 +4,51 @@
  * Novas seções = adicionar nova chave aqui e no prompt/UI (sem migration).
  */
 
+export type MediaType = "youtube" | "photo" | "spotify";
+
+export interface TimelineMediaItem {
+  url: string;
+  type: MediaType;
+  title?: string;
+}
+
 export interface TimelineItem {
   date: string;
   description: string;
+  /** Vídeos/fotos que mostram ou embasam este evento (ex.: reportagem do Fantástico) */
+  media?: TimelineMediaItem[];
+}
+
+export interface MediaEmbasamentoItem {
+  /** Ex.: "Reportagem Fantástico", "Depoimento do coronel X" */
+  label: string;
+  url: string;
+  type: MediaType;
+  title?: string;
+  /** Trecho do relato que esta mídia embasa */
+  snippet?: string;
 }
 
 export interface ExternalLink {
   title: string;
   url: string;
+}
+
+export interface YouTubeVideoItem {
+  url: string;
+  title: string;
+  channelTitle: string;
+  viewCount: number;
+  publishedAt: string;
+  duration: string;
+}
+
+export interface SpotifyEpisodeItem {
+  url: string;
+  title: string;
+  showName: string;
+  durationFormatted: string;
+  releaseDate: string;
 }
 
 export interface CaseSections {
@@ -31,6 +68,14 @@ export interface CaseSections {
   analise?: string;
   /** Links externos recomendados */
   links_externos?: ExternalLink[];
+  /** Vídeos do YouTube (mais views, recentes, longos) */
+  youtube_videos?: YouTubeVideoItem[];
+  /** Episódios de podcast no Spotify (recentes, longos) */
+  spotify_podcasts?: SpotifyEpisodeItem[];
+  /** Mídia que embasa trechos do relato: testemunho → vídeo do depoimento; reportagem → link; etc. */
+  midia_embasamento?: MediaEmbasamentoItem[];
+  /** Pessoas envolvidas (nome e papel) para exibição; ufólogos também ficam em CaseUfologist */
+  pessoas_envolvidas?: { name: string; role: string }[];
 }
 
 /** Chaves conhecidas para iterar na UI (ordem de exibição) */
@@ -42,7 +87,11 @@ export const SECTION_KEYS: (keyof CaseSections)[] = [
   "explicacoes_ceticas",
   "impacto_cultural",
   "analise",
+  "pessoas_envolvidas",
+  "midia_embasamento",
   "links_externos",
+  "youtube_videos",
+  "spotify_podcasts",
 ];
 
 /**
@@ -71,5 +120,20 @@ export const SECTION_LABELS: Record<keyof CaseSections, string> = {
   explicacoes_ceticas: "Explicações céticas",
   impacto_cultural: "Impacto cultural",
   analise: "Análise",
+  midia_embasamento: "Mídia que embasa o relato",
   links_externos: "Links externos",
+  youtube_videos: "Vídeos (YouTube)",
+  spotify_podcasts: "Podcasts (Spotify)",
+  pessoas_envolvidas: "Ufólogos e envolvidos",
+};
+
+/** Categorias de foto para agrupar na UI */
+export const PHOTO_CATEGORY_LABELS: Record<string, string> = {
+  testemunha: "Testemunhas",
+  evidencia: "Evidências",
+  militar: "Militares",
+  jornalista: "Jornalistas",
+  ufologo: "Ufólogos",
+  documento: "Documentos",
+  outro: "Outras imagens",
 };

@@ -19,9 +19,37 @@ export type CredibilityType =
   | "militar"
   | "radar";
 
+export type MediaType = "youtube" | "photo" | "spotify";
+
+export interface TimelineMediaItem {
+  url: string;
+  type: MediaType;
+  title?: string;
+}
+
 export interface TimelineItem {
   date: string; // "1996-01-20" ou "Janeiro de 1996"
   description: string;
+  media?: TimelineMediaItem[];
+}
+
+export interface MediaEmbasamentoItem {
+  label: string;
+  url: string;
+  type: MediaType;
+  title?: string;
+  snippet?: string;
+}
+
+export interface InvolvedPerson {
+  name: string;
+  role: string; // "ufólogo", "militar", "jornalista", "testemunha", etc.
+}
+
+export interface CategorizedImage {
+  url: string;
+  category: "testemunha" | "evidencia" | "militar" | "jornalista" | "ufologo" | "documento" | "outro";
+  label?: string;
 }
 
 export interface ExternalLink {
@@ -61,4 +89,10 @@ export interface CaseReportFromAI {
   linksExternos: ExternalLink[];
   /** Única seção opcional */
   impactoCultural?: string;
+  /** Pessoas envolvidas no caso (ufólogos, militares, jornalistas, testemunhas) */
+  involvedPeople?: InvolvedPerson[];
+  /** Mídia que embasa trechos do relato (vídeo do depoimento, reportagem, etc.) */
+  midiaEmbasamento?: MediaEmbasamentoItem[];
+  /** Imagens categorizadas (só quando há IMAGENS na busca); URL deve bater com as listadas nas fontes */
+  imagensCategorizadas?: CategorizedImage[];
 }

@@ -79,6 +79,27 @@ model Case {
   sources   Source[]
   documents Document[]
   photos    Photo[]
+  caseUfologists CaseUfologist[]
+}
+
+model Ufologist {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  bio       String?
+  imageUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cases     CaseUfologist[]
+}
+
+model CaseUfologist {
+  caseId      String
+  ufologistId String
+  role        String?  // "ufólogo", "militar", "jornalista", "testemunha", etc.
+  case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  ufologist   Ufologist @relation(fields: [ufologistId], references: [id], onDelete: Cascade)
+  @@id([caseId, ufologistId])
 }
 
 model Source {
@@ -107,5 +128,9 @@ model Photo {
   url      String
   alt      String?
   caption  String?
+  /** testemunha | evidencia | militar | jornalista | ufologo | documento | outro */
+  category String?
+  /** Ex.: "Coronel X", "Objeto encontrado no local" */
+  label    String?
   order    Int     @default(0)
 }
