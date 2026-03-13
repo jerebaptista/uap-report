@@ -1,435 +1,405 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import Link from "next/link";
-import { prisma } from "@/lib/db";
-import type {
-  CaseSections,
-  TimelineItem,
-  TimelineMediaItem,
-  ExternalLink,
-  YouTubeVideoItem,
-  SpotifyEpisodeItem,
-  MediaEmbasamentoItem,
-} from "@/types/case-sections";
-import { SECTION_KEYS, SECTION_LABELS, PHOTO_CATEGORY_LABELS } from "@/types/case-sections";
-import {
-  PHENOMENON_LABELS,
-  ENVIRONMENT_LABELS,
-  CREDIBILITY_LABELS,
-} from "@/types/index";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import Image from "next/image";
+import { getCaseBySlug } from "./data";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
 
-function MediaLink({ item }: { item: TimelineMediaItem }) {
-  const videoId = item.type === "youtube" ? item.url.match(/(?:v=|\/embed\/)([a-zA-Z0-9_-]{11})/)?.[1] : null;
-  return (
-    <a
-      href={item.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-2 rounded border bg-muted/30 px-2 py-1.5 text-sm hover:bg-muted/60 transition"
-    >
-      {videoId && (
-        <img
-          src={`https://img.youtube.com/vi/${videoId}/default.jpg`}
-          alt=""
-          className="h-8 w-12 rounded object-cover shrink-0"
-        />
-      )}
-      <span className="line-clamp-1 min-w-0">{item.title ?? (item.type === "youtube" ? "Vídeo" : item.type === "spotify" ? "Podcast" : "Link")}</span>
-    </a>
-  );
+const MONTHS: Record<number, string> = {
+  1: "janeiro", 2: "fevereiro", 3: "março", 4: "abril", 5: "maio", 6: "junho",
+  7: "julho", 8: "agosto", 9: "setembro", 10: "outubro", 11: "novembro", 12: "dezembro",
+};
+
+const BR_STATE_NAMES: Record<string, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará",
+  DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão",
+  MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará",
+  PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro",
+  RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
+  SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
+
+const OCCUPATION_LABELS: Record<string, string> = {
+  testemunha: "Testemunha",
+  militar: "Militar",
+  ufologo: "Ufólogo",
+  jornalista: "Jornalista",
+  pesquisador: "Pesquisador",
+  outro: "Envolvido",
+};
+
+function formatLocationDisplay(locationName: string | null): string {
+  if (!locationName?.trim()) return "";
+  const s = locationName.trim();
+  const parts = s.split(",").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0) return s;
+  const lastPart = parts[parts.length - 1];
+  let city: string;
+  let uf: string;
+  if (lastPart.includes(" - ")) {
+    const [c, u] = lastPart.split(" - ").map((x) => x.trim());
+    city = c ?? "";
+    uf = (u ?? "").toUpperCase();
+  } else {
+    uf = lastPart.toUpperCase();
+    city = parts.length >= 2 ? parts[parts.length - 2] : "";
+  }
+  const stateName = BR_STATE_NAMES[uf];
+  if (stateName) return city ? `${city}, ${stateName}` : stateName;
+  return s;
 }
 
-/** Renderiza texto longo com parágrafos e quebras de linha */
-function ProseText({ text }: { text: string }) {
+function formatCaseDate(date: Date | string, precision?: string | null): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  if (precision === "year" || !precision) return String(y);
+  if (precision === "month") return `${MONTHS[m]} de ${y}`;
+  const day = d.getDate();
+  return `${day} de ${MONTHS[m]} de ${y}`;
+}
+
+/** Renderiza relato com text-xl; linhas "h2. Título" viram <h2>. */
+function RelatoContent({ text }: { text: string }) {
   if (text == null || typeof text !== "string") return null;
   const trimmed = text.trim();
   if (!trimmed) return null;
-  const paragraphs = trimmed.split(/\n\n+/).filter(Boolean);
-  if (paragraphs.length === 0) return null;
+  const blocks = trimmed.split(/\n\n+/).filter(Boolean);
+  if (blocks.length === 0) return null;
   return (
-    <div className="prose prose-neutral dark:prose-invert max-w-none">
-      {paragraphs.map((p, i) => (
-        <p key={i} className="whitespace-pre-line">
-          {p}
-        </p>
-      ))}
+    <div className="prose prose-neutral dark:prose-invert max-w-none text-xl">
+      {blocks.map((block, i) => {
+        const h2Match = block.match(/^h2\.\s+([\s\S]+)$/);
+        if (h2Match) {
+          return (
+            <h2 key={i} className="text-2xl font-semibold mt-8 mb-4 first:mt-0">
+              {h2Match[1].trim()}
+            </h2>
+          );
+        }
+        if (block.startsWith("- ")) {
+          const items = block.split(/\n/).filter((l) => l.startsWith("- ")).map((l) => l.replace(/^-\s+/, ""));
+          return (
+            <ul key={i} className="list-disc list-inside mb-6 space-y-1">
+              {items.map((item, j) => (
+                <li key={j}>{item}</li>
+              ))}
+            </ul>
+          );
+        }
+        if (block.includes("\n- ")) {
+          const idx = block.indexOf("\n- ");
+          const intro = block.slice(0, idx).trim();
+          const listBlock = block.slice(idx);
+          const items = listBlock.split(/\n/).filter((l) => l.startsWith("- ")).map((l) => l.replace(/^-\s+/, ""));
+          return (
+            <div key={i} className="mb-6">
+              {intro && <p className="mb-2">{intro}</p>}
+              <ul className="list-disc list-inside space-y-1">
+                {items.map((item, j) => (
+                  <li key={j}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          );
+        }
+        return (
+          <p key={i} className="whitespace-pre-line mb-6 last:mb-0">
+            {block}
+          </p>
+        );
+      })}
     </div>
   );
 }
 
+function extractYoutubeEmbedParams(url: string): { videoId: string; start?: number } | null {
+  const u = String(url);
+  const id = u.match(/(?:v=|\/embed\/)([a-zA-Z0-9_-]{11})/)?.[1];
+  if (!id) return null;
+  const tMatch = u.match(/[?&]t=(\d+)/);
+  const start = tMatch ? parseInt(tMatch[1], 10) : undefined;
+  return { videoId: id, start };
+}
+
+function spotifyEmbedUrl(episodeUrl: string): string {
+  const m = episodeUrl.match(/spotify\.com\/episode\/([a-zA-Z0-9]+)/);
+  if (!m) return episodeUrl;
+  return `https://open.spotify.com/embed/episode/${m[1]}`;
+}
+
+function faviconUrl(url: string): string {
+  try {
+    const host = new URL(url).hostname;
+    return `https://www.google.com/s2/favicons?domain=${host}&sz=32`;
+  } catch {
+    return "";
+  }
+}
+
 export default async function CasePage({ params }: Props) {
   const { slug } = await params;
-  const where = { slug, publishedAt: { not: null } } as const;
-  const includeBase = { sources: true, documents: true, photos: true } as const;
-
-  type CaseWithRelations = Awaited<
-    ReturnType<
-      typeof prisma.case.findUnique<{
-        where: typeof where;
-        include: typeof includeBase & { caseUfologists: { include: { ufologist: true } } };
-      }>
-    >
-  >;
-
-  let caseData: CaseWithRelations | null;
-
-  try {
-    caseData = await prisma.case.findUnique({
-      where,
-      include: {
-        ...includeBase,
-        caseUfologists: { include: { ufologist: true } },
-      },
-    }) as CaseWithRelations | null;
-  } catch {
-    const fallback = await prisma.case.findUnique({
-      where,
-      include: includeBase,
-    });
-    caseData = fallback
-      ? { ...fallback, caseUfologists: [] }
-      : null;
-  }
-
-  if (!caseData && slug) {
-    const found = await prisma.case.findFirst({
-      where: { slug: { contains: slug, mode: "insensitive" }, publishedAt: { not: null } },
-      select: { slug: true },
-    });
-    if (found) redirect(`/casos/${found.slug}`);
-  }
-
+  const caseData = getCaseBySlug(slug);
   if (!caseData) notFound();
 
-  const sections = (caseData.sections ?? {}) as CaseSections;
-  /** Lista unificada: pessoas em sections ou ufólogos do banco */
-  const hasPessoasInSections = (sections.pessoas_envolvidas?.length ?? 0) > 0;
-  const pessoasEnvolvidas = hasPessoasInSections
-    ? sections.pessoas_envolvidas!
-    : (caseData.caseUfologists?.map((cu) => ({ name: cu.ufologist.name, role: cu.role ?? "ufólogo" })) ?? []);
-  const hasPessoasEnvolvidas = pessoasEnvolvidas.length > 0;
-  const phenomenonLabel =
-    PHENOMENON_LABELS[caseData.phenomenonType as keyof typeof PHENOMENON_LABELS] ??
-    caseData.phenomenonType;
-  const environmentLabel =
-    ENVIRONMENT_LABELS[caseData.environmentType as keyof typeof ENVIRONMENT_LABELS] ??
-    caseData.environmentType;
-  const credibilityLabel =
-    CREDIBILITY_LABELS[caseData.credibilityType as keyof typeof CREDIBILITY_LABELS] ??
-    caseData.credibilityType;
+  const sections = caseData.sections ?? {};
+  const schemaMarkup = sections.schema_markup;
+  const dataFormatada = formatCaseDate(caseData.date, caseData.datePrecision);
+  const localDisplay = formatLocationDisplay(caseData.locationName);
+  const metaTitle = sections.seo?.meta_title ?? caseData.title;
+  const metaDescription = sections.seo?.meta_description ?? caseData.summary;
+  const topLine = [caseData.title, localDisplay, dataFormatada].filter(Boolean).join(" ∙ ");
+  const refsUnique = [
+    ...caseData.sources.map((s) => ({ url: s.url, title: s.title || s.url })),
+    ...(sections.links_externos ?? []).map((l) => ({
+      url: l?.url ?? "#",
+      title: l?.title ?? l?.label ?? "Link",
+    })),
+  ];
+  const refsByUrl = new Map(refsUnique.map((r) => [r.url, r.title]));
+  const refsList = Array.from(refsByUrl.entries()).map(([url, title]) => ({ url, title }));
+
+  const spotifyFromSection = sections.spotify_podcasts ?? [];
+  const spotifyFromMidia = (sections.midia_embasamento ?? [])
+    .filter((m) => m?.type === "spotify" && m?.url)
+    .map((m) => ({ url: m.url!, title: m.title ?? "" }));
+  const spotifyItems = spotifyFromSection.length > 0 ? spotifyFromSection : spotifyFromMidia;
+  const youtubeVideos = sections.youtube_videos ?? [];
+  const envolvidos = sections.envolvidos ?? [];
+  const heroUrl = caseData.heroImageUrl;
+  const relatoImages = sections.relatoImages ?? [];
+  const tags = sections.tags ?? [];
 
   return (
     <main className="min-h-screen bg-muted/30">
-      <div className="max-w-4xl mx-auto p-6 space-y-6">
-        <Button variant="ghost" size="sm" asChild>
-          <Link href="/" className="gap-2">
+      {schemaMarkup && Object.keys(schemaMarkup).length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaMarkup) }}
+        />
+      )}
+      <div className="mx-auto px-4 py-8 sm:px-6 space-y-12">
+        <div className="flex justify-center">
+          <Link
+            href="/casos"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          >
             <ArrowLeft className="h-4 w-4" />
-            Voltar ao mapa
+            Voltar aos casos
           </Link>
-        </Button>
+        </div>
 
-        <Card>
-          <CardHeader className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{caseData.year}</Badge>
-              {caseData.locationName && (
-                <Badge variant="outline">{caseData.locationName}</Badge>
-              )}
-              {caseData.credibilityScore != null && (
-                <Badge className="bg-primary/90">
-                  Confiabilidade: {caseData.credibilityScore.toFixed(1)}/10
-                </Badge>
-              )}
+        {/* Topo: max-w-5xl */}
+        <header className="max-w-5xl mx-auto space-y-10 text-center">
+          <p className="text-lg -mb-2 text-foreground font-normal">
+            {topLine}
+          </p>
+          <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-foreground">
+            {metaTitle}
+          </h1>
+          {metaDescription && (
+            <p className="text-xl font-normal text-muted-foreground">
+              {metaDescription}
+            </p>
+          )}
+          {heroUrl && (
+            <div className="w-full aspect-[21/9] rounded-xl overflow-hidden border bg-muted/50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={heroUrl}
+                alt={caseData.title}
+                className="w-full h-full object-cover"
+              />
             </div>
-            <CardTitle className="text-2xl md:text-3xl">{caseData.title}</CardTitle>
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="outline">{phenomenonLabel}</Badge>
-              <Badge variant="outline">{environmentLabel}</Badge>
-              <Badge variant="outline">{credibilityLabel}</Badge>
-            </div>
-            {caseData.summary && (
-              <p className="text-muted-foreground leading-relaxed pt-2">
-                {caseData.summary}
-              </p>
-            )}
-          </CardHeader>
-        </Card>
+          )}
+        </header>
 
-        {SECTION_KEYS.map((key) => {
-          const value = sections[key];
-          const isEmpty =
-            value == null ||
-            (Array.isArray(value) && value.length === 0) ||
-            (typeof value === "string" && !value.trim());
-          const isPessoasKey = key === "pessoas_envolvidas";
-          if (isEmpty && !(isPessoasKey && hasPessoasEnvolvidas)) return null;
-          return (
-            <Card key={key}>
-              <CardHeader>
-                <CardTitle className="text-lg">{SECTION_LABELS[key]}</CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0">
-                {key === "relato" && typeof value === "string" && (
-                  <ProseText text={value} />
-                )}
-                {key === "linha_do_tempo" && Array.isArray(value) && (
-                  <ul className="space-y-4">
-                    {(value as TimelineItem[]).map((item, i) => {
-                      const date = item?.date != null ? String(item.date) : "";
-                      const description = item?.description != null ? String(item.description) : "";
-                      const media = Array.isArray(item?.media) ? (item.media as TimelineMediaItem[]) : [];
-                      return (
-                        <li key={i} className="flex flex-col gap-2">
-                          <div className="flex gap-3">
-                            <span className="shrink-0 font-medium text-sm text-muted-foreground min-w-[120px]">
-                              {date}
-                            </span>
-                            <span>{description}</span>
-                          </div>
-                          {media.length > 0 ? (
-                            <div className="flex flex-wrap gap-2 mt-1 sm:pl-[120px]">
-                              {media.map((m, j) => m?.url ? (
-                                <MediaLink key={j} item={{ url: m.url, type: m.type ?? "youtube", title: m.title }} />
-                              ) : null)}
-                            </div>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                {(key === "testemunhos" ||
-                  key === "evidencias" ||
-                  key === "impacto_cultural" ||
-                  key === "analise") &&
-                  typeof value === "string" && (
-                    <ProseText text={value} />
-                  )}
-                {key === "explicacoes_ceticas" && Array.isArray(value) && (
-                  <ul className="list-disc list-inside space-y-2 text-muted-foreground">
-                    {(value as string[]).map((t, i) => (
-                      <li key={i}>{t}</li>
-                    ))}
-                  </ul>
-                )}
-                {key === "pessoas_envolvidas" && (Array.isArray(value) || hasPessoasEnvolvidas) && (
-                  <ul className="space-y-2">
-                    {(Array.isArray(value) && value.length > 0 ? value : pessoasEnvolvidas).map((p, i) => {
-                      const ufologist = caseData.caseUfologists?.find(
-                        (cu) => cu.ufologist.name === p.name
-                      )?.ufologist;
-                      return (
-                        <li key={i} className="flex flex-wrap items-center gap-2">
-                          {ufologist ? (
-                            <Link
-                              href={`/ufologos/${ufologist.slug}`}
-                              className="text-primary font-medium underline hover:no-underline"
-                            >
-                              {p.name}
-                            </Link>
-                          ) : (
-                            <span className="font-medium">{p.name}</span>
-                          )}
-                          <Badge variant="secondary" className="text-xs">
-                            {p.role}
-                          </Badge>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                {key === "midia_embasamento" && Array.isArray(value) && (
-                  <ul className="space-y-3">
-                    {(value as MediaEmbasamentoItem[]).map((m, i) => {
-                      if (!m?.url) return null;
-                      return (
-                        <li key={i} className="rounded-lg border p-3">
-                          <a
-                            href={m.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-medium text-primary underline hover:no-underline"
-                          >
-                            {m.label ?? "Link"}
-                            {m.title ? ` — ${m.title}` : ""}
-                          </a>
-                          {m.snippet && (
-                            <p className="mt-1 text-sm text-muted-foreground">&quot;{m.snippet}&quot;</p>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                {key === "links_externos" && Array.isArray(value) && (
-                  <ul className="space-y-2">
-                    {(value as ExternalLink[]).map((link, i) => (
-                      <li key={i}>
-                        <a
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary underline hover:no-underline"
-                        >
-                          {link.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {key === "youtube_videos" && Array.isArray(value) && (
-                  <ul className="space-y-4">
-                    {(value as YouTubeVideoItem[]).map((v, i) => {
-                      if (!v?.url) return null;
-                      const videoId = String(v.url).match(/(?:v=|\/embed\/)([a-zA-Z0-9_-]{11})/)?.[1];
-                      return (
-                        <li key={i}>
-                          <a
-                            href={v.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex gap-4 rounded-lg border p-3 hover:bg-muted/50 transition block"
-                          >
-                            {videoId && (
-                              <img
-                                src={`https://img.youtube.com/vi/${videoId}/mqdefault.jpg`}
-                                alt=""
-                                className="w-40 h-24 shrink-0 rounded object-cover"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <p className="font-medium line-clamp-2">{v.title ?? "Vídeo"}</p>
-                              <p className="text-sm text-muted-foreground">
-                                {v.channelTitle ?? ""}
-                                {v.viewCount != null && !Number.isNaN(Number(v.viewCount)) && ` · ${Number(v.viewCount).toLocaleString("pt-BR")} views`}
-                                {v.duration && ` · ${v.duration}`}
-                              </p>
-                            </div>
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                {key === "spotify_podcasts" && Array.isArray(value) && (
-                  <ul className="space-y-3">
-                    {(value as SpotifyEpisodeItem[]).map((p, i) => (
-                      <li key={i}>
-                        <a
-                          href={p.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex flex-col gap-0.5 rounded-lg border p-3 hover:bg-muted/50 transition block"
-                        >
-                          <span className="font-medium">{p.title}</span>
-                          <span className="text-sm text-muted-foreground">
-                            {p.showName} · {p.durationFormatted} · {p.releaseDate}
-                          </span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
-
-        {caseData.photos.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Imagens</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                Fotos de testemunhas, envolvidos, evidências e referências do caso.
-              </p>
-            </CardHeader>
-            <CardContent className="pt-0">
-              {(() => {
-                const byCategory = caseData.photos.reduce(
-                  (acc, p) => {
-                    const cat = p.category || "outro";
-                    if (!acc[cat]) acc[cat] = [];
-                    acc[cat].push(p);
-                    return acc;
-                  },
-                  {} as Record<string, typeof caseData.photos>
-                );
-                const order = ["testemunha", "ufologo", "militar", "jornalista", "evidencia", "documento", "outro"];
-                const categories = [...new Set(order.filter((c) => byCategory[c]?.length).concat(Object.keys(byCategory).filter((c) => !order.includes(c))))];
-                return (
-                  <div className="space-y-6">
-                    {categories.map((cat) => (
-                      <div key={cat}>
-                        <h4 className="mb-2 text-sm font-medium text-muted-foreground">
-                          {PHOTO_CATEGORY_LABELS[cat] ?? cat}
-                        </h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          {(byCategory[cat] ?? [])
-                            .sort((a, b) => a.order - b.order)
-                            .map((photo) => (
-                              <a
-                                key={photo.id}
-                                href={photo.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="block rounded-lg overflow-hidden border bg-muted/50 hover:opacity-90 transition"
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={photo.url}
-                                  alt={photo.alt ?? photo.caption ?? photo.label ?? "Imagem do caso"}
-                                  className="w-full h-48 object-cover"
-                                />
-                                <p className="p-2 text-sm text-muted-foreground">
-                                  {photo.label ?? photo.caption ?? photo.alt ?? "—"}
-                                </p>
-                              </a>
-                            ))}
-                        </div>
+        {/* Resto: max-w-2xl (672px) */}
+        <div className="max-w-2xl mx-auto space-y-12">
+          {/* 1. Badge CE3 + Texto do relato + Tags + Imagens */}
+          {sections.relato && (
+            <section className="space-y-8">
+              <Badge variant="secondary" className="text-sm font-normal">
+                CE3 — Encontro Imediato de Terceiro Grau
+              </Badge>
+              <RelatoContent text={sections.relato} />
+              {tags.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-sm text-muted-foreground bg-muted/50 px-2.5 py-1 rounded-md"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {relatoImages.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-6">
+                  {relatoImages.map((img, i) => (
+                    <figure key={i} className="space-y-2">
+                      <div className="rounded-lg overflow-hidden border bg-muted/30 aspect-[4/3] flex items-center justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={img.src}
+                          alt={img.caption || `Imagem ${i + 1}`}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                    ))}
-                  </div>
-                );
-              })()}
-            </CardContent>
-          </Card>
-        )}
+                      {img.caption && (
+                        <figcaption className="text-sm text-muted-foreground">
+                          {img.caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
-        {caseData.sources.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Fontes</CardTitle>
-              <p className="text-sm text-muted-foreground">
-                Referências utilizadas neste relatório.
-              </p>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <Separator className="mb-4" />
-              <ul className="space-y-2">
-                {caseData.sources.map((s) => (
-                  <li key={s.id}>
+          {/* 2. Envolvidos: avatar + nome + ocupação */}
+          {envolvidos.length > 0 && (
+            <section>
+              <h2 className="text-lg font-semibold mb-4">Envolvidos</h2>
+              <ul className="space-y-4">
+                {envolvidos.map((p, i) => (
+                  <li key={i} className="flex items-center gap-4">
+                    {p.imageUrl ? (
+                      <div className="relative w-14 h-14 rounded-full overflow-hidden bg-muted shrink-0">
+                        <Image
+                          src={p.imageUrl}
+                          alt={p.name}
+                          fill
+                          className="object-cover"
+                          sizes="56px"
+                          unoptimized={p.imageUrl.startsWith("/")}
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center text-lg font-semibold text-muted-foreground shrink-0">
+                        {p.name.split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase()}
+                      </div>
+                    )}
+                    <div>
+                      <p className="font-medium text-foreground">{p.name}</p>
+                      <p className="text-sm text-muted-foreground capitalize">
+                        {OCCUPATION_LABELS[p.occupation] ?? p.occupation}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {envolvidos.length > 0 && <Separator className="my-8" />}
+
+          {/* 3. Embed Spotify full width, sem legenda */}
+          {spotifyItems.length > 0 && (
+            <section className="w-full">
+              <iframe
+                title="Spotify"
+                src={spotifyEmbedUrl(spotifyItems[0].url)}
+                width="100%"
+                height="152"
+                allowFullScreen
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                className="border-0 rounded-lg"
+              />
+            </section>
+          )}
+
+          {/* 4. Vídeos YouTube, 2 por linha, sem legendas */}
+          {youtubeVideos.length > 0 && (
+            <section>
+              <div className="-mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {youtubeVideos.map((v, i) => {
+                  const params = v?.url ? extractYoutubeEmbedParams(v.url) : null;
+                  if (!params) return null;
+                  const embedSrc = params.start != null
+                    ? `https://www.youtube.com/embed/${params.videoId}?start=${params.start}`
+                    : `https://www.youtube.com/embed/${params.videoId}`;
+                  return (
+                    <div key={i} className="aspect-video w-full rounded-lg overflow-hidden border bg-black">
+                      <iframe
+                        title={`Vídeo ${i + 1}`}
+                        src={embedSrc}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="h-full w-full"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* 5. Referências: URL + título + ícone do site */}
+          {refsList.length > 0 && (
+            <section>
+              <h2 className="text-lg font-semibold mb-4">Referências</h2>
+              <ul className="space-y-3">
+                {refsList.map((r, i) => (
+                  <li key={i}>
                     <a
-                      href={s.url}
+                      href={r.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-primary underline hover:no-underline break-all"
+                      className="flex items-center gap-3 text-sm text-primary underline hover:no-underline"
                     >
-                      {s.title || s.url}
+                      {faviconUrl(r.url) ? (
+                        <img
+                          src={faviconUrl(r.url)}
+                          alt=""
+                          width={20}
+                          height={20}
+                          className="shrink-0 rounded"
+                        />
+                      ) : null}
+                      <span className="break-all">{r.title}</span>
                     </a>
                   </li>
                 ))}
               </ul>
-            </CardContent>
-          </Card>
-        )}
+            </section>
+          )}
+
+          {/* Posts do blog (se houver) */}
+          {caseData.blogPosts && caseData.blogPosts.length > 0 && (
+            <section className="border-t pt-8">
+              <h2 className="text-lg font-semibold mb-4">Posts do blog</h2>
+              <ul className="space-y-3">
+                {caseData.blogPosts
+                  .slice()
+                  .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
+                  .map((post) => (
+                    <li key={post.id}>
+                      <a
+                        href={post.url.startsWith("http") ? post.url : `/${post.url.replace(/^\//, "")}`}
+                        target={post.url.startsWith("http") ? "_blank" : undefined}
+                        rel={post.url.startsWith("http") ? "noopener noreferrer" : undefined}
+                        className="font-medium text-primary underline hover:no-underline"
+                      >
+                        {post.title}
+                      </a>
+                      {post.excerpt && (
+                        <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">{post.excerpt}</p>
+                      )}
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
+        </div>
       </div>
     </main>
   );
@@ -437,13 +407,12 @@ export default async function CasePage({ params }: Props) {
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const caseData = await prisma.case.findUnique({
-    where: { slug, publishedAt: { not: null } },
-    select: { title: true, summary: true },
-  });
+  const caseData = getCaseBySlug(slug);
   if (!caseData) return { title: "Caso não encontrado" };
+  const seoTitle = caseData.sections.seo?.meta_title ?? caseData.sections.seo?.title ?? caseData.title;
+  const seoDesc = caseData.sections.seo?.meta_description ?? caseData.summary;
   return {
-    title: `${caseData.title} | UAP Report`,
-    description: caseData.summary ?? undefined,
+    title: seoTitle ? `${seoTitle} | UAP Report` : `${caseData.title} | UAP Report`,
+    description: seoDesc ?? undefined,
   };
 }

@@ -60,8 +60,10 @@ export interface CaseSections {
   testemunhos?: string;
   /** Descrição das evidências (fotos, vídeos, documentos) */
   evidencias?: string;
-  /** Explicações céticas / teorias alternativas */
+  /** Explicações céticas / oficiais / principais */
   explicacoes_ceticas?: string[];
+  /** "Explicações oficiais" ou "Principais explicações" para o título da seção */
+  label_explicacoes?: string;
   /** Impacto na mídia, cultura, ufologia (omitir se não houver) */
   impacto_cultural?: string;
   /** Análise objetiva */
@@ -76,9 +78,25 @@ export interface CaseSections {
   midia_embasamento?: MediaEmbasamentoItem[];
   /** Pessoas envolvidas (nome e papel) para exibição; ufólogos também ficam em CaseUfologist */
   pessoas_envolvidas?: { name: string; role: string }[];
+  /** SEO: título, meta description, slug, keywords */
+  seo?: {
+    title: string;
+    meta_description: string;
+    slug: string;
+    keywords: string[];
+    alternative_titles?: string[];
+  };
+  /** Perguntas frequentes */
+  faq?: { question: string; answer: string }[];
+  /** Schema.org para rich snippets */
+  schema_markup?: Record<string, unknown>;
+  /** Testemunhas em destaque: nome + foto para avatar */
+  testemunhas_destaque?: { name: string; photoUrl?: string }[];
+  /** Ufólogos em destaque: nome + foto para avatar */
+  ufologos_destaque?: { name: string; photoUrl?: string }[];
 }
 
-/** Chaves conhecidas para iterar na UI (ordem de exibição) */
+/** Chaves para exibir como seções na página (seo/schema_markup ficam só em metadata) */
 export const SECTION_KEYS: (keyof CaseSections)[] = [
   "relato",
   "linha_do_tempo",
@@ -87,8 +105,11 @@ export const SECTION_KEYS: (keyof CaseSections)[] = [
   "explicacoes_ceticas",
   "impacto_cultural",
   "analise",
+  "testemunhas_destaque",
+  "ufologos_destaque",
   "pessoas_envolvidas",
   "midia_embasamento",
+  "faq",
   "links_externos",
   "youtube_videos",
   "spotify_podcasts",
@@ -118,6 +139,7 @@ export const SECTION_LABELS: Record<keyof CaseSections, string> = {
   testemunhos: "Testemunhos",
   evidencias: "Evidências",
   explicacoes_ceticas: "Explicações céticas",
+  label_explicacoes: "Explicações",
   impacto_cultural: "Impacto cultural",
   analise: "Análise",
   midia_embasamento: "Mídia que embasa o relato",
@@ -125,6 +147,11 @@ export const SECTION_LABELS: Record<keyof CaseSections, string> = {
   youtube_videos: "Vídeos (YouTube)",
   spotify_podcasts: "Podcasts (Spotify)",
   pessoas_envolvidas: "Ufólogos e envolvidos",
+  faq: "Perguntas frequentes",
+  seo: "SEO",
+  schema_markup: "Schema",
+  testemunhas_destaque: "Testemunhas",
+  ufologos_destaque: "Ufólogos",
 };
 
 /** Categorias de foto para agrupar na UI */

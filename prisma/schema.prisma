@@ -37,6 +37,14 @@ enum CredibilityType {
   radar
 }
 
+// Escala Hynek (Close Encounter)
+enum HynekScale {
+  CE_I   // avistamento noturno/luz
+  CE_II  // evidência física (marcas, interferência)
+  CE_III // contato com seres
+  CE_IV  // abdução (uso comum, não original Hynek)
+}
+
 model Case {
   id          String   @id @default(cuid())
   slug        String   @unique
@@ -44,7 +52,7 @@ model Case {
   summary     String?  // resumo para SEO e cards
   latitude    Float
   longitude   Float
-  locationName String? // ex: "Varginha, MG"
+  locationName String? // ex: "Varginha, MG" ou "Hospital Serafim Ferreira, Lins, SP"
   country     String   @default("BR")
 
   // Data do evento (pode ser aproximada)
@@ -56,15 +64,20 @@ model Case {
   environmentType EnvironmentType
   credibilityType CredibilityType
 
+  // Escala Hynek (opcional)
+  hynekScale  HynekScale?
+
+  // Categorias para filtragem (ex: avistamento, abducao, queda, contato_imediato)
+  categories  String[] @default([]) // PostgreSQL: text[]
+
   // Score de confiabilidade (0–10). Lógica de cálculo depois.
   credibilityScore Float?
 
   // Conteúdo (gerado por IA ou manual)
   // Seções opcionais: um único JSON; chaves ausentes = seção não se aplica ao caso.
-  // Chaves conhecidas: relato, linha_do_tempo, testemunhos, evidencias, explicacoes_ceticas, impacto_cultural, analise, links_externos
   sections        Json?    // ver types/case-sections.ts
-  // Tags livres para filtros futuros (ex: "operacao_prato", "documento_liberado")
-  tags            String[] @default([]) // PostgreSQL: text[]
+  // Tags livres para filtros futuros
+  tags            String[] @default([])
 
   // Contagem para score futuro
   witnessCount Int      @default(0)
@@ -80,6 +93,20 @@ model Case {
   documents Document[]
   photos    Photo[]
   caseUfologists CaseUfologist[]
+  blogPosts CaseBlogPost[]
+}
+
+// Post do blog vinculado a um caso (quando publicar, aparece no final da página do caso)
+model CaseBlogPost {
+  id          String   @id @default(cuid())
+  caseId      String
+  case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  title       String
+  slug        String   // slug do post no blog
+  url         String   // URL completa (ex: /blog/caso-maria-cintra ou link externo)
+  excerpt     String?
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
 }
 
 model Ufologist {

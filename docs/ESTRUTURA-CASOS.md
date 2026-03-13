@@ -103,3 +103,16 @@ Assim você tem **relatório padronizado** (núcleo + lista conhecida de seçõe
 
 **Nova tag (categoria livre):**
 - Basta usar uma nova string no array `tags` ao criar/editar o caso (ex.: `tags: ["operacao_prato"]`). Nada de migration.
+
+---
+
+## 6. Casos manuais (MVP)
+
+Para cadastrar casos **sem** geração por IA/Tavily, use o fluxo manual:
+
+1. **Schema:** Cada caso tem `categories` (string[]), `hynekScale` (enum CE_I–CE_IV) e relação `blogPosts` (artigos do blog vinculados ao caso).
+2. **Dados:** Crie um arquivo em `data/cases/<slug>.ts` seguindo o tipo `ManualCaseInput` (ver `types/manual-case.ts`): nome, descrição, local, lat/lon, data, escala Hynek, categorias, SEO, ufólogos, mídia (fotos, YouTube, Spotify), fontes.
+3. **Registre** o caso em `data/cases/index.ts` e em `scripts/seed-manual-case.ts` (ou use apenas o index e importe de lá no script).
+4. **Criar no banco:** `npx tsx scripts/seed-manual-case.ts <slug>` (ex.: `maria-cintra`).
+5. **Blog:** Quando houver uma postagem do blog relacionada ao caso, crie um registro em `CaseBlogPost` (caseId, title, slug, url, excerpt, publishedAt); ele aparecerá na seção "Artigos do blog" no final da página do caso.
+6. **Listagem:** A página `/casos` lista todos os casos com filtros por categoria, ano e escala Hynek.

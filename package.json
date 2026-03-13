@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "postinstall": "npx prisma generate",
-    "dev": "next dev --turbopack",
-    "build": "next build",
+    "dev": "node scripts/fix-next-manifest.js && next dev --turbopack",
+    "build": "next build && node scripts/fix-next-manifest.js",
     "start": "next start",
     "lint": "next lint",
     "db:generate": "npx prisma generate",
