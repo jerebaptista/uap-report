@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { getCaseBySlug } from "./data";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ArrowLeft } from "lucide-react";
+import { HYNEK_SCALE_LABELS } from "@/types/index";
+import type { HynekScaleType } from "@/types/index";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,7 @@ const BR_STATE_NAMES: Record<string, string> = {
 
 const OCCUPATION_LABELS: Record<string, string> = {
   testemunha: "Testemunha",
+  vitima: "Vítima",
   militar: "Militar",
   ufologo: "Ufólogo",
   jornalista: "Jornalista",
@@ -71,8 +74,14 @@ function RelatoContent({ text }: { text: string }) {
   if (!trimmed) return null;
   const blocks = trimmed.split(/\n\n+/).filter(Boolean);
   if (blocks.length === 0) return null;
+  function renderParagraph(content: string) {
+    const parts = content.split(/\*\*([^*]+)\*\*/);
+    if (parts.length <= 1) return content;
+    return parts.map((seg, k) => (k % 2 === 1 ? <strong key={k}>{seg}</strong> : seg));
+  }
+
   return (
-    <div className="prose prose-neutral dark:prose-invert max-w-none text-xl">
+    <div className="prose prose-neutral dark:prose-invert max-w-none text-lg">
       {blocks.map((block, i) => {
         const h2Match = block.match(/^h2\.\s+([\s\S]+)$/);
         if (h2Match) {
@@ -80,6 +89,22 @@ function RelatoContent({ text }: { text: string }) {
             <h2 key={i} className="text-2xl font-semibold mt-8 mb-4 first:mt-0">
               {h2Match[1].trim()}
             </h2>
+          );
+        }
+        const h3Match = block.match(/^h3\.\s+([\s\S]+)$/);
+        if (h3Match) {
+          return (
+            <h3 key={i} className="text-xl font-semibold mt-6 mb-3 first:mt-0">
+              {h3Match[1].trim()}
+            </h3>
+          );
+        }
+        const h4Match = block.match(/^h4\.\s+([\s\S]+)$/);
+        if (h4Match) {
+          return (
+            <h4 key={i} className="text-lg font-semibold mt-4 mb-2 first:mt-0">
+              {h4Match[1].trim()}
+            </h4>
           );
         }
         if (block.startsWith("- ")) {
@@ -110,7 +135,7 @@ function RelatoContent({ text }: { text: string }) {
         }
         return (
           <p key={i} className="whitespace-pre-line mb-6 last:mb-0">
-            {block}
+            {renderParagraph(block)}
           </p>
         );
       })}
@@ -176,7 +201,7 @@ export default async function CasePage({ params }: Props) {
   const tags = sections.tags ?? [];
 
   return (
-    <main className="min-h-screen bg-muted/30">
+    <div className="min-h-screen bg-muted/30">
       {schemaMarkup && Object.keys(schemaMarkup).length > 0 && (
         <script
           type="application/ld+json"
@@ -221,25 +246,15 @@ export default async function CasePage({ params }: Props) {
 
         {/* Resto: max-w-2xl (672px) */}
         <div className="max-w-2xl mx-auto space-y-12">
-          {/* 1. Badge CE3 + Texto do relato + Tags + Imagens */}
+          {/* 1. Badge escala Hynek (variável por caso) + Texto do relato + Tags + Imagens */}
           {sections.relato && (
             <section className="space-y-8">
-              <Badge variant="secondary" className="text-sm font-normal">
-                CE3 — Encontro Imediato de Terceiro Grau
-              </Badge>
-              <RelatoContent text={sections.relato} />
-              {tags.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-2">
-                  {tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="text-sm text-muted-foreground bg-muted/50 px-2.5 py-1 rounded-md"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
+              {caseData.hynekScale && HYNEK_SCALE_LABELS[caseData.hynekScale as HynekScaleType] && (
+                <Badge variant="secondary" className="text-sm font-normal">
+                  {HYNEK_SCALE_LABELS[caseData.hynekScale as HynekScaleType]}
+                </Badge>
               )}
+              <RelatoContent text={sections.relato} />
               {relatoImages.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-6">
                   {relatoImages.map((img, i) => (
@@ -271,22 +286,18 @@ export default async function CasePage({ params }: Props) {
               <ul className="space-y-4">
                 {envolvidos.map((p, i) => (
                   <li key={i} className="flex items-center gap-4">
-                    {p.imageUrl ? (
-                      <div className="relative w-14 h-14 rounded-full overflow-hidden bg-muted shrink-0">
-                        <Image
+                    <Avatar className="h-14 w-14 shrink-0">
+                      {p.imageUrl && (
+                        <AvatarImage
                           src={p.imageUrl}
                           alt={p.name}
-                          fill
                           className="object-cover"
-                          sizes="56px"
-                          unoptimized={p.imageUrl.startsWith("/")}
                         />
-                      </div>
-                    ) : (
-                      <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center text-lg font-semibold text-muted-foreground shrink-0">
+                      )}
+                      <AvatarFallback className="text-lg font-semibold text-muted-foreground">
                         {p.name.split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase()}
-                      </div>
-                    )}
+                      </AvatarFallback>
+                    </Avatar>
                     <div>
                       <p className="font-medium text-foreground">{p.name}</p>
                       <p className="text-sm text-muted-foreground capitalize">
@@ -301,26 +312,26 @@ export default async function CasePage({ params }: Props) {
 
           {envolvidos.length > 0 && <Separator className="my-8" />}
 
-          {/* 3. Embed Spotify full width, sem legenda */}
-          {spotifyItems.length > 0 && (
-            <section className="w-full">
-              <iframe
-                title="Spotify"
-                src={spotifyEmbedUrl(spotifyItems[0].url)}
-                width="100%"
-                height="152"
-                allowFullScreen
-                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                loading="lazy"
-                className="border-0 rounded-lg"
-              />
-            </section>
-          )}
-
-          {/* 4. Vídeos YouTube, 2 por linha, sem legendas */}
-          {youtubeVideos.length > 0 && (
-            <section>
-              <div className="-mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* 3. Mídia: podcasts Spotify + vídeos YouTube (gap uniforme) */}
+          {(spotifyItems.length > 0 || youtubeVideos.length > 0) && (
+            <section className="w-full space-y-6">
+              {spotifyItems.length > 0 &&
+                spotifyItems.map((item, idx) => (
+                  <div key={idx} className="w-full rounded-none bg-background">
+                    <iframe
+                      title={item.title ? `Spotify: ${item.title}` : "Spotify"}
+                      src={spotifyEmbedUrl(item.url)}
+                      width="100%"
+                      height="152"
+                      allowFullScreen
+                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                      loading="lazy"
+                      className="border-0 rounded-none"
+                    />
+                  </div>
+                ))}
+              {youtubeVideos.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 {youtubeVideos.map((v, i) => {
                   const params = v?.url ? extractYoutubeEmbedParams(v.url) : null;
                   if (!params) return null;
@@ -339,11 +350,12 @@ export default async function CasePage({ params }: Props) {
                     </div>
                   );
                 })}
-              </div>
+                </div>
+              )}
             </section>
           )}
 
-          {/* 5. Referências: URL + título + ícone do site */}
+          {/* 4. Referências: URL + título + ícone do site */}
           {refsList.length > 0 && (
             <section>
               <h2 className="text-lg font-semibold mb-4">Referências</h2>
@@ -370,6 +382,23 @@ export default async function CasePage({ params }: Props) {
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {/* 5. Metatags (tags) */}
+          {tags.length > 0 && (
+            <section>
+              <h2 className="text-lg font-semibold mb-4">Tags</h2>
+              <div className="flex flex-wrap gap-2">
+                {tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="text-sm text-muted-foreground bg-muted/50 px-2.5 py-1 rounded-md"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
             </section>
           )}
 
@@ -401,7 +430,7 @@ export default async function CasePage({ params }: Props) {
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 

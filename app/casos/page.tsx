@@ -12,19 +12,24 @@ import type { HynekScaleType, CaseCategory } from "@/types/index";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ categoria?: string; ano?: string; hynek?: string }>;
+type SearchParams = Promise<{ categoria?: string; ano?: string; hynek?: string; q?: string }>;
 
 export default async function CasosPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const categoria = params.categoria as CaseCategory | undefined;
   const ano = params.ano ? parseInt(params.ano, 10) : undefined;
   const hynek = params.hynek as HynekScaleType | undefined;
+  const query = params.q?.trim().toLowerCase() ?? "";
 
   const allCases = getAllCasesForList();
   const cases = allCases.filter((c) => {
     if (categoria && !c.categories.includes(categoria)) return false;
     if (ano !== undefined && c.year !== ano) return false;
     if (hynek && c.hynekScale !== hynek) return false;
+    if (query) {
+      const text = `${c.title ?? ""} ${c.summary ?? ""}`.toLowerCase();
+      if (!text.includes(query)) return false;
+    }
     return true;
   });
 
@@ -41,22 +46,28 @@ export default async function CasosPage({ searchParams }: { searchParams: Search
   ];
   const hynekOptions: HynekScaleType[] = ["CE_I", "CE_II", "CE_III", "CE_IV"];
 
-  function buildUrl(overrides: { categoria?: string; ano?: number | string; hynek?: string }) {
-    const q = new URLSearchParams();
-    if (overrides.categoria ?? categoria) q.set("categoria", overrides.categoria ?? categoria ?? "");
+  function buildUrl(overrides: { categoria?: string; ano?: number | string; hynek?: string; q?: string }) {
+    const sp = new URLSearchParams();
+    if (overrides.categoria ?? categoria) sp.set("categoria", overrides.categoria ?? categoria ?? "");
     const anoVal = overrides.ano ?? ano;
-    if (anoVal !== undefined) q.set("ano", String(anoVal));
-    if (overrides.hynek ?? hynek) q.set("hynek", overrides.hynek ?? hynek ?? "");
-    const s = q.toString();
+    if (anoVal !== undefined) sp.set("ano", String(anoVal));
+    if (overrides.hynek ?? hynek) sp.set("hynek", overrides.hynek ?? hynek ?? "");
+    if (overrides.q ?? query) sp.set("q", overrides.q ?? query ?? "");
+    const s = sp.toString();
     return s ? `/casos?${s}` : "/casos";
   }
 
   return (
-    <main className="min-h-screen bg-muted/30">
+    <div className="min-h-screen bg-muted/30">
       <div className="max-w-5xl mx-auto p-6 space-y-6">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Casos</h1>
           <p className="text-muted-foreground mt-1">
+            {query && (
+              <span>
+                Busca: &quot;{params.q}&quot; —{" "}
+              </span>
+            )}
             {cases.length} caso{cases.length !== 1 ? "s" : ""} catalogado{cases.length !== 1 ? "s" : ""}. Filtre por categoria, ano ou escala Hynek.
           </p>
         </div>
@@ -186,6 +197,6 @@ export default async function CasosPage({ searchParams }: { searchParams: Search
           </p>
         )}
       </div>
-    </main>
+    </div>
   );
 }

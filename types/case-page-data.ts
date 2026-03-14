@@ -90,6 +90,9 @@ export interface CasePageData {
   title: string;
   summary: string | null;
   locationName: string | null;
+  /** Lat/lon para mapa e charts. Fonte única: app/casos/[slug]/data/casos/ */
+  latitude?: number | null;
+  longitude?: number | null;
   heroImageUrl?: string | null;
   date: string;
   datePrecision: "exact" | "month" | "year";

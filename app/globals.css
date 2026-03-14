@@ -57,3 +57,219 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer components {
+  .link-text {
+    @apply text-primary no-underline hover:text-primary/90;
+  }
+}
+
+/* Atribuição Mapbox: fundo 20% opaco, texto 40% opaco */
+.mapboxgl-ctrl-attrib {
+  background: hsl(var(--background) / 0.2) !important;
+  color: hsl(var(--foreground) / 0.4) !important;
+}
+.mapboxgl-ctrl-attrib a {
+  color: hsl(var(--foreground) / 0.4) !important;
+}
+.mapboxgl-ctrl-attrib a:hover {
+  color: hsl(var(--foreground) / 0.6) !important;
+}
+
+/* Navegação Mapbox: canto direito ao meio; tema claro = fundo claro, tema escuro = fundo escuro */
+.mapboxgl-ctrl-top-right {
+  top: 50% !important;
+  right: 0.75rem !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+}
+.mapboxgl-ctrl-group {
+  background: hsl(var(--background)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1) !important;
+}
+.mapboxgl-ctrl-group button {
+  background: hsl(var(--background)) !important;
+  color: hsl(var(--foreground)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+.mapboxgl-ctrl-group button:hover {
+  background: hsl(var(--muted)) !important;
+}
+.mapboxgl-ctrl-group button + button {
+  border-top-color: hsl(var(--border)) !important;
+}
+.mapboxgl-ctrl-group button .mapboxgl-ctrl-icon {
+  filter: none;
+}
+.dark .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon {
+  filter: invert(1);
+}
+
+/* Control nativo: troca de estilo do mapa — centralizado embaixo */
+.mapboxgl-ctrl-bottom-left {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+  padding-bottom: 0.5rem !important;
+}
+.mapboxgl-ctrl-bottom-left .mapboxgl-ctrl-group {
+  overflow: visible !important;
+  max-width: none !important;
+}
+.map-style-switcher {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  padding: 6px !important;
+  gap: 4px !important;
+  overflow: visible !important;
+  min-width: 0 !important;
+}
+.map-style-switcher__btn {
+  padding: 8px 12px !important;
+  font-size: 0.8125rem !important;
+  font-weight: 500 !important;
+  color: hsl(var(--foreground)) !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  min-width: fit-content !important;
+}
+.map-style-switcher__btn:hover {
+  background: hsl(var(--muted)) !important;
+}
+.map-style-switcher__btn--active {
+  background: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+}
+
+/* Pin customizado: SVG com corpo + bolinha em duas cores (tema claro: pin preto/bolinha branca; tema escuro: pin branco/bolinha preta) */
+.map-marker-pin-custom {
+  display: block;
+  cursor: pointer;
+  line-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.map-marker-pin-custom svg {
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+}
+
+/* Popup do mapa: fundo, padding e texto seguem tema */
+.mapboxgl-popup-content {
+  background: hsl(var(--background)) !important;
+  color: hsl(var(--foreground)) !important;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  padding: 16px 18px !important;
+  min-width: 200px;
+}
+/* Botão fechar do popup */
+.mapboxgl-popup-close-button {
+  font-size: 20px !important;
+  padding: 4px 8px !important;
+  color: hsl(var(--muted-foreground)) !important;
+  opacity: 0.8;
+}
+.mapboxgl-popup-close-button:hover {
+  color: hsl(var(--foreground)) !important;
+  opacity: 1;
+  background: transparent !important;
+}
+
+/* Botão "Ver mais": tema escuro = bg claro/10 + texto claro; tema claro = bg escuro/10 + texto escuro */
+.map-popup-btn {
+  display: inline-block;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: hsl(var(--foreground)) !important;
+  background: hsl(var(--foreground) / 0.1);
+  border-radius: 6px;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+.map-popup-btn:hover {
+  opacity: 0.9;
+}
+
+/* Conteúdo do popup de caso (Mapbox Popup nativo) */
+.map-case-popup__inner {
+  min-width: 200px;
+  max-width: 280px;
+  padding: 2px 0;
+}
+.map-case-popup__title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.map-case-popup__desc {
+  margin: 0 0 8px;
+  font-size: 0.8125rem;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.map-case-popup__meta {
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+.map-case-popup__link {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 8px 14px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(var(--primary-foreground)) !important;
+  background: hsl(var(--primary));
+  border-radius: 8px;
+  text-decoration: none;
+  text-align: center;
+  transition: opacity 0.15s, filter 0.15s;
+}
+.map-case-popup__link:hover {
+  opacity: 0.95;
+  filter: brightness(1.05);
+  color: hsl(var(--primary-foreground)) !important;
+}
+
+/* Overlay próprio do mapa: canto esquerdo, centralizado na vertical, altura conforme conteúdo */
+.map-overlay {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 100%;
+  max-width: 22rem;
+  max-height: min(85vh, 640px);
+  display: flex;
+  flex-direction: column;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+}
+.map-overlay__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1.25rem;
+}

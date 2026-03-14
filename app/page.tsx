@@ -1,18 +1,15 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { useMemo } from "react";
+import { getCasesForMap } from "./casos/[slug]/data";
+import { MapView } from "@/components/map/MapView";
 
 export default function HomePage() {
+  const markers = useMemo(() => getCasesForMap(), []);
   return (
-    <main className="min-h-screen flex items-center justify-center p-8">
-      <div className="text-center space-y-6">
-        <h1 className="text-3xl font-bold text-foreground">UAP Report</h1>
-        <p className="text-muted-foreground">
-          Banco de dados da ufologia — casos catalogados com descrição, local, data, escala Hynek e fontes.
-        </p>
-        <Button asChild>
-          <Link href="/casos">Ver todos os casos</Link>
-        </Button>
-      </div>
+    <main className="fixed inset-0 top-0 left-0 right-0 bottom-0">
+      <MapView
+        markers={markers}
+        className="h-full w-full min-h-full rounded-none"
+      />
     </main>
   );
 }
