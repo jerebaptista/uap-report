@@ -38,15 +38,15 @@ export const CREDIBILITY_LABELS: Record<CredibilityType, string> = {
   radar: "Radar",
 };
 
-// Escala Hynek (Close Encounter)
-export type HynekScaleType = "CE_I" | "CE_II" | "CE_III" | "CE_IV";
+// Escala Hynek — re-export do módulo único (tipos e estrutura)
+export type { HynekScaleType } from "./hynek-scale";
+export {
+  HYNEK_SCALE_ITEMS,
+  HYNEK_SCALE_BY_LEVEL,
+  getHynekScaleItem,
+} from "./hynek-scale";
 
-export const HYNEK_SCALE_LABELS: Record<HynekScaleType, string> = {
-  CE_I: "CE-I — Avistamento noturno / luz",
-  CE_II: "CE-II — Evidência física (marcas, interferência)",
-  CE_III: "CE-III — Contato com seres",
-  CE_IV: "CE-IV — Abdução",
-};
+/** Labels para exibição vêm de i18n: use getHynekLabel(level) de @/lib/i18n. */
 
 // Categorias para filtro de casos (podem ser várias por caso)
 export type CaseCategory =

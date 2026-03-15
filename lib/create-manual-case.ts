@@ -62,13 +62,14 @@ export async function createManualCase(input: ManualCaseInput): Promise<CreateMa
 
   const date = parseDate(input.date);
   const year = parseYear(input.date);
-  const sections = buildSectionsFromInput(input, slug);
+  const sections = buildSectionsFromInput(input);
 
   const hynekMap: Record<string, HynekScale> = {
-    CE_I: "CE_I",
-    CE_II: "CE_II",
-    CE_III: "CE_III",
-    CE_IV: "CE_IV",
+    NL: "NL", DD: "DD", RV: "RV",
+    CE_I: "CE_I", CE_II: "CE_II", CE_III: "CE_III",
+    CE_III_A: "CE_III_A", CE_III_B: "CE_III_B", CE_III_C: "CE_III_C",
+    CE_III_D: "CE_III_D", CE_III_E: "CE_III_E", CE_III_F: "CE_III_F",
+    CE_IV: "CE_IV", CE_V: "CE_V",
   };
 
   const ufologistIds: { ufologistId: string }[] = [];
@@ -91,9 +92,6 @@ export async function createManualCase(input: ManualCaseInput): Promise<CreateMa
       date,
       year,
       datePrecision: datePrecision(input.date),
-      phenomenonType: input.phenomenonType,
-      environmentType: input.environmentType,
-      credibilityType: input.credibilityType,
       hynekScale: input.hynekScale ? hynekMap[input.hynekScale] ?? null : null,
       categories: input.categories ?? [],
       credibilityScore: null,
@@ -132,15 +130,14 @@ export async function createManualCase(input: ManualCaseInput): Promise<CreateMa
 }
 
 /** Monta sections a partir do input (compartilhado entre create e update). */
-function buildSectionsFromInput(input: ManualCaseInput, slug: string): CaseSections {
+function buildSectionsFromInput(input: ManualCaseInput): CaseSections {
   const sections: CaseSections = {
     relato: input.description,
     seo: {
       title: input.seo.title,
       meta_description: input.seo.meta_description,
-      slug,
-      keywords: input.seo.keywords ?? [],
     },
+    keywords: input.seo.keywords ?? [],
     links_externos: (input.sources ?? []).map((s) => ({
       title: s.title ?? s.url,
       url: s.url,
@@ -197,12 +194,13 @@ export async function updateManualCase(
   const date = parseDate(input.date);
   const year = parseYear(input.date);
   const hynekMap: Record<string, HynekScale> = {
-    CE_I: "CE_I",
-    CE_II: "CE_II",
-    CE_III: "CE_III",
-    CE_IV: "CE_IV",
+    NL: "NL", DD: "DD", RV: "RV",
+    CE_I: "CE_I", CE_II: "CE_II", CE_III: "CE_III",
+    CE_III_A: "CE_III_A", CE_III_B: "CE_III_B", CE_III_C: "CE_III_C",
+    CE_III_D: "CE_III_D", CE_III_E: "CE_III_E", CE_III_F: "CE_III_F",
+    CE_IV: "CE_IV", CE_V: "CE_V",
   };
-  const sections = buildSectionsFromInput(input, slug);
+  const sections = buildSectionsFromInput(input);
 
   const ufologistIds: { ufologistId: string }[] = [];
   for (const name of input.ufologists ?? []) {
@@ -227,9 +225,6 @@ export async function updateManualCase(
         date,
         year,
         datePrecision: datePrecision(input.date),
-        phenomenonType: input.phenomenonType,
-        environmentType: input.environmentType,
-        credibilityType: input.credibilityType,
         hynekScale: input.hynekScale ? hynekMap[input.hynekScale] ?? null : null,
         categories: input.categories ?? [],
         sections: sections as object,

@@ -36,36 +36,36 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
-        <div className="container mx-auto flex h-14 items-center justify-between gap-4 px-4">
-          {/* Esquerda: logo */}
-          <Link
-            href="/"
-            className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground hover:opacity-90"
-          >
-            <span aria-hidden>🛸</span>
-            <span>UAP Report</span>
-          </Link>
+        <div className="grid grid-cols-3 h-14 items-center gap-4 px-4 w-full">
+          {/* Esquerda: logo + busca (próximo ao título, gap-6) */}
+          <div className="flex items-center gap-6 min-w-0">
+            <Link
+              href="/"
+              className="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground hover:opacity-90 shrink-0"
+            >
+              <span aria-hidden>🛸</span>
+              <span>UAP Report</span>
+            </Link>
+            <form onSubmit={handleSearch} className="flex-1 min-w-0 max-w-md">
+              <div className="relative w-full">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  name="q"
+                  type="search"
+                  placeholder="Buscar casos..."
+                  className="pl-9 h-9 w-full"
+                  aria-label="Buscar casos"
+                  defaultValue={currentQ}
+                />
+              </div>
+            </form>
+          </div>
 
-          {/* Centro: busca (Enter para buscar) */}
-          <form
-            onSubmit={handleSearch}
-            className="flex flex-1 max-w-md mx-4"
-          >
-            <div className="relative w-full">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                name="q"
-                type="search"
-                placeholder="Buscar casos..."
-                className="pl-9 h-9 w-full"
-                aria-label="Buscar casos"
-                defaultValue={currentQ}
-              />
-            </div>
-          </form>
+          {/* Centro: vazio (para equilíbrio do grid) */}
+          <div className="min-w-0" />
 
-          {/* Direita: Navigation Menu (Mapa, Estatísticas, Blog) + tema */}
-          <nav className="flex items-center gap-2">
+          {/* Direita: navegação + tema */}
+          <nav className="flex items-center justify-end gap-2 min-w-0">
             <NavigationMenu>
               <NavigationMenuList className="gap-1">
                 <NavigationMenuItem>
@@ -78,6 +78,13 @@ export function Header() {
                 <NavigationMenuItem>
                   <NavigationMenuLink asChild>
                     <Link href="/casos" className={navigationMenuTriggerStyle()}>
+                      Casos
+                    </Link>
+                  </NavigationMenuLink>
+                </NavigationMenuItem>
+                <NavigationMenuItem>
+                  <NavigationMenuLink asChild>
+                    <Link href="/estatisticas" className={navigationMenuTriggerStyle()}>
                       Estatísticas
                     </Link>
                   </NavigationMenuLink>
@@ -86,6 +93,20 @@ export function Header() {
                   <NavigationMenuLink asChild>
                     <Link href="/blog" className={navigationMenuTriggerStyle()}>
                       Blog
+                    </Link>
+                  </NavigationMenuLink>
+                </NavigationMenuItem>
+                <NavigationMenuItem>
+                  <NavigationMenuLink asChild>
+                    <Link href="/apoiadores" className={navigationMenuTriggerStyle()}>
+                      Apoiadores
+                    </Link>
+                  </NavigationMenuLink>
+                </NavigationMenuItem>
+                <NavigationMenuItem>
+                  <NavigationMenuLink asChild>
+                    <Link href="/sobre" className={navigationMenuTriggerStyle()}>
+                      Sobre
                     </Link>
                   </NavigationMenuLink>
                 </NavigationMenuItem>
@@ -110,6 +131,6 @@ export function Header() {
             </Toggle>
           </nav>
         </div>
-      </header>
+    </header>
   );
 }

@@ -1,23 +1,48 @@
 /**
  * Contrato de dados da página de caso (UI).
- * Usado com dados locais em app/casos/[slug]/data.ts; quando houver backend/API,
- * o endpoint (ex.: GET /api/casos/:slug) deve retornar exatamente CasePageData.
+ * Estrutura organizada: SEO, local, tempo, tags, fotos, links.
+ * Quando houver backend/API, o endpoint deve retornar CasePageData (ou equivalente).
  */
 
+// ——— SEO ———
 export interface CasePageSectionSeo {
   title?: string;
   meta_title?: string;
   meta_description?: string;
-  slug?: string;
-  keywords?: string[];
+  /** Tags para SEO. */
+  tags?: string[];
+}
+
+// ——— Envolvidos ———
+export interface CasePageEnvolvidoFonte {
+  url: string;
+  title: string;
 }
 
 export interface CasePageEnvolvido {
   name: string;
+  /** testemunha | ufologo | militar | jornalista | pesquisador | outro */
   occupation: string;
   imageUrl?: string;
+  slug?: string;
+  description?: string;
+  /** Sexo (ex.: para gráficos: "quantidade de testemunhas femininas"). */
+  sex?: "feminino" | "masculino";
+  /** Idade na época do fato (ex.: Maria Cintra 56). */
+  age?: number;
+  fontes?: CasePageEnvolvidoFonte[];
 }
 
+/** Papel da pessoa neste caso (abduzido, testemunha, etc.). Usado para contagem de abduzidos. */
+export type CasePageEnvolvidoRole = "abduzido" | "testemunha" | "investigador" | "outro";
+
+export interface CasePageEnvolvidoRef {
+  slug: string;
+  /** Papel neste caso. Permite contar abduzidos por caso. */
+  role?: CasePageEnvolvidoRole;
+}
+
+// ——— Links (YouTube, Spotify, fontes, externos) ———
 export interface CasePageYouTubeVideo {
   url: string;
   title: string;
@@ -41,40 +66,114 @@ export interface CasePageMediaItem {
   title?: string;
 }
 
-export interface CasePageRelatoImage {
-  src: string;
-  caption: string;
-}
-
-export interface CasePageSections {
-  relato?: string;
-  seo?: CasePageSectionSeo;
-  envolvidos?: CasePageEnvolvido[];
-  relatoImages?: CasePageRelatoImage[];
-  tags?: string[];
-  youtube_videos?: CasePageYouTubeVideo[];
-  spotify_podcasts?: CasePageSpotifyEpisode[];
-  midia_embasamento?: CasePageMediaItem[];
-  links_externos?: { url: string; title?: string; label?: string }[];
-  schema_markup?: Record<string, unknown>;
-}
-
 export interface CasePageSource {
   url: string;
   title: string;
 }
 
-export interface CasePagePhoto {
+export interface CasePageExternalLink {
   url: string;
-  alt?: string;
-  caption?: string;
+  title?: string;
   label?: string;
-  order?: number;
 }
 
-export interface CasePageUfologist {
-  name: string;
-  slug: string;
+// ——— Local (endereço + coordenadas) ———
+export interface CasePageAddress {
+  /** CEP (opcional). */
+  cep?: string;
+  /** Nome do lugar (ex.: CAIS Clemente Ferreira). */
+  placeName?: string;
+  /** Logradouro (rua, estrada, avenida). */
+  street?: string;
+  /** Bairro ou região (ex.: Zona Rural). */
+  neighborhood?: string;
+  city?: string;
+  /** UF (ex.: SP, RJ). */
+  state?: string;
+  /** País (ISO 3166-1 alpha-2, ex.: BR). */
+  country?: string;
+  complement?: string;
+}
+
+// ——— Tempo (data e hora do ocorrido) ———
+export interface CasePageTime {
+  /** Data em ISO (YYYY-MM-DD ou YYYY-MM-01). */
+  date: string;
+  /** Precisão: exact | month | year. */
+  datePrecision: "exact" | "month" | "year";
+  year: number;
+  /** Mês 1–12 (opcional, derivável de date). */
+  month?: number;
+  /** Dia 1–31 (opcional, derivável de date). */
+  day?: number;
+  /** Hora 0–23 (opcional). */
+  hour?: number | null;
+}
+
+// ——— Fotos ———
+export interface CasePageRelatoImage {
+  src: string;
+  caption: string;
+}
+
+/** Pasta de fotos: public/casos/<photosFolder>. */
+export type CasePagePhotosFolder = string;
+
+// ——— Tags por categoria (fenômeno, ambiente, objeto, entidade) ———
+export interface CasePageObject {
+  formato?: string[];
+  tamanho?: string[];
+  material?: string[];
+  comportamento?: string[];
+}
+
+/** Um objeto avistado no caso. Um caso pode ter vários objetos; quantidade = objects.length. */
+export interface CasePageObjectItem {
+  formato?: string;
+  tamanho?: string;
+  material?: string;
+  comportamento?: string;
+}
+
+export interface CasePageEntity {
+  raca?: string[];
+  aparencia?: string[];
+  altura?: string[];
+  comunicacao?: string[];
+  comportamento?: string[];
+}
+
+// ——— Seres (entidades avistadas no caso) ———
+/** Um ser/entidade avistado no caso. Um caso pode ter vários seres, cada um com altura, aparência, etc. */
+export interface CasePageBeing {
+  /** Altura (ex.: "1,70 m", slug "1_70m"). */
+  height?: string;
+  /** Aparência (ex.: "feminina", "humanoide"). */
+  appearance?: string;
+  /** Raça/tipo (ex.: "nordico", "cinza", "reptiliano"). */
+  race?: string;
+  /** Sexo do ser (ex.: "masculino", "feminino"). */
+  sex?: "masculino" | "feminino";
+  /** Comportamento (ex.: "calmo", "agressivo"). */
+  behavior?: string;
+  /** Comunicação (ex.: "telepatica", "verbal_limitada", "sem_comunicacao", "inteligivel"). */
+  communication?: string;
+  /** Outros atributos livres. */
+  attributes?: Record<string, string>;
+}
+
+// ——— Conteúdo (relato, keywords, envolvidos, mídia) ———
+export interface CasePageSections {
+  relato?: string;
+  seo?: CasePageSectionSeo;
+  envolvidos?: CasePageEnvolvidoRef[];
+  relatoImages?: CasePageRelatoImage[];
+  keywords?: string[];
+  youtube_videos?: CasePageYouTubeVideo[];
+  spotify_podcasts?: CasePageSpotifyEpisode[];
+  midia_embasamento?: CasePageMediaItem[];
+  links_externos?: CasePageExternalLink[];
+  schema_markup?: Record<string, unknown>;
 }
 
 export interface CasePageBlogPost {
@@ -85,27 +184,35 @@ export interface CasePageBlogPost {
   publishedAt: string;
 }
 
+// ——— Caso (estrutura plana para a UI; compatível com app atual) ———
 export interface CasePageData {
   slug: string;
   title: string;
-  summary: string | null;
+  country: string;
   locationName: string | null;
-  /** Lat/lon para mapa e charts. Fonte única: app/casos/[slug]/data/casos/ */
+  address?: CasePageAddress;
   latitude?: number | null;
   longitude?: number | null;
   heroImageUrl?: string | null;
   date: string;
   datePrecision: "exact" | "month" | "year";
   year: number;
-  phenomenonType: string;
-  environmentType: string;
-  credibilityType: string;
+  /** Hora 0–23. */
+  timeOfDay?: number | null;
   hynekScale: string | null;
-  categories: string[];
+  phenomenonTags?: string[];
+  environmentTags?: string[];
+  /** Tags agregadas do(s) objeto(s) — para filtros; pode ser derivado de objects. */
+  object?: CasePageObject;
+  /** Lista de objetos avistados no caso (formato, tamanho, material, etc.). Quantidade = objects.length. */
+  objects?: CasePageObjectItem[];
+  /** Tags agregadas do(s) ser(es) — para filtros; pode ser derivado de beings. */
+  entity?: CasePageEntity;
+  /** Lista de seres/entidades avistados no caso (altura, aparência, etc.). Quantidade = beings.length. */
+  beings?: CasePageBeing[];
   credibilityScore?: number | null;
   sections: CasePageSections;
   sources: CasePageSource[];
-  photos: CasePagePhoto[];
-  caseUfologists: { ufologist: CasePageUfologist }[];
+  photosFolder?: CasePagePhotosFolder;
   blogPosts: CasePageBlogPost[];
 }

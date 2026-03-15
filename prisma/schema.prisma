@@ -1,5 +1,6 @@
-// UAP Report — Banco de dados da ufologia
-// Database: Supabase (PostgreSQL)
+// UAP Report — Banco de dados (Supabase/PostgreSQL)
+// Alinhado à estrutura: Caso (detalhes + local + tempo + tags + fotos + links), Envolvidos, CaseEnvolvido (N:N).
+// Filtro futuro: casos por ufólogo (Envolvido.occupation = "ufologo").
 
 generator client {
   provider = "prisma-client-js"
@@ -8,156 +9,150 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL") // use para migrations; opcional se DATABASE_URL já for conexão direta
+  directUrl = env("DIRECT_URL")
 }
 
-// Tipos de fenômeno
-enum PhenomenonType {
-  nave
-  luz_no_ceu
-  criatura
-  abducao
-  radar_militar
-  video_foto
-}
-
-// Ambiente do avistamento
-enum EnvironmentType {
-  urbano
-  rural
-  militar
-  oceano
-}
-
-// Tipo de credibilidade da testemunha/evidência
-enum CredibilityType {
-  testemunha_civil
-  piloto
-  militar
-  radar
-}
-
-// Escala Hynek (Close Encounter)
+// ——— Escala Hynek ———
 enum HynekScale {
-  CE_I   // avistamento noturno/luz
-  CE_II  // evidência física (marcas, interferência)
-  CE_III // contato com seres
-  CE_IV  // abdução (uso comum, não original Hynek)
+  NL
+  DD
+  RV
+  CE_I
+  CE_II
+  CE_III
+  CE_III_A
+  CE_III_B
+  CE_III_C
+  CE_III_D
+  CE_III_E
+  CE_III_F
+  CE_IV
+  CE_V
 }
 
+// ——— Caso ———
+// Local: address (JSON com cep, placeName, street, neighborhood, city, state, country), latitude, longitude, locationName.
+// Tempo: date, datePrecision, year, month?, day?, timeOfDay (hora 0–23).
+// Tags: phenomenonTags[], environmentTags[], object (JSON), entity (JSON).
+// Conteúdo: relato, seo (JSON), keywords[], relatoImages (JSON), youtube_videos, spotify_podcasts, midia_embasamento, links_externos (JSON).
+// Fotos: heroImageUrl, photosFolder; galeria em sections.relatoImages ou CasePhoto.
 model Case {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  title       String
-  summary     String?  // resumo para SEO e cards
-  latitude    Float
-  longitude   Float
-  locationName String? // ex: "Varginha, MG" ou "Hospital Serafim Ferreira, Lins, SP"
-  country     String   @default("BR")
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  title         String
+  country       String   @default("BR")
 
-  // Data do evento (pode ser aproximada)
-  date        DateTime @db.Date
-  datePrecision String? // "exact" | "month" | "year"
-  year        Int      // para filtro no mapa
+  // Local
+  locationName  String?
+  address       Json?    // { cep?, placeName?, street?, neighborhood?, city?, state?, country? }
+  latitude      Float?
+  longitude     Float?
 
-  phenomenonType  PhenomenonType
-  environmentType EnvironmentType
-  credibilityType CredibilityType
+  // Tempo
+  date          DateTime @db.Date
+  datePrecision String   // "exact" | "month" | "year"
+  year          Int
+  month         Int?     // 1–12
+  day           Int?     // 1–31
+  timeOfDay     Int?     // 0–23
 
-  // Escala Hynek (opcional)
-  hynekScale  HynekScale?
+  // Classificação
+  hynekScale       HynekScale?
+  phenomenonTags   String[]  @default([])
+  environmentTags  String[]  @default([])
+  object           Json?     // { formato?, tamanho?, material?, comportamento? }
+  entity           Json?     // { raca?, aparencia?, altura?, comunicacao?, comportamento? }
+  beings           CaseBeing[]  // Seres avistados (altura, aparência, etc.); quantidade = beings.length
 
-  // Categorias para filtragem (ex: avistamento, abducao, queda, contato_imediato)
-  categories  String[] @default([]) // PostgreSQL: text[]
+  // Conteúdo e SEO (sections: relato, seo, keywords, relatoImages, youtube_videos, spotify_podcasts, midia_embasamento, links_externos, envolvidos refs)
+  sections     Json?
+  heroImageUrl String?
+  photosFolder String?
 
-  // Score de confiabilidade (0–10). Lógica de cálculo depois.
   credibilityScore Float?
 
-  // Conteúdo (gerado por IA ou manual)
-  // Seções opcionais: um único JSON; chaves ausentes = seção não se aplica ao caso.
-  sections        Json?    // ver types/case-sections.ts
-  // Tags livres para filtros futuros
-  tags            String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  // Contagem para score futuro
-  witnessCount Int      @default(0)
-  hasOfficialInvestigation Boolean @default(false)
-  hasRadarData Boolean  @default(false)
-  hasPhotoVideo Boolean @default(false)
-
-  publishedAt  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  sources   Source[]
-  documents Document[]
-  photos    Photo[]
-  caseUfologists CaseUfologist[]
-  blogPosts CaseBlogPost[]
+  sources       CaseSource[]
+  relatoPhotos  CaseRelatoPhoto[]
+  blogPosts     CaseBlogPost[]
+  caseEnvolvidos CaseEnvolvido[]
 }
 
-// Post do blog vinculado a um caso (quando publicar, aparece no final da página do caso)
+// Fontes / referências do caso (links externos)
+model CaseSource {
+  id     String @id @default(cuid())
+  caseId String
+  case   Case   @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  url    String
+  title  String?
+}
+
+// Fotos da galeria do relato (ordem + legenda)
+model CaseRelatoPhoto {
+  id      String  @id @default(cuid())
+  caseId  String
+  case    Case    @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  src     String
+  caption String?
+  order   Int     @default(0)
+}
+
+// Post do blog vinculado ao caso
 model CaseBlogPost {
   id          String   @id @default(cuid())
   caseId      String
   case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
   title       String
-  slug        String   // slug do post no blog
-  url         String   // URL completa (ex: /blog/caso-maria-cintra ou link externo)
+  url         String
   excerpt     String?
   publishedAt DateTime @default(now())
-  createdAt   DateTime @default(now())
 }
 
-model Ufologist {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  bio       String?
-  imageUrl  String?
+// Ser avistado no caso (um caso pode ter vários seres; cada um com altura, aparência, etc.)
+model CaseBeing {
+  id            String   @id @default(cuid())
+  caseId        String
+  case          Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  order         Int      @default(0)
+  height        String?
+  appearance    String?
+  race          String?
+  sex           String?  // masculino | feminino
+  behavior      String?
+  communication String?
+  attributes    Json?
+}
+
+// ——— Envolvidos (pessoas: testemunhas, ufólogos, etc.) ———
+// occupation: "testemunha" | "ufologo" | "militar" | "jornalista" | "pesquisador" | "outro"
+// Filtrar casos por ufólogo: CaseEnvolvido + Envolvido onde occupation = "ufologo"
+model Envolvido {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  occupation  String   // testemunha | ufologo | militar | jornalista | pesquisador | outro
+  imageUrl    String?
+  description String?  @db.Text
+  sex         String?  // feminino | masculino (para stats: testemunhas por sexo)
+  age         Int?     // idade na época do fato
+  fontes      Json?    // [{ url, title }]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  cases     CaseUfologist[]
+
+  caseEnvolvidos CaseEnvolvido[]
 }
 
-model CaseUfologist {
+// Caso ↔ Envolvido (N:N). role = papel neste caso (abduzido, testemunha, etc.); permite contar abduzidos por caso.
+model CaseEnvolvido {
   caseId      String
-  ufologistId String
-  role        String?  // "ufólogo", "militar", "jornalista", "testemunha", etc.
-  case        Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  ufologist   Ufologist @relation(fields: [ufologistId], references: [id], onDelete: Cascade)
-  @@id([caseId, ufologistId])
-}
+  envolvidoId String
+  case        Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  envolvido   Envolvido @relation(fields: [envolvidoId], references: [id], onDelete: Cascade)
+  /** Papel neste caso: abduzido | testemunha | investigador | outro */
+  role        String?  // abduzido | testemunha | investigador | outro
 
-model Source {
-  id        String   @id @default(cuid())
-  caseId    String
-  case      Case     @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  url       String
-  title     String?
-  accessedAt DateTime @default(now())
-  snippet   String?  // trecho usado na citação
-}
-
-model Document {
-  id       String @id @default(cuid())
-  caseId   String
-  case     Case   @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  title    String
-  url      String // link externo ou path para arquivo
-  type     String? // "pdf" | "link" | "official"
-}
-
-model Photo {
-  id       String  @id @default(cuid())
-  caseId   String
-  case     Case    @relation(fields: [caseId], references: [id], onDelete: Cascade)
-  url      String
-  alt      String?
-  caption  String?
-  /** testemunha | evidencia | militar | jornalista | ufologo | documento | outro */
-  category String?
-  /** Ex.: "Coronel X", "Objeto encontrado no local" */
-  label    String?
-  order    Int     @default(0)
+  @@id([caseId, envolvidoId])
 }

@@ -1,12 +1,17 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getCaseBySlug } from "./data";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { getCaseBySlug, getEnvolvidoWithCases, getAllCasesForList } from "@/data/casos";
+import { getResolvedRelatoImages } from "@/data/resolve-relato-images.server";
+import { Footer } from "@/components/layout/Footer";
 import { Badge } from "@/components/ui/badge";
+import { Item, ItemContent, ItemDescription, ItemHeader, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { ArrowLeft, Play } from "lucide-react";
+import { getHynekScaleItem } from "@/types/hynek-scale";
+import { getEnvironmentLabel, getPhenomenonLabel } from "@/lib/i18n";
+import { CaseCard } from "@/components/casos/CaseCard";
+import { EnvolvidosWithDrawer } from "./components/EnvolvidosWithDrawer";
+import { RelatoImagesGrid } from "./components/RelatoImagesGrid";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft } from "lucide-react";
-import { HYNEK_SCALE_LABELS } from "@/types/index";
-import type { HynekScaleType } from "@/types/index";
 
 export const dynamic = "force-dynamic";
 
@@ -17,17 +22,9 @@ const MONTHS: Record<number, string> = {
   7: "julho", 8: "agosto", 9: "setembro", 10: "outubro", 11: "novembro", 12: "dezembro",
 };
 
-const BR_STATE_NAMES: Record<string, string> = {
-  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará",
-  DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão",
-  MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará",
-  PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro",
-  RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima",
-  SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
-};
-
 const OCCUPATION_LABELS: Record<string, string> = {
   testemunha: "Testemunha",
+  funcionario_hospitalar: "Funcionário hospitalar",
   vitima: "Vítima",
   militar: "Militar",
   ufologo: "Ufólogo",
@@ -35,27 +32,6 @@ const OCCUPATION_LABELS: Record<string, string> = {
   pesquisador: "Pesquisador",
   outro: "Envolvido",
 };
-
-function formatLocationDisplay(locationName: string | null): string {
-  if (!locationName?.trim()) return "";
-  const s = locationName.trim();
-  const parts = s.split(",").map((p) => p.trim()).filter(Boolean);
-  if (parts.length === 0) return s;
-  const lastPart = parts[parts.length - 1];
-  let city: string;
-  let uf: string;
-  if (lastPart.includes(" - ")) {
-    const [c, u] = lastPart.split(" - ").map((x) => x.trim());
-    city = c ?? "";
-    uf = (u ?? "").toUpperCase();
-  } else {
-    uf = lastPart.toUpperCase();
-    city = parts.length >= 2 ? parts[parts.length - 2] : "";
-  }
-  const stateName = BR_STATE_NAMES[uf];
-  if (stateName) return city ? `${city}, ${stateName}` : stateName;
-  return s;
-}
 
 function formatCaseDate(date: Date | string, precision?: string | null): string {
   const d = typeof date === "string" ? new Date(date) : date;
@@ -81,12 +57,12 @@ function RelatoContent({ text }: { text: string }) {
   }
 
   return (
-    <div className="prose prose-neutral dark:prose-invert max-w-none text-lg">
+    <div className="prose prose-neutral dark:prose-invert max-w-none text-lg text-foreground/75">
       {blocks.map((block, i) => {
         const h2Match = block.match(/^h2\.\s+([\s\S]+)$/);
         if (h2Match) {
           return (
-            <h2 key={i} className="text-2xl font-semibold mt-8 mb-4 first:mt-0">
+            <h2 key={i} className="text-2xl font-semibold mt-8 mb-4 first:mt-0 text-foreground">
               {h2Match[1].trim()}
             </h2>
           );
@@ -94,7 +70,7 @@ function RelatoContent({ text }: { text: string }) {
         const h3Match = block.match(/^h3\.\s+([\s\S]+)$/);
         if (h3Match) {
           return (
-            <h3 key={i} className="text-xl font-semibold mt-6 mb-3 first:mt-0">
+            <h3 key={i} className="text-xl font-semibold mt-6 mb-3 first:mt-0 text-foreground">
               {h3Match[1].trim()}
             </h3>
           );
@@ -102,7 +78,7 @@ function RelatoContent({ text }: { text: string }) {
         const h4Match = block.match(/^h4\.\s+([\s\S]+)$/);
         if (h4Match) {
           return (
-            <h4 key={i} className="text-lg font-semibold mt-4 mb-2 first:mt-0">
+            <h4 key={i} className="text-lg font-semibold mt-4 mb-2 first:mt-0 text-foreground">
               {h4Match[1].trim()}
             </h4>
           );
@@ -175,10 +151,16 @@ export default async function CasePage({ params }: Props) {
   const sections = caseData.sections ?? {};
   const schemaMarkup = sections.schema_markup;
   const dataFormatada = formatCaseDate(caseData.date, caseData.datePrecision);
-  const localDisplay = formatLocationDisplay(caseData.locationName);
-  const metaTitle = sections.seo?.meta_title ?? caseData.title;
-  const metaDescription = sections.seo?.meta_description ?? caseData.summary;
-  const topLine = [caseData.title, localDisplay, dataFormatada].filter(Boolean).join(" ∙ ");
+  // Topo: locationName, city/state ∙ Date (título e descrição só no head via generateMetadata)
+  const cityState =
+    caseData.address?.city && caseData.address?.state
+      ? `${caseData.address.city}/${caseData.address.state}`
+      : null;
+  const locationPart = caseData.locationName?.trim() ?? "";
+  const locLine = [locationPart, cityState].filter(Boolean).join(", ");
+  const topLine = locLine ? (dataFormatada ? `${locLine} ∙ ${dataFormatada}` : locLine) : dataFormatada ?? "";
+  const pageTitle = sections.seo?.meta_title ?? caseData.title;
+  const pageDescription = sections.seo?.meta_description ?? null;
   const refsUnique = [
     ...caseData.sources.map((s) => ({ url: s.url, title: s.title || s.url })),
     ...(sections.links_externos ?? []).map((l) => ({
@@ -196,12 +178,44 @@ export default async function CasePage({ params }: Props) {
   const spotifyItems = spotifyFromSection.length > 0 ? spotifyFromSection : spotifyFromMidia;
   const youtubeVideos = sections.youtube_videos ?? [];
   const envolvidos = sections.envolvidos ?? [];
+  const allCasesList = getAllCasesForList();
+  const envolvidosFromRefs = envolvidos
+    .map((env) => {
+      const withCases = getEnvolvidoWithCases(env.slug);
+      if (!withCases) return null;
+      const caseItems = withCases.caseSlugs
+        .map((s) => allCasesList.find((c) => c.slug === s))
+        .filter((x): x is NonNullable<typeof x> => x != null)
+        .sort((a, b) => b.year - a.year);
+      return {
+        slug: env.slug,
+        name: withCases.name,
+        occupation: withCases.occupation,
+        imageUrl: withCases.imageUrl,
+        description: withCases.description,
+        fontes: withCases.fontes,
+        caseSlugs: withCases.caseSlugs,
+        caseItems,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x != null);
+  const envolvidosWithCases = envolvidosFromRefs;
   const heroUrl = caseData.heroImageUrl;
-  const relatoImages = sections.relatoImages ?? [];
-  const tags = sections.tags ?? [];
+  const relatoImages = getResolvedRelatoImages(caseData);
+  const envTags = caseData.environmentTags ?? [];
+  const phenomTags = caseData.phenomenonTags ?? [];
+  const allCases = getAllCasesForList();
+  const similarCases = allCases
+    .filter((c) => c.slug !== caseData.slug)
+    .filter((c) => {
+      const envMatch = envTags.some((t) => c.environmentTags.includes(t));
+      const phenomMatch = phenomTags.some((t) => c.phenomenonTags.includes(t));
+      return envMatch || phenomMatch;
+    })
+    .slice(0, 10);
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="min-h-screen bg-background">
       {schemaMarkup && Object.keys(schemaMarkup).length > 0 && (
         <script
           type="application/ld+json"
@@ -221,15 +235,17 @@ export default async function CasePage({ params }: Props) {
 
         {/* Topo: max-w-5xl */}
         <header className="max-w-5xl mx-auto space-y-10 text-center">
-          <p className="text-lg -mb-2 text-foreground font-normal">
-            {topLine}
-          </p>
+          {topLine && (
+            <p className="text-lg -mb-4 text-foreground font-normal">
+              {topLine}
+            </p>
+          )}
           <h1 className="text-5xl md:text-6xl font-bold tracking-tight text-foreground">
-            {metaTitle}
+            {pageTitle}
           </h1>
-          {metaDescription && (
+          {pageDescription && (
             <p className="text-xl font-normal text-muted-foreground">
-              {metaDescription}
+              {pageDescription}
             </p>
           )}
           {heroUrl && (
@@ -244,118 +260,104 @@ export default async function CasePage({ params }: Props) {
           )}
         </header>
 
-        {/* Resto: max-w-2xl (672px) */}
-        <div className="max-w-2xl mx-auto space-y-12">
-          {/* 1. Badge escala Hynek (variável por caso) + Texto do relato + Tags + Imagens */}
-          {sections.relato && (
-            <section className="space-y-8">
-              {caseData.hynekScale && HYNEK_SCALE_LABELS[caseData.hynekScale as HynekScaleType] && (
-                <Badge variant="secondary" className="text-sm font-normal">
-                  {HYNEK_SCALE_LABELS[caseData.hynekScale as HynekScaleType]}
-                </Badge>
-              )}
-              <RelatoContent text={sections.relato} />
-              {relatoImages.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-6">
-                  {relatoImages.map((img, i) => (
-                    <figure key={i} className="space-y-2">
-                      <div className="rounded-lg overflow-hidden border bg-muted/30 aspect-[4/3] flex items-center justify-center">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={img.src}
-                          alt={img.caption || `Imagem ${i + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      {img.caption && (
-                        <figcaption className="text-sm text-muted-foreground">
-                          {img.caption}
-                        </figcaption>
-                      )}
-                    </figure>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
+        {/* Relato: max-w-2xl (mesmo width do texto) + separator ao final */}
+        {sections.relato && (
+          <div className="max-w-2xl mx-auto space-y-8">
+            {caseData.hynekScale && (() => {
+              const hynekItem = getHynekScaleItem(caseData.hynekScale);
+              if (!hynekItem) return null;
+              return (
+                <Item className="w-full" variant="outline" size="default">
+                  <ItemMedia className="rounded-md bg-muted px-3 py-2 text-xs font-medium text-foreground shrink-0">
+                    {hynekItem.label}
+                  </ItemMedia>
+                  <ItemContent>
+                    <ItemTitle>{hynekItem.title}</ItemTitle>
+                    <ItemDescription>
+                      {hynekItem.description}
+                      {hynekItem.classDescription ? ` ${hynekItem.classDescription}` : ""}
+                    </ItemDescription>
+                  </ItemContent>
+                </Item>
+              );
+            })()}
+            <RelatoContent text={sections.relato} />
+            <Separator className="w-full" />
+          </div>
+        )}
 
-          {/* 2. Envolvidos: avatar + nome + ocupação */}
-          {envolvidos.length > 0 && (
+        {/* Imagens: max-w-5xl, grid estilo Pinterest + lightbox */}
+        {relatoImages.length > 0 && (
+          <section className="max-w-5xl mx-auto w-full">
+            <RelatoImagesGrid images={relatoImages} />
+          </section>
+        )}
+
+        {/* Spotify + Vídeos: logo abaixo das imagens, max-w-5xl, 6 colunas (Spotify 3, cada vídeo 2) */}
+        {(spotifyItems.length > 0 || youtubeVideos.length > 0) && (
+          <section className="max-w-5xl mx-auto w-full">
+            <div className="grid grid-cols-4 gap-2">
+              {spotifyItems.map((item, idx) => (
+                <div
+                  key={`spotify-${idx}`}
+                  className="col-span-2 rounded-2xl overflow-hidden bg-background border border-border"
+                >
+                  <iframe
+                    title={item.title ? `Spotify: ${item.title}` : "Spotify"}
+                    src={spotifyEmbedUrl(item.url)}
+                    width="100%"
+                    height="152"
+                    allowFullScreen
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    loading="lazy"
+                    className="block border-0 rounded-lg w-full h-[152px]"
+                  />
+                </div>
+              ))}
+              {youtubeVideos.map((v, i) => {
+                const params = v?.url ? extractYoutubeEmbedParams(v.url) : null;
+                if (!params || !v?.url) return null;
+                const thumbUrl = `https://img.youtube.com/vi/${params.videoId}/hqdefault.jpg`;
+                return (
+                  <a
+                    key={i}
+                    href={v.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="col-span-1 h-[152px] w-full rounded-2xl overflow-hidden border bg-black block relative group"
+                  >
+                    <img
+                      src={thumbUrl}
+                      alt={`Vídeo ${i + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/40 group-hover:bg-black/50 transition-colors">
+                      <span className="rounded-full bg-red-600/80 p-3 text-white">
+                        <Play className="w-5 h-5 fill-current" />
+                      </span>
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Envolvidos, Referências, Tags, Posts, Casos similares: max-w-2xl */}
+        <div className="max-w-2xl mx-auto space-y-12">
+          {/* Envolvidos */}
+          {envolvidosWithCases.length > 0 && (
             <section>
               <h2 className="text-lg font-semibold mb-4">Envolvidos</h2>
-              <ul className="space-y-4">
-                {envolvidos.map((p, i) => (
-                  <li key={i} className="flex items-center gap-4">
-                    <Avatar className="h-14 w-14 shrink-0">
-                      {p.imageUrl && (
-                        <AvatarImage
-                          src={p.imageUrl}
-                          alt={p.name}
-                          className="object-cover"
-                        />
-                      )}
-                      <AvatarFallback className="text-lg font-semibold text-muted-foreground">
-                        {p.name.split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-medium text-foreground">{p.name}</p>
-                      <p className="text-sm text-muted-foreground capitalize">
-                        {OCCUPATION_LABELS[p.occupation] ?? p.occupation}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <EnvolvidosWithDrawer
+                items={envolvidosWithCases}
+                occupationLabels={OCCUPATION_LABELS}
+                gridClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+              />
             </section>
           )}
 
-          {envolvidos.length > 0 && <Separator className="my-8" />}
-
-          {/* 3. Mídia: podcasts Spotify + vídeos YouTube (gap uniforme) */}
-          {(spotifyItems.length > 0 || youtubeVideos.length > 0) && (
-            <section className="w-full space-y-6">
-              {spotifyItems.length > 0 &&
-                spotifyItems.map((item, idx) => (
-                  <div key={idx} className="w-full rounded-none bg-background">
-                    <iframe
-                      title={item.title ? `Spotify: ${item.title}` : "Spotify"}
-                      src={spotifyEmbedUrl(item.url)}
-                      width="100%"
-                      height="152"
-                      allowFullScreen
-                      allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                      loading="lazy"
-                      className="border-0 rounded-none"
-                    />
-                  </div>
-                ))}
-              {youtubeVideos.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {youtubeVideos.map((v, i) => {
-                  const params = v?.url ? extractYoutubeEmbedParams(v.url) : null;
-                  if (!params) return null;
-                  const embedSrc = params.start != null
-                    ? `https://www.youtube.com/embed/${params.videoId}?start=${params.start}`
-                    : `https://www.youtube.com/embed/${params.videoId}`;
-                  return (
-                    <div key={i} className="aspect-video w-full rounded-lg overflow-hidden border bg-black">
-                      <iframe
-                        title={`Vídeo ${i + 1}`}
-                        src={embedSrc}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        className="h-full w-full"
-                      />
-                    </div>
-                  );
-                })}
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* 4. Referências: URL + título + ícone do site */}
+          {/* Referências */}
           {refsList.length > 0 && (
             <section>
               <h2 className="text-lg font-semibold mb-4">Referências</h2>
@@ -366,7 +368,7 @@ export default async function CasePage({ params }: Props) {
                       href={r.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-3 text-sm text-primary underline hover:no-underline"
+                      className="flex items-center gap-3 text-sm text-primary hover:underline"
                     >
                       {faviconUrl(r.url) ? (
                         <img
@@ -385,19 +387,35 @@ export default async function CasePage({ params }: Props) {
             </section>
           )}
 
-          {/* 5. Metatags (tags) */}
-          {tags.length > 0 && (
+          {/* Tags (Ambiente + Fenômeno) */}
+          {((caseData.environmentTags?.length ?? 0) > 0 || (caseData.phenomenonTags?.length ?? 0) > 0) && (
             <section>
               <h2 className="text-lg font-semibold mb-4">Tags</h2>
-              <div className="flex flex-wrap gap-2">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="text-sm text-muted-foreground bg-muted/50 px-2.5 py-1 rounded-md"
-                  >
-                    {tag}
-                  </span>
-                ))}
+              <div className="flex flex-wrap gap-4">
+                {caseData.environmentTags && caseData.environmentTags.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium text-muted-foreground">Ambiente</p>
+                    <div className="flex flex-wrap gap-2">
+                      {caseData.environmentTags.map((tag) => (
+                        <Badge key={tag} variant="muted" className="font-normal">
+                          {getEnvironmentLabel(tag) || tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {caseData.phenomenonTags && caseData.phenomenonTags.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium text-muted-foreground">Fenômeno</p>
+                    <div className="flex flex-wrap gap-2">
+                      {caseData.phenomenonTags.map((tag) => (
+                        <Badge key={tag} variant="muted" className="font-normal">
+                          {getPhenomenonLabel(tag) || tag}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
           )}
@@ -428,8 +446,23 @@ export default async function CasePage({ params }: Props) {
               </ul>
             </section>
           )}
+
+          {/* Casos similares (última seção) */}
+          {similarCases.length > 0 && (
+            <section className="border-t pt-8">
+              <h2 className="text-lg font-semibold mb-4">Casos similares</h2>
+              <ul className="space-y-3">
+                {similarCases.map((c) => (
+                  <li key={c.slug}>
+                    <CaseCard {...c} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </div>
+      <Footer />
     </div>
   );
 }
@@ -439,7 +472,7 @@ export async function generateMetadata({ params }: Props) {
   const caseData = getCaseBySlug(slug);
   if (!caseData) return { title: "Caso não encontrado" };
   const seoTitle = caseData.sections.seo?.meta_title ?? caseData.sections.seo?.title ?? caseData.title;
-  const seoDesc = caseData.sections.seo?.meta_description ?? caseData.summary;
+  const seoDesc = caseData.sections.seo?.meta_description ?? undefined;
   return {
     title: seoTitle ? `${seoTitle} | UAP Report` : `${caseData.title} | UAP Report`,
     description: seoDesc ?? undefined,

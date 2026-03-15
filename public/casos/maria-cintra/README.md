@@ -1,24 +1,19 @@
 # Imagens do Caso Maria Cintra
 
-Coloque aqui as imagens deste caso. Elas são usadas na página do relato.
+Imagens do relato ficam nesta pasta. A **hero** fica no topo da página; a **primeira da galeria** é a capa do caso.
 
-## Hero e avatar
+## Taxonomia sugerida
 
-| Arquivo | Uso |
-|---------|-----|
-| **caso-maria-cintra.png** | Imagem de destaque no topo da página (hero 21:9). |
-| **maria-jose-cintra.png** | Foto da testemunha Maria José Cintra (avatar na seção Envolvidos). |
+| Padrão | Uso | Exemplo |
+|--------|-----|---------|
+| `caso-maria-cintra-hero.{ext}` | Imagem do topo da página (hero) | `caso-maria-cintra-hero.png` |
+| `caso-maria-cintra.{ext}` | Primeira imagem da galeria (capa do caso) | `caso-maria-cintra.png` |
+| `caso-maria-cintra-{código}.{ext}` | Demais imagens do relato (ordem definida em `relatoImages`) | `caso-maria-cintra-janela.jpg`, `caso-maria-cintra-porta.jpg`, `caso-maria-cintra-bebedouro.jpg`, `caso-maria-cintra-local-1.jpg`, etc. |
 
-## Galeria do relato (ordem e legendas na página)
+- **Hero:** uma por caso, proporção adequada para banner (ex.: 21:9).
+- **Capa:** representa o caso; é a primeira foto da galeria.
+- **Relato:** sufixos descritivos opcionais (`-janela`, `-porta`, `-local-1`, `-major-zani`, etc.) para facilitar identificação. A ordem de exibição e as legendas são definidas em `sections.relatoImages` no arquivo do caso.
 
-1. `maria-jose-cintra.png`
-2. `caso-maria-cintra-janela.png` — Janela do quarto onde Maria Cintra se encontrava, por ocasião do início do contato.
-3. `caso-maria-cintra-porta.png` — A protagonista Maria Cintra, reconstituindo o caso, por ocasião da investigação da FAB/SIOANI.
-4. `caso-maria-cintra-bebedouro.png` — Maria Cintra reconstitui o momento em que enche uma vasilha de água, a pedido da Ufonauta.
-5. `caso-maria-cintra-local-1.png` — Maria Cintra indicando a marca que surgiu no local onde o OVNI pousou.
-6. `caso-maria-cintra-local-2.png` — Maria Cintra indicando a marca que surgiu no local onde o OVNI pousou.
-7. `caso-maria-cintra-local-3.png` — O local onde o UFO pousou ficou esterilizado por algum tempo.
-8. `caso-maria-cintra-hospital.png` — Fachada do Hospital Serafim Correa. A seta indica o quarto de Dna. Maria Cintra.
-9. `caso-maria-cintra-croqui.png` — Desenho elaborado por especialistas do SIOANI a partir do depoimento de Dna Maria Cintra.
-10. `caso-maria-cintra-desenho.png` — Desenho de Dna. Maria referente ao objeto pousado a frente do hospital.
-11. `caso-maria-cintra-major-zani.png` — Maria Cintra ao lado do investigador da FAB Major Zani.
+## Imagem de perfil dos envolvidos
+
+Fotos de envolvidos (ex.: Maria José Cintra) ficam em **`/public/envolvidos/`**, com o slug do envolvido: `maria-jose-cintra.png`. Ver `public/envolvidos/README.md`.

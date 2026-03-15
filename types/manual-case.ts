@@ -48,10 +48,6 @@ export interface ManualCaseInput {
   hynekScale?: HynekScaleType;
   /** Categorias para filtro */
   categories?: CaseCategory[];
-  /** Fenômeno, ambiente, credibilidade (enums do Prisma) */
-  phenomenonType: "nave" | "luz_no_ceu" | "criatura" | "abducao" | "radar_militar" | "video_foto";
-  environmentType: "urbano" | "rural" | "militar" | "oceano";
-  credibilityType: "testemunha_civil" | "piloto" | "militar" | "radar";
   /** SEO */
   seo: ManualCaseSEO;
   /** Nomes dos ufólogos/pesquisadores (serão criados ou vinculados por nome) */

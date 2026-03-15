@@ -10,20 +10,40 @@
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    /* Emerald (Tailwind scale) */
+    --primary: 161 94% 30%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 149 80% 90%;
+    --secondary-foreground: 164 86% 16%;
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 149 80% 90%;
+    --accent-foreground: 164 86% 16%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
+    --ring: 161 94% 30%;
     --radius: 0.5rem;
+    /* Gráficos: escala Emerald (chart-1 = primary) */
+    --chart-1: 161 94% 30%;
+    --chart-2: 163 94% 24%;
+    --chart-3: 163 88% 20%;
+    --chart-4: 164 86% 16%;
+    --chart-5: 166 91% 9%;
+    --chart-6: 160 84% 39%;
+    --chart-7: 158 64% 52%;
+    --chart-8: 156 72% 67%;
+    --chart-9: 152 76% 80%;
+    --chart-10: 149 80% 90%;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
   .dark {
@@ -33,19 +53,39 @@
     --card-foreground: 210 40% 98%;
     --popover: 222.2 84% 4.9%;
     --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
+    /* Emerald (tema escuro: primary mais claro para contraste) */
+    --primary: 158 64% 52%;
+    --primary-foreground: 166 91% 9%;
+    --secondary: 163 88% 20%;
     --secondary-foreground: 210 40% 98%;
     --muted: 217.2 32.6% 17.5%;
     --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
+    --accent: 163 88% 20%;
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --ring: 158 64% 52%;
+    /* Gráficos: escala Emerald ordem invertida (chart-1 = primary) */
+    --chart-1: 158 64% 52%;
+    --chart-2: 156 72% 67%;
+    --chart-3: 152 76% 80%;
+    --chart-4: 149 80% 90%;
+    --chart-5: 152 81% 96%;
+    --chart-6: 160 84% 39%;
+    --chart-7: 161 94% 30%;
+    --chart-8: 163 94% 24%;
+    --chart-9: 163 88% 20%;
+    --chart-10: 164 86% 16%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 }
 
@@ -56,11 +96,14 @@
   body {
     @apply bg-background text-foreground;
   }
+  a {
+    @apply font-semibold;
+  }
 }
 
 @layer components {
   .link-text {
-    @apply text-primary no-underline hover:text-primary/90;
+    @apply font-semibold text-primary no-underline hover:text-primary/90;
   }
 }
 
@@ -144,26 +187,49 @@
 .map-style-switcher__btn:hover {
   background: hsl(var(--muted)) !important;
 }
+/* Botão do estilo selecionado: fundo sutil (black/10 claro, white/10 escuro; map-container tem data-theme) */
 .map-style-switcher__btn--active {
-  background: hsl(var(--primary)) !important;
-  color: hsl(var(--primary-foreground)) !important;
+  background: hsl(0 0% 0% / 0.1) !important;
+  color: hsl(var(--foreground)) !important;
+}
+.map-container[data-theme="dark"] .map-style-switcher__btn--active {
+  background: hsl(0 0% 100% / 0.1) !important;
+  color: hsl(var(--foreground)) !important;
 }
 
-/* Pin customizado: SVG com corpo + bolinha em duas cores (tema claro: pin preto/bolinha branca; tema escuro: pin branco/bolinha preta) */
-.map-marker-pin-custom {
-  display: block;
-  cursor: pointer;
-  line-height: 0;
-  padding: 0;
-  border: none;
-  background: none;
-}
-.map-marker-pin-custom svg {
-  display: block;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+/* Marcador padrão Mapbox selecionado: destaque (descartar = fechar o drawer) */
+.mapboxgl-marker--selected {
+  outline: 3px solid hsl(var(--primary));
+  outline-offset: 2px;
+  border-radius: 50%;
 }
 
-/* Popup do mapa: fundo, padding e texto seguem tema */
+/* Popup de hover no pin: nome do relato + ano (seta oculta, mais acima) */
+.map-marker-hover-popup .mapboxgl-popup-tip {
+  display: none;
+}
+.map-marker-hover-popup .mapboxgl-popup-content {
+  padding: 8px 12px !important;
+  min-width: 0;
+  width: auto;
+  max-width: 240px;
+}
+.map-marker-hover-popup__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.map-marker-hover-popup__inner strong {
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+.map-marker-hover-popup__inner span {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+
+/* Popup do mapa: fundo, padding e texto seguem tema; largura um pouco maior (mais quadrado) */
 .mapboxgl-popup-content {
   background: hsl(var(--background)) !important;
   color: hsl(var(--foreground)) !important;
@@ -171,7 +237,8 @@
   border-radius: 1rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   padding: 16px 18px !important;
-  min-width: 200px;
+  min-width: 260px;
+  width: 280px;
 }
 /* Botão fechar do popup */
 .mapboxgl-popup-close-button {
@@ -204,8 +271,8 @@
 
 /* Conteúdo do popup de caso (Mapbox Popup nativo) */
 .map-case-popup__inner {
-  min-width: 200px;
-  max-width: 280px;
+  min-width: 220px;
+  max-width: 100%;
   padding: 2px 0;
 }
 .map-case-popup__title {
@@ -229,12 +296,25 @@
   font-size: 0.75rem;
   color: hsl(var(--muted-foreground));
 }
+.map-case-popup__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+.map-case-popup__icon {
+  flex-shrink: 0;
+  color: hsl(var(--muted-foreground));
+}
 .map-case-popup__link {
-  display: inline-block;
+  display: block;
+  width: 100%;
   margin-top: 12px;
   padding: 8px 14px;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 600;
   color: hsl(var(--primary-foreground)) !important;
   background: hsl(var(--primary));
   border-radius: 8px;

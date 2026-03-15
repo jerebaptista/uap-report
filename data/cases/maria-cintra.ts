@@ -24,11 +24,8 @@ O caso foi investigado pelo SIOANI (Sistema de Investigação de Objetos Aéreos
   latitude: -21.6789,
   longitude: -49.7428,
   date: "1968-08-25",
-  hynekScale: "CE_III",
+  hynekScale: "CE_III_B",
   categories: ["contato_imediato", "avistamento"],
-  phenomenonType: "nave",
-  environmentType: "urbano",
-  credibilityType: "testemunha_civil",
   seo: {
     title: "Caso Maria Cintra (Caso Lins) — Ufologia Brasileira",
     meta_description: "O emblemático Caso Maria Cintra, 25 de agosto de 1968, no então Sanatório Serafim Ferreira (hoje CAIS Clemente Ferreira), Lins, SP: encontro com visitante e objeto em formato de pera, investigado pelo SIOANI.",

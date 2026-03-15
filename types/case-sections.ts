@@ -78,14 +78,15 @@ export interface CaseSections {
   midia_embasamento?: MediaEmbasamentoItem[];
   /** Pessoas envolvidas (nome e papel) para exibição; ufólogos também ficam em CaseUfologist */
   pessoas_envolvidas?: { name: string; role: string }[];
-  /** SEO: título, meta description, slug, keywords */
+  /** SEO: título, meta description, tags. Slug do caso fica só no Case.slug (não duplicar aqui). */
   seo?: {
     title: string;
     meta_description: string;
-    slug: string;
-    keywords: string[];
+    tags?: string[];
     alternative_titles?: string[];
   };
+  /** Palavras-chave para o componente de busca (não são para SEO). */
+  keywords?: string[];
   /** Perguntas frequentes */
   faq?: { question: string; answer: string }[];
   /** Schema.org para rich snippets */
