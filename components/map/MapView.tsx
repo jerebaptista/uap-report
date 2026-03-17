@@ -318,8 +318,11 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
     const container = containerRef.current;
     setMapError(null);
     if (!token) {
+      const isProd = typeof process.env.VERCEL === "string" || process.env.NODE_ENV === "production";
       setMapError(
-        "Token do Mapbox não definido. Adicione NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN no .env e reinicie o servidor (npm run dev)."
+        isProd
+          ? "Token do Mapbox não definido. Configure NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN nas variáveis de ambiente do seu provedor (ex.: Vercel → Settings → Environment Variables) e faça um novo deploy."
+          : "Token do Mapbox não definido. Adicione NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN no .env e reinicie o servidor (npm run dev)."
       );
       return;
     }
@@ -343,8 +346,11 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
       });
       map.on("error", (e: { error?: { message?: string } }) => {
         const msg = e.error?.message ?? "Erro ao carregar o mapa.";
+        const isProd = typeof process.env.VERCEL === "string" || process.env.NODE_ENV === "production";
         setMapError(
-          `Mapbox: ${msg} Verifique se NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN no .env está correto e reinicie o servidor.`
+          isProd
+            ? `Mapbox: ${msg} Verifique NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN nas variáveis de ambiente e refaça o deploy.`
+            : `Mapbox: ${msg} Verifique se NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN no .env está correto e reinicie o servidor.`
         );
       });
       map.addControl(new gl.NavigationControl(), "top-right");
