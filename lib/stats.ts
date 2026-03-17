@@ -1,17 +1,19 @@
 /**
  * Dados agregados para a página de Estatísticas (charts).
- * Fonte: casos em app/casos/[slug]/data.
+ * Pode usar dados estáticos (data/casos) ou passados (ex.: do Supabase via lib/cases-db).
  */
 
+import type { CaseListItem } from "@/data/casos";
 import { getAllCasesForList, getCaseBySlug, getAllCaseSlugs } from "@/data/casos";
 import { getEnvolvidoBySlug } from "@/data/envolvidos";
 import { PHENOMENON_TAG_ORDER } from "@/types/phenomenon-tags";
 import { ENVIRONMENT_TAG_ORDER } from "@/types/environment-tags";
 import {
+  OBJECT_TIPO_ORDER,
   OBJECT_FORMATO_ORDER,
   OBJECT_TAMANHO_ORDER,
   OBJECT_MATERIAL_ORDER,
-  OBJECT_COMPORTAMENTO_ORDER,
+  OBJECT_DETALHES_ORDER,
 } from "@/types/object-tags";
 import {
   ENTITY_RACA_ORDER,
@@ -19,40 +21,55 @@ import {
   ENTITY_ALTURA_ORDER,
   ENTITY_COMUNICACAO_ORDER,
   ENTITY_COMPORTAMENTO_ORDER,
+  ENTITY_CLOTHING_ORDER,
 } from "@/types/entity-tags";
 import { getHynekScaleItem } from "@/types/hynek-scale";
 import {
   getPhenomenonLabel,
   getEnvironmentLabel,
+  getObjectTipoLabel,
   getObjectFormatoLabel,
   getObjectTamanhoLabel,
   getObjectMaterialLabel,
-  getObjectComportamentoLabel,
+  getObjectDetalhesLabel,
   getEntityRacaLabel,
   getEntityAparenciaLabel,
   getEntityAlturaLabel,
   getEntityComunicacaoLabel,
   getEntityComportamentoLabel,
+  getEntityClothingLabel,
   getHynekLabel,
   getWitnessSexLabel,
   getWitnessFaixaLabel,
   getWitnessOccupationLabel,
 } from "@/lib/i18n";
 
-/** Faixa etária da testemunha: criança <12, adolescente 12–17, jovem 18–29, adulto 30–59, idoso 60+. */
+/** Faixas etárias: 0-9, 10-19, ..., 90-99, 100+. Retorna chave para i18n (ex.: "50_59", "100_plus"). */
 export function getWitnessAgeRange(age: number): string {
-  if (age < 12) return "crianca";
-  if (age <= 17) return "adolescente";
-  if (age <= 29) return "jovem";
-  if (age <= 59) return "adulto";
-  return "idoso";
+  if (age < 0) return "0_9";
+  if (age <= 9) return "0_9";
+  if (age <= 19) return "10_19";
+  if (age <= 29) return "20_29";
+  if (age <= 39) return "30_39";
+  if (age <= 49) return "40_49";
+  if (age <= 59) return "50_59";
+  if (age <= 69) return "60_69";
+  if (age <= 79) return "70_79";
+  if (age <= 89) return "80_89";
+  if (age <= 99) return "90_99";
+  return "100_plus";
 }
 
-const WITNESS_FAIXA_ORDER = ["crianca", "adolescente", "jovem", "adulto", "idoso"];
+const WITNESS_FAIXA_ORDER = [
+  "0_9", "10_19", "20_29", "30_39", "40_49", "50_59",
+  "60_69", "70_79", "80_89", "90_99", "100_plus",
+  "crianca", "jovem", "adulto", "idoso",
+];
 const WITNESS_SEX_ORDER = ["feminino", "masculino"];
 const WITNESS_OCCUPATION_ORDER = [
   "testemunha",
   "funcionario_hospitalar",
+  "tratorista",
   "vitima",
   "ufologo",
   "militar",
@@ -125,6 +142,18 @@ export interface StatsByMonth {
 
 export interface StatsByHour {
   hour: number;
+  label: string;
+  casos: number;
+}
+
+/** Formato da nave (ex.: disco, sino) — usado em pies de estatísticas. */
+export interface StatsByCraftShape {
+  label: string;
+  casos: number;
+}
+
+/** Fisionomia do ser/entidade — usado em pies de estatísticas. */
+export interface StatsByPhysiognomy {
   label: string;
   casos: number;
 }
@@ -262,30 +291,65 @@ function toDayKey(date: string, precision: string): string | null {
   return null;
 }
 
-/** Totais para os 4 cards da primeira linha: casos, testemunhas, seres, objetos. */
-export function getStatsSummary(): {
+/** Uma linha de testemunha para agregação (sexo, idade/faixa, ocupação). Compatível com lib/cases-db getWitnessesFromDb(). */
+export interface WitnessForStats {
+  sex: string | null;
+  age: number | null;
+  /** Faixa etária quando não há idade exata (adulto, criança, jovem, idoso). */
+  ageRange?: string | null;
+  occupation: string;
+}
+
+/** Totais para os 6 cards da primeira linha: casos, objetos, seres, testemunhas, vítimas, óbitos. */
+export function getStatsSummary(
+  cases?: CaseListItem[],
+  witnesses?: WitnessForStats[]
+): {
   totalCases: number;
   totalWitnesses: number;
   totalBeings: number;
   totalObjects: number;
+  totalVictims: number;
+  totalObitos: number;
 } {
-  const cases = getAllCasesForList();
-  const totalCases = cases.length;
-  const totalBeings = cases.reduce((s, c) => s + (c.beings?.length ?? 0), 0);
-  const totalObjects = cases.reduce((s, c) => s + (c.objects?.length ?? 0), 0);
-  let totalWitnesses = 0;
-  for (const slug of getAllCaseSlugs()) {
-    const caseData = getCaseBySlug(slug);
-    totalWitnesses += caseData?.sections?.envolvidos?.length ?? 0;
-  }
-  return { totalCases, totalWitnesses, totalBeings, totalObjects };
+  const list = cases ?? getAllCasesForList();
+  const totalCases = list.length;
+  const totalBeings = list.reduce((s, c) => s + (c.beings?.length ?? 0), 0);
+  const totalObjects = list.reduce((s, c) => s + (c.objects?.length ?? 0), 0);
+  const totalWitnesses =
+    witnesses !== undefined
+      ? witnesses.length
+      : (() => {
+          let n = 0;
+          for (const slug of getAllCaseSlugs()) {
+            const caseData = getCaseBySlug(slug);
+            n += caseData?.sections?.envolvidos?.length ?? 0;
+          }
+          return n;
+        })();
+  const totalVictims =
+    witnesses !== undefined
+      ? witnesses.filter((w) => w.occupation === "vitima").length
+      : (() => {
+          let n = 0;
+          for (const slug of getAllCaseSlugs()) {
+            const caseData = getCaseBySlug(slug);
+            if (!caseData?.sections?.envolvidos?.length) continue;
+            for (const ref of caseData.sections.envolvidos) {
+              if (ref.role === "vitima") n++;
+            }
+          }
+          return n;
+        })();
+  const totalObitos = list.filter((c) => (c.phenomenonTags ?? []).includes("óbito")).length;
+  return { totalCases, totalWitnesses, totalBeings, totalObjects, totalVictims, totalObitos };
 }
 
 /** Contagem de casos por dia (YYYY-MM-DD). Para heatmap por dia. */
-export function getCaseCountByDay(): Record<string, number> {
-  const cases = getAllCasesForList();
+export function getCaseCountByDay(cases?: CaseListItem[]): Record<string, number> {
+  const list = cases ?? getAllCasesForList();
   const map: Record<string, number> = {};
-  for (const c of cases) {
+  for (const c of list) {
     const key = toDayKey(c.date, c.datePrecision);
     if (key) map[key] = (map[key] ?? 0) + 1;
   }
@@ -293,8 +357,8 @@ export function getCaseCountByDay(): Record<string, number> {
 }
 
 /** Contagem de casos por ano-mês (YYYY-MM). Para heatmap anos x meses (até ~100 anos). */
-export function getCaseCountByYearMonth(): Record<string, number> {
-  const byDay = getCaseCountByDay();
+export function getCaseCountByYearMonth(cases?: CaseListItem[]): Record<string, number> {
+  const byDay = getCaseCountByDay(cases);
   const map: Record<string, number> = {};
   for (const [dayKey, count] of Object.entries(byDay)) {
     const ym = dayKey.slice(0, 7); // YYYY-MM
@@ -304,7 +368,7 @@ export function getCaseCountByYearMonth(): Record<string, number> {
 }
 
 /** Estatísticas por testemunha (envolvidos dos casos): sexo, faixa etária, ocupação. */
-export function getStatsForWitnesses(): {
+export function getStatsForWitnesses(witnesses?: WitnessForStats[]): {
   byWitnessSex: StatsByTag[];
   byWitnessAgeRange: StatsByTag[];
   byWitnessOccupation: StatsByTag[];
@@ -313,22 +377,33 @@ export function getStatsForWitnesses(): {
   const faixaMap = new Map<string, number>();
   const occupationMap = new Map<string, number>();
 
-  const slugs = getAllCaseSlugs();
-  for (const slug of slugs) {
-    const caseData = getCaseBySlug(slug);
-    if (!caseData?.sections?.envolvidos?.length) continue;
-    for (const ref of caseData.sections.envolvidos) {
-      const env = getEnvolvidoBySlug(ref.slug);
-      if (!env) continue;
-      if (env.sex) {
-        sexMap.set(env.sex, (sexMap.get(env.sex) ?? 0) + 1);
-      }
-      if (env.age != null && !Number.isNaN(env.age)) {
-        const faixa = getWitnessAgeRange(env.age);
+  if (witnesses !== undefined) {
+    for (const w of witnesses) {
+      if (w.sex) sexMap.set(w.sex, (sexMap.get(w.sex) ?? 0) + 1);
+      if (w.age != null && !Number.isNaN(w.age)) {
+        const faixa = getWitnessAgeRange(w.age);
         faixaMap.set(faixa, (faixaMap.get(faixa) ?? 0) + 1);
+      } else if (w.ageRange?.trim()) {
+        faixaMap.set(w.ageRange, (faixaMap.get(w.ageRange) ?? 0) + 1);
       }
-      if (env.occupation?.trim()) {
-        occupationMap.set(env.occupation, (occupationMap.get(env.occupation) ?? 0) + 1);
+      if (w.occupation?.trim()) occupationMap.set(w.occupation, (occupationMap.get(w.occupation) ?? 0) + 1);
+    }
+  } else {
+    const slugs = getAllCaseSlugs();
+    for (const slug of slugs) {
+      const caseData = getCaseBySlug(slug);
+      if (!caseData?.sections?.envolvidos?.length) continue;
+      for (const ref of caseData.sections.envolvidos) {
+        const env = getEnvolvidoBySlug(ref.slug, ref);
+        if (!env) continue;
+        if (env.sex) sexMap.set(env.sex, (sexMap.get(env.sex) ?? 0) + 1);
+        if (env.age != null && !Number.isNaN(env.age)) {
+          const faixa = getWitnessAgeRange(env.age);
+          faixaMap.set(faixa, (faixaMap.get(faixa) ?? 0) + 1);
+        } else if (env.ageRange?.trim()) {
+          faixaMap.set(env.ageRange, (faixaMap.get(env.ageRange) ?? 0) + 1);
+        }
+        if (env.occupation?.trim()) occupationMap.set(env.occupation, (occupationMap.get(env.occupation) ?? 0) + 1);
       }
     }
   }
@@ -349,7 +424,7 @@ export function getStatsForWitnesses(): {
   return { byWitnessSex, byWitnessAgeRange, byWitnessOccupation };
 }
 
-export function getStatsForCharts(): {
+export function getStatsForCharts(cases?: CaseListItem[]): {
   byYear: StatsByYear[];
   byMonth: StatsByMonth[];
   byHour: StatsByHour[];
@@ -358,10 +433,10 @@ export function getStatsForCharts(): {
   byPhenomenon: StatsByPhenomenon[];
   byEnvironment: StatsByEnvironment[];
   byHynek: StatsByHynek[];
+  byObjectTipo: StatsByTag[];
   byObjectFormato: StatsByTag[];
   byObjectTamanho: StatsByTag[];
   byObjectMaterial: StatsByTag[];
-  byObjectComportamento: StatsByTag[];
   byEntityRaca: StatsByTag[];
   byEntityAparencia: StatsByTag[];
   byEntityAltura: StatsByTag[];
@@ -369,8 +444,8 @@ export function getStatsForCharts(): {
   byEntityComportamento: StatsByTag[];
   total: number;
 } {
-  const cases = getAllCasesForList();
-  const total = cases.length;
+  const list = cases ?? getAllCasesForList();
+  const total = list.length;
 
   const yearMap = new Map<number, number>();
   const monthMap = new Map<number, number>();
@@ -380,14 +455,14 @@ export function getStatsForCharts(): {
   const phenomenonMap = new Map<string, number>();
   const environmentMap = new Map<string, number>();
   const hynekMap = new Map<string, number>();
+  const objectTipoByCase = new Map<string, number>();
+  const objectTipoByObject = new Map<string, number>();
   const objectFormatoByCase = new Map<string, number>();
   const objectFormatoByObject = new Map<string, number>();
   const objectTamanhoByCase = new Map<string, number>();
   const objectTamanhoByObject = new Map<string, number>();
   const objectMaterialByCase = new Map<string, number>();
   const objectMaterialByObject = new Map<string, number>();
-  const objectComportamentoByCase = new Map<string, number>();
-  const objectComportamentoByObject = new Map<string, number>();
   const entityRacaByCase = new Map<string, number>();
   const entityRacaByBeing = new Map<string, number>();
   const entityAparenciaByCase = new Map<string, number>();
@@ -407,7 +482,7 @@ export function getStatsForCharts(): {
     byCase.set(tag, (byCase.get(tag) ?? 0) + 1);
   }
 
-  cases.forEach((c) => {
+  list.forEach((c) => {
     yearMap.set(c.year, (yearMap.get(c.year) ?? 0) + 1);
     if (c.month != null && c.month >= 1 && c.month <= 12) {
       monthMap.set(c.month, (monthMap.get(c.month) ?? 0) + 1);
@@ -429,11 +504,16 @@ export function getStatsForCharts(): {
       environmentMap.set(tag, (environmentMap.get(tag) ?? 0) + 1);
     });
     if (c.objects?.length) {
+      const caseTipo = new Set<string>();
       const caseFormato = new Set<string>();
       const caseTamanho = new Set<string>();
       const caseMaterial = new Set<string>();
-      const caseComportamento = new Set<string>();
       c.objects.forEach((obj) => {
+        const tipoKey = (obj.tipo ?? obj.formato)?.trim();
+        if (tipoKey) {
+          caseTipo.add(tipoKey);
+          objectTipoByObject.set(tipoKey, (objectTipoByObject.get(tipoKey) ?? 0) + 1);
+        }
         if (obj.formato) {
           caseFormato.add(obj.formato);
           objectFormatoByObject.set(obj.formato, (objectFormatoByObject.get(obj.formato) ?? 0) + 1);
@@ -446,16 +526,17 @@ export function getStatsForCharts(): {
           caseMaterial.add(obj.material);
           objectMaterialByObject.set(obj.material, (objectMaterialByObject.get(obj.material) ?? 0) + 1);
         }
-        if (obj.comportamento) {
-          caseComportamento.add(obj.comportamento);
-          objectComportamentoByObject.set(obj.comportamento, (objectComportamentoByObject.get(obj.comportamento) ?? 0) + 1);
-        }
       });
+      caseTipo.forEach((tag) => objectTipoByCase.set(tag, (objectTipoByCase.get(tag) ?? 0) + 1));
       caseFormato.forEach((tag) => objectFormatoByCase.set(tag, (objectFormatoByCase.get(tag) ?? 0) + 1));
       caseTamanho.forEach((tag) => objectTamanhoByCase.set(tag, (objectTamanhoByCase.get(tag) ?? 0) + 1));
       caseMaterial.forEach((tag) => objectMaterialByCase.set(tag, (objectMaterialByCase.get(tag) ?? 0) + 1));
-      caseComportamento.forEach((tag) => objectComportamentoByCase.set(tag, (objectComportamentoByCase.get(tag) ?? 0) + 1));
     } else {
+      const legacyTipo = [...(c.object?.tipo ?? []), ...(c.object?.formato ?? [])];
+      legacyTipo.forEach((tag) => {
+        addCaseTag(objectTipoByCase, tag);
+        objectTipoByObject.set(tag, (objectTipoByObject.get(tag) ?? 0) + 1);
+      });
       (c.object?.formato ?? []).forEach((tag) => {
         addCaseTag(objectFormatoByCase, tag);
         objectFormatoByObject.set(tag, (objectFormatoByObject.get(tag) ?? 0) + 1);
@@ -467,10 +548,6 @@ export function getStatsForCharts(): {
       (c.object?.material ?? []).forEach((tag) => {
         addCaseTag(objectMaterialByCase, tag);
         objectMaterialByObject.set(tag, (objectMaterialByObject.get(tag) ?? 0) + 1);
-      });
-      (c.object?.comportamento ?? []).forEach((tag) => {
-        addCaseTag(objectComportamentoByCase, tag);
-        objectComportamentoByObject.set(tag, (objectComportamentoByObject.get(tag) ?? 0) + 1);
       });
     }
     if (c.beings?.length) {
@@ -604,10 +681,10 @@ export function getStatsForCharts(): {
       return a.label.localeCompare(b.label);
     });
 
+  const byObjectTipo = buildByTagObject(objectTipoByCase, objectTipoByObject, getObjectTipoLabel, OBJECT_TIPO_ORDER, total);
   const byObjectFormato = buildByTagObject(objectFormatoByCase, objectFormatoByObject, getObjectFormatoLabel, OBJECT_FORMATO_ORDER, total);
   const byObjectTamanho = buildByTagObject(objectTamanhoByCase, objectTamanhoByObject, getObjectTamanhoLabel, OBJECT_TAMANHO_ORDER, total);
   const byObjectMaterial = buildByTagObject(objectMaterialByCase, objectMaterialByObject, getObjectMaterialLabel, OBJECT_MATERIAL_ORDER, total);
-  const byObjectComportamento = buildByTagObject(objectComportamentoByCase, objectComportamentoByObject, getObjectComportamentoLabel, OBJECT_COMPORTAMENTO_ORDER, total);
   const byEntityRaca = buildByTagEntity(entityRacaByCase, entityRacaByBeing, getEntityRacaLabel, ENTITY_RACA_ORDER, total);
   const byEntityAparencia = buildByTagEntity(entityAparenciaByCase, entityAparenciaByBeing, getEntityAparenciaLabel, ENTITY_APARENCIA_ORDER, total);
   const byEntityAltura = buildByTagEntity(entityAlturaByCase, entityAlturaByBeing, getEntityAlturaLabel, ENTITY_ALTURA_ORDER, total);
@@ -639,10 +716,10 @@ export function getStatsForCharts(): {
     byPhenomenon,
     byEnvironment,
     byHynek,
+    byObjectTipo,
     byObjectFormato,
     byObjectTamanho,
     byObjectMaterial,
-    byObjectComportamento,
     byEntityRaca,
     byEntityAparencia,
     byEntityAltura,
@@ -650,4 +727,206 @@ export function getStatsForCharts(): {
     byEntityComportamento,
     total,
   };
+}
+
+/** Segmento (variação) para uma barra empilhada: tag, label, quantidade e % dentro da dimensão. */
+export interface ObjectTypeSegment {
+  tag: string;
+  label: string;
+  count: number;
+  percent: number;
+}
+
+/** Por tipo de objeto: formato, tamanho, material e detalhes com segmentos empilhados. Barras vazias omitidas. */
+export interface StatsByObjectType {
+  tipo: string;
+  tipoLabel: string;
+  formato: ObjectTypeSegment[];
+  tamanho: ObjectTypeSegment[];
+  material: ObjectTypeSegment[];
+  detalhes: ObjectTypeSegment[];
+}
+
+/** Estatísticas de objeto agrupadas por tipo (Prato/Disco, Sino/Pera): cada tipo tem barras Formato, Tamanho, Material e Detalhes (stacked). */
+export function getStatsForObjectByType(cases?: CaseListItem[]): StatsByObjectType[] {
+  const list = cases ?? getAllCasesForList();
+  const byTipo = new Map<
+    string,
+    {
+      formato: Map<string, number>;
+      tamanho: Map<string, number>;
+      material: Map<string, number>;
+      detalhes: Map<string, number>;
+    }
+  >();
+
+  list.forEach((c) => {
+    if (!c.objects?.length) return;
+    c.objects.forEach((obj) => {
+      const tipoKey = (obj.tipo ?? obj.formato)?.trim();
+      if (!tipoKey) return;
+      let entry = byTipo.get(tipoKey);
+      if (!entry) {
+        entry = { formato: new Map(), tamanho: new Map(), material: new Map(), detalhes: new Map() };
+        byTipo.set(tipoKey, entry);
+      }
+      if (obj.formato?.trim()) {
+        entry.formato.set(obj.formato, (entry.formato.get(obj.formato) ?? 0) + 1);
+      }
+      if (obj.tamanho?.trim()) {
+        entry.tamanho.set(obj.tamanho, (entry.tamanho.get(obj.tamanho) ?? 0) + 1);
+      }
+      if (obj.material?.trim()) {
+        entry.material.set(obj.material, (entry.material.get(obj.material) ?? 0) + 1);
+      }
+      (obj.detalhes ?? []).forEach((tag) => {
+        if (tag?.trim()) entry!.detalhes.set(tag, (entry!.detalhes.get(tag) ?? 0) + 1);
+      });
+    });
+  });
+
+  const result: StatsByObjectType[] = [];
+  const seenTipos = new Set(byTipo.keys());
+  const order = [...OBJECT_TIPO_ORDER];
+  const rest = [...seenTipos].filter((t) => !order.includes(t)).sort();
+  for (const tipo of [...order, ...rest]) {
+    if (!seenTipos.has(tipo)) continue;
+    const entry = byTipo.get(tipo)!;
+
+    const buildSegments = (
+      map: Map<string, number>,
+      orderList: string[],
+      getLabel: (tag: string) => string
+    ): ObjectTypeSegment[] => {
+      const total = [...map.values()].reduce((a, b) => a + b, 0);
+      const sorted = [...map.entries()].sort(
+        (a, b) => orderList.indexOf(a[0]) - orderList.indexOf(b[0]) || a[0].localeCompare(b[0])
+      );
+      return sorted.map(([tag, count]) => ({
+        tag,
+        label: getLabel(tag) || tag,
+        count,
+        percent: total > 0 ? Math.round((count / total) * 100) : 0,
+      }));
+    };
+
+    result.push({
+      tipo,
+      tipoLabel: getObjectTipoLabel(tipo) || tipo,
+      formato: buildSegments(entry.formato, OBJECT_FORMATO_ORDER, getObjectFormatoLabel),
+      tamanho: buildSegments(entry.tamanho, OBJECT_TAMANHO_ORDER, getObjectTamanhoLabel),
+      material: buildSegments(entry.material, OBJECT_MATERIAL_ORDER, getObjectMaterialLabel),
+      detalhes: buildSegments(entry.detalhes, OBJECT_DETALHES_ORDER, getObjectDetalhesLabel),
+    });
+  }
+
+  return result.filter(
+    (r) =>
+      r.formato.length > 0 || r.tamanho.length > 0 || r.material.length > 0 || r.detalhes.length > 0
+  );
+}
+
+/** Por raça (tipo de ser): dimensões com segmentos empilhados. Barras vazias omitidas. */
+export interface StatsByEntityType {
+  raca: string;
+  racaLabel: string;
+  aparencia: ObjectTypeSegment[];
+  altura: ObjectTypeSegment[];
+  comunicacao: ObjectTypeSegment[];
+  comportamento: ObjectTypeSegment[];
+  clothing: ObjectTypeSegment[];
+}
+
+/** Estatísticas de ser/entidade agrupadas por raça: cada raça tem barras Aparência, Altura, Comunicação, Comportamento, Vestuário (stacked). */
+export function getStatsForEntityByType(cases?: CaseListItem[]): StatsByEntityType[] {
+  const list = cases ?? getAllCasesForList();
+  const byRaca = new Map<
+    string,
+    {
+      aparencia: Map<string, number>;
+      altura: Map<string, number>;
+      comunicacao: Map<string, number>;
+      comportamento: Map<string, number>;
+      clothing: Map<string, number>;
+    }
+  >();
+
+  list.forEach((c) => {
+    if (!c.beings?.length) return;
+    c.beings.forEach((b) => {
+      const raca = b.race?.trim();
+      if (!raca) return;
+      let entry = byRaca.get(raca);
+      if (!entry) {
+        entry = {
+          aparencia: new Map(),
+          altura: new Map(),
+          comunicacao: new Map(),
+          comportamento: new Map(),
+          clothing: new Map(),
+        };
+        byRaca.set(raca, entry);
+      }
+      if (b.appearance?.trim()) {
+        entry.aparencia.set(b.appearance, (entry.aparencia.get(b.appearance) ?? 0) + 1);
+      }
+      if (b.height?.trim()) {
+        entry.altura.set(b.height, (entry.altura.get(b.height) ?? 0) + 1);
+      }
+      if (b.communication?.trim()) {
+        entry.comunicacao.set(b.communication, (entry.comunicacao.get(b.communication) ?? 0) + 1);
+      }
+      if (b.behavior?.trim()) {
+        entry.comportamento.set(b.behavior, (entry.comportamento.get(b.behavior) ?? 0) + 1);
+      }
+      (b.clothing ?? []).forEach((tag) => {
+        if (tag?.trim()) entry!.clothing.set(tag, (entry!.clothing.get(tag) ?? 0) + 1);
+      });
+    });
+  });
+
+  const result: StatsByEntityType[] = [];
+  const seenRacas = new Set(byRaca.keys());
+  const order = [...ENTITY_RACA_ORDER];
+  const rest = [...seenRacas].filter((r) => !order.includes(r)).sort();
+  for (const raca of [...order, ...rest]) {
+    if (!seenRacas.has(raca)) continue;
+    const entry = byRaca.get(raca)!;
+
+    function buildSegments(
+      map: Map<string, number>,
+      orderList: string[],
+      getLabel: (tag: string) => string
+    ): ObjectTypeSegment[] {
+      const total = [...map.values()].reduce((a, b) => a + b, 0);
+      const sorted = [...map.entries()].sort(
+        (a, b) => orderList.indexOf(a[0]) - orderList.indexOf(b[0]) || a[0].localeCompare(b[0])
+      );
+      return sorted.map(([tag, count]) => ({
+        tag,
+        label: getLabel(tag) || tag,
+        count,
+        percent: total > 0 ? Math.round((count / total) * 100) : 0,
+      }));
+    }
+
+    result.push({
+      raca,
+      racaLabel: getEntityRacaLabel(raca) || raca,
+      aparencia: buildSegments(entry.aparencia, ENTITY_APARENCIA_ORDER, getEntityAparenciaLabel),
+      altura: buildSegments(entry.altura, ENTITY_ALTURA_ORDER, getEntityAlturaLabel),
+      comunicacao: buildSegments(entry.comunicacao, ENTITY_COMUNICACAO_ORDER, getEntityComunicacaoLabel),
+      comportamento: buildSegments(entry.comportamento, ENTITY_COMPORTAMENTO_ORDER, getEntityComportamentoLabel),
+      clothing: buildSegments(entry.clothing, ENTITY_CLOTHING_ORDER, getEntityClothingLabel),
+    });
+  }
+
+  return result.filter(
+    (r) =>
+      r.aparencia.length > 0 ||
+      r.altura.length > 0 ||
+      r.comunicacao.length > 0 ||
+      r.comportamento.length > 0 ||
+      r.clothing.length > 0
+  );
 }

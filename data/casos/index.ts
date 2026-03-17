@@ -1,11 +1,14 @@
 /**
- * Índice de dados dos casos (sem backend).
- * Cada caso fica em data/casos/caso-<slug>.ts.
- * Para adicionar um novo caso: crie o arquivo em data/casos e importe aqui.
+ * Índice de dados dos casos — lê do banco V1 local (data/cases) e expõe como CasePageData.
+ * Para adicionar um novo caso: crie em data/cases/caso-<slug>.ts e registre em data/cases/index.ts.
  */
 import type { CasePageData, CasePageEnvolvido, CasePageObject, CasePageEntity, CasePageBeing, CasePageObjectItem } from "@/types/case-page-data";
+import type { ManualCaseInput } from "@/types/manual-case";
+import type { HynekScaleType } from "@/types/hynek-scale";
+import type { CasePersonRef } from "@/types/case-data-v1";
+import { getAllCasesV1, caseDataToCasePageData } from "@/data/cases";
+import { getPersonBySlug } from "@/data/people";
 import { getEnvolvidoBySlug } from "@/data/envolvidos";
-import { casoMariaCintra } from "./caso-maria-cintra";
 
 /** Extrai mês (1–12) da data do caso quando precisão não é só ano. */
 function parseMonthFromDate(date: string, precision?: string): number | null {
@@ -16,14 +19,82 @@ function parseMonthFromDate(date: string, precision?: string): number | null {
   return m >= 1 && m <= 12 ? m : null;
 }
 
-const casesBySlug: Record<string, CasePageData> = {
-  "caso-maria-cintra": casoMariaCintra,
+const ROLE_V1_TO_OCCUPATION: Record<CasePersonRef["role"], string> = {
+  witness: "testemunha",
+  military: "militar",
+  victim: "vitima",
+  abductee: "abduzido",
 };
+
+const casesBySlug: Record<string, CasePageData> = Object.fromEntries(
+  getAllCasesV1().map((c) => [c.slug, caseDataToCasePageData(c)])
+);
 
 /** Aliases de slug (ex.: maria-cintra -> caso-maria-cintra) */
 const slugAliases: Record<string, string> = {
   "maria-cintra": "caso-maria-cintra",
+  "turibio-pereira": "caso-turibio-pereira",
 };
+
+/** Converte CasePageData em ManualCaseInput para scripts que sincronizam com o Supabase. */
+export function toManualCaseInput(c: CasePageData): ManualCaseInput {
+  const month = parseMonthFromDate(c.date, c.datePrecision);
+  const dayMatch = c.date?.trim().match(/^\d{4}-\d{2}-(\d{2})/);
+  const day = dayMatch ? parseInt(dayMatch[1]!, 10) : null;
+  return {
+    name: c.title,
+    description: (c.sections?.relato as string) ?? "",
+    locationName: c.locationName ?? "",
+    latitude: c.latitude ?? 0,
+    longitude: c.longitude ?? 0,
+    date: c.date,
+    month: month ?? undefined,
+    day: day && day >= 1 && day <= 31 ? day : undefined,
+    timeOfDay: c.timeOfDay ?? undefined,
+    hynekScale: (c.hynekScale as HynekScaleType | undefined) ?? undefined,
+    phenomenonTags: c.phenomenonTags ?? [],
+    environmentTags: c.environmentTags ?? [],
+    object: c.object,
+    entity: c.entity,
+    beings: c.beings?.map((b) => ({
+      height: b.height,
+      appearance: b.appearance,
+      race: b.race,
+      sex: b.sex,
+      behavior: b.behavior,
+      communication: b.communication,
+      clothing: b.clothing,
+    })),
+    address: c.address ? { city: c.address.city, state: c.address.state } : undefined,
+    heroImageUrl: c.heroImageUrl ?? undefined,
+    photosFolder: c.photosFolder ?? undefined,
+    relatoImages: (c.sections?.relatoImages as Array<{ src: string; caption?: string }>) ?? undefined,
+    seo: {
+      title: (c.sections?.seo?.title as string) ?? c.title,
+      meta_description: (c.sections?.seo?.meta_description as string) ?? "",
+      meta_title: (c.sections?.seo?.meta_title as string) ?? undefined,
+      keywords: (c.sections?.seo?.keywords as string[]) ?? [],
+      slug: c.slug,
+    },
+    sources: (c.sources ?? []).map((s) => ({ url: s.url, title: s.title ?? s.url })),
+    media: {
+      links: [
+        ...((c.sections?.youtube_videos as Array<{ url: string; title?: string }>) ?? []).map((v) => ({ url: v.url, title: v.title ?? "Vídeo", type: "youtube" as const })),
+        ...((c.sections?.spotify_podcasts as Array<{ url: string; title?: string }>) ?? []).map((p) => ({ url: p.url, title: p.title ?? "Podcast", type: "spotify" as const })),
+      ],
+    },
+    published: true,
+  };
+}
+
+/** Casos no formato ManualCaseInput para scripts (update-manual-case, seed-manual-case). Chave: slug ou alias (ex.: maria-cintra). */
+export const manualCasesForDb: Record<string, ManualCaseInput> = Object.fromEntries(
+  Object.entries(casesBySlug).flatMap(([slug, c]) => [
+    [slug, toManualCaseInput(c)],
+    ...(slug === "caso-maria-cintra" ? [["maria-cintra", toManualCaseInput(c)]] as const : []),
+    ...(slug === "caso-turibio-pereira" ? [["turibio-pereira", toManualCaseInput(c)]] as const : []),
+  ])
+);
 
 export function getCaseBySlug(slug: string): CasePageData | null {
   const key = slugAliases[slug] ?? slug;
@@ -114,20 +185,22 @@ export function getCasesFiltered(filters: CaseListFilters = {}): CaseListItem[] 
   });
 }
 
+const MONTHS_DISPLAY_LIST = [
+  "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+];
+
 function formatCaseDateDisplay(
   date: string,
   datePrecision: "exact" | "month" | "year"
 ): string {
-  if (datePrecision === "year") return String(new Date(date + "-01-01").getFullYear());
-  const d = new Date(date);
-  const months = [
-    "janeiro", "fevereiro", "março", "abril", "maio", "junho",
-    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
-  ];
-  const month = months[d.getMonth()];
-  const year = d.getFullYear();
+  const iso = date.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const year = iso ? parseInt(iso[1]!, 10) : new Date(date).getFullYear();
+  if (datePrecision === "year") return String(year);
+  const monthNum = iso ? parseInt(iso[2]!, 10) : new Date(date).getMonth() + 1;
+  const month = MONTHS_DISPLAY_LIST[monthNum - 1];
   if (datePrecision === "month") return `${month} de ${year}`;
-  const day = d.getDate();
+  const day = iso ? parseInt(iso[3]!, 10) : new Date(date).getDate();
   return `${day} de ${month} de ${year}`;
 }
 
@@ -138,7 +211,10 @@ export interface CaseMapItem {
   latitude: number;
   longitude: number;
   locationName: string | null;
+  city?: string | null;
+  state?: string | null;
   dateDisplay: string;
+  timeOfDay?: number | null;
   metaTitle: string;
   metaDescription: string | null;
   heroImageUrl: string | null;
@@ -157,7 +233,10 @@ export function getCasesForMap(): CaseMapItem[] {
       latitude: c.latitude,
       longitude: c.longitude,
       locationName: c.locationName,
+      city: c.address?.city ?? null,
+      state: c.address?.state ?? null,
       dateDisplay: formatCaseDateDisplay(c.date, c.datePrecision),
+      timeOfDay: c.timeOfDay ?? null,
       metaTitle: c.sections?.seo?.meta_title ?? c.title,
       metaDescription: c.sections?.seo?.meta_description ?? null,
       heroImageUrl: c.heroImageUrl ?? null,
@@ -178,6 +257,7 @@ function buildEnvolvidoToCasesMap(): Map<string, EnvolvidoWithCases> {
       const env = getEnvolvidoBySlug(ref.slug);
       if (!env) continue;
       const key = (env.slug ?? env.name).trim();
+      const occupation = ref.role ?? env.occupation;
       const existing = map.get(key);
       if (existing) {
         if (!existing.caseSlugs.includes(caseSlug)) existing.caseSlugs.push(caseSlug);
@@ -185,8 +265,9 @@ function buildEnvolvidoToCasesMap(): Map<string, EnvolvidoWithCases> {
           existing.description = env.description;
         if (env.imageUrl && !existing.imageUrl) existing.imageUrl = env.imageUrl;
         if (env.fontes?.length && !(existing.fontes?.length)) existing.fontes = [...(env.fontes ?? [])];
+        if (occupation && occupation !== "outro") existing.occupation = occupation;
       } else {
-        map.set(key, { ...env, caseSlugs: [caseSlug] });
+        map.set(key, { ...env, occupation, caseSlugs: [caseSlug] });
       }
     }
   }

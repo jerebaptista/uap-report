@@ -5,7 +5,7 @@
 import { prisma } from "./db";
 import type { ManualCaseInput } from "@/types/manual-case";
 import type { CaseSections, MediaEmbasamentoItem } from "@/types/case-sections";
-import type { HynekScale } from "@prisma/client";
+import { Prisma, type HynekScale } from "@prisma/client";
 
 function slugify(text: string): string {
   return text
@@ -38,10 +38,10 @@ function datePrecision(dateStr: string): "exact" | "month" | "year" {
 
 async function upsertUfologist(name: string): Promise<string> {
   const slug = slugify(name);
-  const existing = await prisma.ufologist.findUnique({ where: { slug } });
+  const existing = await prisma.envolvido.findUnique({ where: { slug } });
   if (existing) return existing.id;
-  const created = await prisma.ufologist.create({
-    data: { name: name.trim(), slug },
+  const created = await prisma.envolvido.create({
+    data: { name: name.trim(), slug, occupation: "ufologo" },
   });
   return created.id;
 }
@@ -72,11 +72,11 @@ export async function createManualCase(input: ManualCaseInput): Promise<CreateMa
     CE_IV: "CE_IV", CE_V: "CE_V",
   };
 
-  const ufologistIds: { ufologistId: string }[] = [];
+  const envolvidoIds: { envolvidoId: string }[] = [];
   for (const name of input.ufologists ?? []) {
     if (name?.trim()) {
       const id = await upsertUfologist(name.trim());
-      ufologistIds.push({ ufologistId: id });
+      envolvidoIds.push({ envolvidoId: id });
     }
   }
 
@@ -84,20 +84,26 @@ export async function createManualCase(input: ManualCaseInput): Promise<CreateMa
     data: {
       slug,
       title: input.name,
-      summary: input.description.slice(0, 500),
       latitude: input.latitude,
       longitude: input.longitude,
       locationName: input.locationName,
+      address: input.address ? { city: input.address.city, state: input.address.state } : Prisma.DbNull,
+      heroImageUrl: input.heroImageUrl ?? null,
+      photosFolder: input.photosFolder ?? null,
       country: "BR",
       date,
       year,
+      month: input.month ?? null,
+      day: input.day ?? null,
+      timeOfDay: input.timeOfDay ?? null,
       datePrecision: datePrecision(input.date),
       hynekScale: input.hynekScale ? hynekMap[input.hynekScale] ?? null : null,
-      categories: input.categories ?? [],
+      phenomenonTags: input.phenomenonTags ?? [],
+      environmentTags: input.environmentTags ?? [],
+      object: input.object ? (input.object as object) : Prisma.DbNull,
+      entity: input.entity ? (input.entity as object) : Prisma.DbNull,
       credibilityScore: null,
       sections: sections as object,
-      tags: [],
-      publishedAt: input.published !== false ? new Date() : null,
       sources: {
         create: (input.sources ?? [])
           .filter((s) => s?.url?.trim())
@@ -106,22 +112,32 @@ export async function createManualCase(input: ManualCaseInput): Promise<CreateMa
             title: (s.title ?? s.url).trim(),
           })),
       },
-      photos:
-        input.media?.photos?.length ?
-          {
-            create: input.media.photos.map((p, i) => ({
-              url: p.url,
-              alt: p.alt ?? undefined,
-              caption: p.caption ?? p.alt ?? undefined,
-              category: p.category ?? undefined,
-              label: p.label ?? undefined,
-              order: i,
-            })),
-          }
-        : undefined,
-      caseUfologists:
-        ufologistIds.length > 0
-          ? { create: ufologistIds.map(({ ufologistId }) => ({ ufologistId, role: "ufólogo" })) }
+      relatoPhotos:
+        input.media?.photos?.length
+          ? {
+              create: input.media.photos.map((p, i) => ({
+                src: p.url,
+                caption: p.caption ?? p.alt ?? undefined,
+                order: i,
+              })),
+            }
+          : undefined,
+      beings:
+        input.beings?.length
+          ? {
+              create: input.beings.map((b, i) => ({
+                order: i,
+                height: b.height ?? null,
+                appearance: b.appearance ?? null,
+                race: b.race ?? null,
+                behavior: b.behavior ?? null,
+                communication: b.communication ?? null,
+              })),
+            }
+          : undefined,
+      caseEnvolvidos:
+        envolvidoIds.length > 0
+          ? { create: envolvidoIds.map(({ envolvidoId }) => ({ envolvidoId, role: "ufologo" })) }
           : undefined,
     },
   });
@@ -136,6 +152,7 @@ function buildSectionsFromInput(input: ManualCaseInput): CaseSections {
     seo: {
       title: input.seo.title,
       meta_description: input.seo.meta_description,
+      meta_title: input.seo.meta_title ?? input.seo.meta_description,
     },
     keywords: input.seo.keywords ?? [],
     links_externos: (input.sources ?? []).map((s) => ({
@@ -143,6 +160,9 @@ function buildSectionsFromInput(input: ManualCaseInput): CaseSections {
       url: s.url,
     })),
   };
+  if (input.relatoImages?.length) {
+    (sections as Record<string, unknown>).relatoImages = input.relatoImages;
+  }
   if (input.media?.links?.length) {
     const youtube = input.media.links.filter((l) => l.type === "youtube").map((l) => ({
       url: l.url,
@@ -187,7 +207,7 @@ export async function updateManualCase(
 ): Promise<UpdateManualCaseResult> {
   const existing = await prisma["case"].findUnique({
     where: { slug },
-    include: { sources: true, photos: true, caseUfologists: true },
+    include: { sources: true, relatoPhotos: true },
   });
   if (!existing) throw new Error(`Caso não encontrado: ${slug}`);
 
@@ -202,31 +222,40 @@ export async function updateManualCase(
   };
   const sections = buildSectionsFromInput(input);
 
-  const ufologistIds: { ufologistId: string }[] = [];
+  const envolvidoIds: { envolvidoId: string }[] = [];
   for (const name of input.ufologists ?? []) {
     if (name?.trim()) {
       const id = await upsertUfologist(name.trim());
-      ufologistIds.push({ ufologistId: id });
+      envolvidoIds.push({ envolvidoId: id });
     }
   }
 
   await prisma.$transaction([
-    prisma.source.deleteMany({ where: { caseId: existing.id } }),
-    prisma.photo.deleteMany({ where: { caseId: existing.id } }),
-    prisma.caseUfologist.deleteMany({ where: { caseId: existing.id } }),
+    prisma.caseSource.deleteMany({ where: { caseId: existing.id } }),
+    prisma.caseRelatoPhoto.deleteMany({ where: { caseId: existing.id } }),
+    prisma.caseBeing.deleteMany({ where: { caseId: existing.id } }),
+    prisma.caseEnvolvido.deleteMany({ where: { caseId: existing.id } }),
     prisma["case"].update({
       where: { id: existing.id },
       data: {
         title: input.name,
-        summary: input.description.slice(0, 500),
         latitude: input.latitude,
         longitude: input.longitude,
         locationName: input.locationName,
+        address: input.address ? { city: input.address.city, state: input.address.state } : Prisma.DbNull,
+        heroImageUrl: input.heroImageUrl ?? null,
+        photosFolder: input.photosFolder ?? null,
         date,
         year,
+        month: input.month ?? null,
+        day: input.day ?? null,
+        timeOfDay: input.timeOfDay ?? null,
         datePrecision: datePrecision(input.date),
         hynekScale: input.hynekScale ? hynekMap[input.hynekScale] ?? null : null,
-        categories: input.categories ?? [],
+        phenomenonTags: input.phenomenonTags ?? [],
+        environmentTags: input.environmentTags ?? [],
+        object: input.object ? (input.object as object) : Prisma.DbNull,
+        entity: input.entity ? (input.entity as object) : Prisma.DbNull,
         sections: sections as object,
         sources: {
           create: (input.sources ?? [])
@@ -236,22 +265,32 @@ export async function updateManualCase(
               title: (s.title ?? s.url).trim(),
             })),
         },
-        photos:
-          input.media?.photos?.length ?
-            {
-              create: input.media.photos.map((p, i) => ({
-                url: p.url,
-                alt: p.alt ?? undefined,
-                caption: p.caption ?? p.alt ?? undefined,
-                category: p.category ?? undefined,
-                label: p.label ?? undefined,
-                order: i,
-              })),
-            }
-          : undefined,
-        caseUfologists:
-          ufologistIds.length > 0
-            ? { create: ufologistIds.map(({ ufologistId }) => ({ ufologistId, role: "ufólogo" })) }
+        relatoPhotos:
+          input.media?.photos?.length
+            ? {
+                create: input.media.photos.map((p, i) => ({
+                  src: p.url,
+                  caption: p.caption ?? p.alt ?? undefined,
+                  order: i,
+                })),
+              }
+            : undefined,
+        beings:
+          input.beings?.length
+            ? {
+                create: input.beings.map((b, i) => ({
+                  order: i,
+                  height: b.height ?? null,
+                  appearance: b.appearance ?? null,
+                  race: b.race ?? null,
+                  behavior: b.behavior ?? null,
+                  communication: b.communication ?? null,
+                })),
+              }
+            : undefined,
+        caseEnvolvidos:
+          envolvidoIds.length > 0
+            ? { create: envolvidoIds.map(({ envolvidoId }) => ({ envolvidoId, role: "ufologo" })) }
             : undefined,
       },
     }),

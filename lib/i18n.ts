@@ -46,6 +46,10 @@ export function getEnvironmentLabel(tag: string): string {
   return t(`environment.${tag}`);
 }
 
+export function getObjectTipoLabel(tag: string): string {
+  return t(`object.tipo.${tag}`);
+}
+
 export function getObjectFormatoLabel(tag: string): string {
   return t(`object.formato.${tag}`);
 }
@@ -58,8 +62,8 @@ export function getObjectMaterialLabel(tag: string): string {
   return t(`object.material.${tag}`);
 }
 
-export function getObjectComportamentoLabel(tag: string): string {
-  return t(`object.comportamento.${tag}`);
+export function getObjectDetalhesLabel(tag: string): string {
+  return t(`object.detalhes.${tag}`);
 }
 
 export function getEntityRacaLabel(tag: string): string {
@@ -82,6 +86,10 @@ export function getEntityComportamentoLabel(tag: string): string {
   return t(`entity.comportamento.${tag}`);
 }
 
+export function getEntityClothingLabel(tag: string): string {
+  return t(`entity.clothing.${tag}`);
+}
+
 export function getHynekLabel(level: string): string {
   return t(`hynek.${level}`);
 }
@@ -96,4 +104,9 @@ export function getWitnessFaixaLabel(tag: string): string {
 
 export function getWitnessOccupationLabel(tag: string): string {
   return t(`witness.occupation.${tag}`);
+}
+
+/** Suffix for deceased victim (e.g. " (óbito)"). */
+export function getInvolvedDeceasedSuffix(): string {
+  return t("ui.involved.deceasedSuffix");
 }

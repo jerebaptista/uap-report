@@ -44,7 +44,13 @@ function PieTooltipContent({ active, payload }: { active?: boolean; payload?: Ar
   );
 }
 
-export function StatsDonutChart({ data }: { data: StatsByHynek[] }) {
+export function StatsDonutChart({
+  data,
+  emptyMessage = "Nenhuma classificação Hynek registrada.",
+}: {
+  data: StatsByHynek[];
+  emptyMessage?: string;
+}) {
   const [colors, setColors] = useState<string[]>([]);
   const chartData = data.map((d) => ({
     name: d.label,
@@ -52,10 +58,19 @@ export function StatsDonutChart({ data }: { data: StatsByHynek[] }) {
     percent: d.percent,
     level: d.level,
   }));
+  const hasData = chartData.length > 0 && chartData.some((d) => d.value > 0);
 
   useEffect(() => {
     setColors(getChartColors(chartData.length));
   }, [chartData.length]);
+
+  if (!hasData) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
 
   return (
     <div className="w-full h-full min-h-0">

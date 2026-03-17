@@ -82,9 +82,13 @@ export interface CaseSections {
   seo?: {
     title: string;
     meta_description: string;
+    /** Título para meta/OG (ex.: página do caso). */
+    meta_title?: string;
     tags?: string[];
     alternative_titles?: string[];
   };
+  /** Imagens do relato (galeria): src + caption. */
+  relatoImages?: Array<{ src: string; caption?: string }>;
   /** Palavras-chave para o componente de busca (não são para SEO). */
   keywords?: string[];
   /** Perguntas frequentes */
@@ -153,6 +157,8 @@ export const SECTION_LABELS: Record<keyof CaseSections, string> = {
   schema_markup: "Schema",
   testemunhas_destaque: "Testemunhas",
   ufologos_destaque: "Ufólogos",
+  keywords: "Palavras-chave",
+  relatoImages: "Imagens do relato",
 };
 
 /** Categorias de foto para agrupar na UI */

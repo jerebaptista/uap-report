@@ -70,7 +70,7 @@ export function Header() {
               <NavigationMenuList className="gap-1">
                 <NavigationMenuItem>
                   <NavigationMenuLink asChild>
-                    <Link href="/mapa" className={navigationMenuTriggerStyle()}>
+                    <Link href="/" className={navigationMenuTriggerStyle()}>
                       Mapa
                     </Link>
                   </NavigationMenuLink>
@@ -86,13 +86,6 @@ export function Header() {
                   <NavigationMenuLink asChild>
                     <Link href="/estatisticas" className={navigationMenuTriggerStyle()}>
                       Estatísticas
-                    </Link>
-                  </NavigationMenuLink>
-                </NavigationMenuItem>
-                <NavigationMenuItem>
-                  <NavigationMenuLink asChild>
-                    <Link href="/blog" className={navigationMenuTriggerStyle()}>
-                      Blog
                     </Link>
                   </NavigationMenuLink>
                 </NavigationMenuItem>

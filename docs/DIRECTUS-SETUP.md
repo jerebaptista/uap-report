@@ -28,6 +28,8 @@ O **schema Prisma** está alinhado ao modelo de dados (Case, Envolvido, CaseEnvo
 
 Se você já rodou `db:push` ou `migrate deploy` contra o projeto Supabase, o **Supabase já está sincronizado** com o schema atual.
 
+**Migrações que preservam dados:** O projeto usa `prisma/migrations` com (1) baseline do banco existente e (2) uma migração que **apenas adiciona** novas tabelas (CaseSource, CaseRelatoPhoto, CaseBeing, Envolvido, CaseEnvolvido) e novas colunas em Case (address, phenomenonTags, environmentTags, etc.), **sem remover** colunas nem tabelas antigas. Assim os dados atuais (Case, Photo, Source, Ufologist, etc.) são mantidos. Para aplicar: `npx prisma migrate deploy`.
+
 ---
 
 ## Próximo passo: configurar o Directus
@@ -83,4 +85,54 @@ Depois de configurado, você pode:
 | Supabase “sincronizado” | Sim, quando `db:push` ou `migrate deploy` foi executado contra o projeto |
 | Directus | Conectar ao mesmo PostgreSQL (Supabase) em modo “existing database” e ajustar nomes/relacionamentos/JSON conforme acima |
 
-Se quiser, no próximo passo podemos detalhar um `docker-compose.yml` para subir o Directus em local apontando para o seu `.env` (sem expor a senha no repositório).
+---
+
+## Passos práticos: subir o Directus (Docker)
+
+Foi adicionado **`docker-compose.directus.yml`** no projeto. Use o mesmo banco Supabase (variável `DIRECT_URL` do `.env`).
+
+### 1. Variáveis no `.env`
+
+No seu `.env` (além de `DIRECT_URL` já preenchido), adicione:
+
+```env
+DIRECTUS_KEY="uma-chave-aleatoria-32-bytes-hex"
+DIRECTUS_SECRET="outra-chave-aleatoria-32-bytes-hex"
+DIRECTUS_ADMIN_EMAIL="seu-email@exemplo.com"
+DIRECTUS_ADMIN_PASSWORD="senha-forte-admin"
+DIRECTUS_PUBLIC_URL="http://localhost:8055"
+```
+
+Para gerar KEY e SECRET (terminal):
+
+```bash
+openssl rand -hex 32
+```
+
+Use o resultado em `DIRECTUS_KEY` e gere outro para `DIRECTUS_SECRET`.
+
+### 2. Subir o Directus
+
+```bash
+docker compose -f docker-compose.directus.yml up -d
+```
+
+O painel fica em **http://localhost:8055**. Faça login com `DIRECTUS_ADMIN_EMAIL` e `DIRECTUS_ADMIN_PASSWORD`.
+
+### 3. Primeira vez: usar o banco existente
+
+Na primeira execução, o Directus usa o `DB_CONNECTION_STRING` (seu `DIRECT_URL`) e cria as tabelas de sistema (`directus_*`) no **mesmo** banco. As tabelas que já existem (Case, Photo, Source, Envolvido, etc.) passam a aparecer no Directus como **coleções**.
+
+- Em **Settings → Data Model** (ou equivalente), você vê as coleções vindas do banco.
+- Ajuste os **Display Names** (ex.: Case → Casos, Envolvido → Envolvidos) e os relacionamentos se quiser.
+- Os dados atuais (Case, Photo, Source, Ufologist, etc.) continuam no banco; o Directus só os expõe para edição.
+
+### 4. Parar o Directus
+
+```bash
+docker compose -f docker-compose.directus.yml down
+```
+
+---
+
+**Resumo:** Preencha as variáveis `DIRECTUS_*` no `.env`, rode `docker compose -f docker-compose.directus.yml up -d`, acesse http://localhost:8055 e use o banco existente (Supabase) sem duplicar dados.

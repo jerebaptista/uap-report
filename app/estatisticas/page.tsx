@@ -1,11 +1,11 @@
 /**
  * Página de Estatísticas:
- * Cada área de gráfico usa ChartAreaWithSkeleton: mostra skeleton até montar no cliente.
- * Assim todos os cards exibem skeleton e os gráficos aparecem de forma independente
- * (nenhum espera o mapa carregar). O mapa ainda tem skeleton interno enquanto a lib carrega.
+ * Dados apenas do banco local (data/cases).
  */
 
-import { getStatsForCharts, getCaseCountByYearMonth, getStatsForWitnesses, getStatsSummary } from "@/lib/stats";
+import { getStatsForCharts, getCaseCountByYearMonth, getStatsForWitnesses, getStatsSummary, getStatsForObjectByType, getStatsForEntityByType } from "@/lib/stats";
+import { getAllCasesForList } from "@/data/casos";
+import type { CaseListItem } from "@/data/casos";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChartAreaWithSkeleton } from "@/components/stats/ChartAreaWithSkeleton";
 import { StatsAreaChart } from "@/components/stats/StatsAreaChart";
@@ -13,18 +13,24 @@ import { StatsMonthAreaChart } from "@/components/stats/StatsMonthAreaChart";
 import { StatsHourAreaChart } from "@/components/stats/StatsHourAreaChart";
 import { BrazilStatesMap } from "@/components/stats/BrazilStatesMap";
 import { TopCitiesBarChart } from "@/components/stats/TopCitiesBarChart";
-import { StatsEnvironmentPie } from "@/components/stats/StatsEnvironmentPie";
-import { StatsPhenomenonPie } from "@/components/stats/StatsPhenomenonPie";
+import { StatsEnvironmentBar } from "@/components/stats/StatsEnvironmentBar";
+import { StatsPhenomenonBar } from "@/components/stats/StatsPhenomenonBar";
 import { StatsTagPie } from "@/components/stats/StatsTagPie";
 import { HynekCardWithDialog } from "@/components/stats/HynekCardWithDialog";
 import { CaseHeatmap } from "@/components/stats/CaseHeatmap";
+import { StatsObjectStackedBar } from "@/components/stats/StatsObjectStackedBar";
+import { StatsEntityStackedBar } from "@/components/stats/StatsEntityStackedBar";
 import { Footer } from "@/components/layout/Footer";
 import { t } from "@/lib/i18n";
-import { FolderOpen, UsersRound, Bot, Radar } from "lucide-react";
+import { FolderOpen, Radar, Bot, Binoculars, UsersRound, Skull } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
-export default function EstatisticasPage() {
+export default async function EstatisticasPage() {
+  const cases: CaseListItem[] = getAllCasesForList();
+  /** undefined para getStatsForWitnesses/getStatsSummary usarem fallback (envolvidos dos casos locais). */
+  const witnesses = undefined;
+
   const {
     byYear,
     byMonth,
@@ -34,25 +40,23 @@ export default function EstatisticasPage() {
     byEnvironment,
     byPhenomenon,
     byHynek,
-    byObjectFormato,
-    byObjectTamanho,
-    byObjectMaterial,
+    byObjectTipo,
     byEntityRaca,
-    byEntityAparencia,
-    byEntityAltura,
-    byEntityComunicacao,
-    byEntityComportamento,
     total,
-  } = getStatsForCharts();
-  const { byWitnessSex, byWitnessAgeRange, byWitnessOccupation } = getStatsForWitnesses();
-  const countByYearMonth = getCaseCountByYearMonth();
-  const { totalCases, totalWitnesses, totalBeings, totalObjects } = getStatsSummary();
+  } = getStatsForCharts(cases);
+  const { byWitnessSex, byWitnessAgeRange, byWitnessOccupation } = getStatsForWitnesses(witnesses);
+  const countByYearMonth = getCaseCountByYearMonth(cases);
+  const objectByTypeData = getStatsForObjectByType(cases);
+  const entityByTypeData = getStatsForEntityByType(cases);
+  const { totalCases, totalWitnesses, totalBeings, totalObjects, totalVictims, totalObitos } = getStatsSummary(cases, witnesses);
 
   const summaryCards = [
     { label: t("ui.stats.totalCases"), value: totalCases, icon: FolderOpen },
-    { label: t("ui.stats.totalWitnesses"), value: totalWitnesses, icon: UsersRound },
-    { label: t("ui.stats.totalBeings"), value: totalBeings, icon: Bot },
     { label: t("ui.stats.totalObjects"), value: totalObjects, icon: Radar },
+    { label: t("ui.stats.totalBeings"), value: totalBeings, icon: Bot },
+    { label: t("ui.stats.totalWitnesses"), value: totalWitnesses, icon: Binoculars },
+    { label: t("ui.stats.totalVictims"), value: totalVictims, icon: UsersRound },
+    { label: t("ui.stats.totalObitos"), value: totalObitos, icon: Skull },
   ] as const;
 
   return (
@@ -60,8 +64,8 @@ export default function EstatisticasPage() {
       <div className="container mx-auto px-4 py-8 max-w-screen-2xl flex-1 flex flex-col gap-5">
         <h1 className="text-3xl font-bold text-foreground">{t("ui.stats.title")}</h1>
 
-        {/* Primeira linha: 4 cards de totais (ícone + label + número) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Primeira linha: 6 cards de totais (ícone + label + número) */}
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
           {summaryCards.map(({ label, value, icon: Icon }) => (
             <div
               key={label}
@@ -134,7 +138,7 @@ export default function EstatisticasPage() {
             <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.environment")}</p>
             <div className="flex-1 min-h-0 w-full">
               <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsEnvironmentPie data={byEnvironment} />
+                <StatsEnvironmentBar data={byEnvironment} totalCases={total} />
               </ChartAreaWithSkeleton>
             </div>
           </div>
@@ -142,13 +146,13 @@ export default function EstatisticasPage() {
             <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.phenomenon")}</p>
             <div className="flex-1 min-h-0 w-full">
               <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsPhenomenonPie data={byPhenomenon} />
+                <StatsPhenomenonBar data={byPhenomenon} totalCases={total} />
               </ChartAreaWithSkeleton>
             </div>
           </div>
 
-          {/* Detalhes da testemunha: sexo, faixa etária, ocupação — antes do objeto */}
-          <div className="lg:col-span-12 text-lg font-medium text-foreground px-1">{t("ui.stats.detailsWitness")}</div>
+          {/* Detalhes das testemunhas e vítimas: sexo, faixa etária, ocupação (inclui testemunhas e vítimas) */}
+          <div className="lg:col-span-12 text-lg font-medium text-foreground px-1">{t("ui.stats.detailsWitnessAndVictims")}</div>
           <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
             <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.witnessSex")}</p>
             <div className="flex-1 min-h-0 w-full">
@@ -174,72 +178,40 @@ export default function EstatisticasPage() {
             </div>
           </div>
 
-          {/* Detalhes do Objeto: 3 pies por linha (4 col cada) */}
+          {/* Detalhes do Objeto: pie tipos + barras por tipo */}
           <div className="lg:col-span-12 text-lg font-medium text-foreground px-1">{t("ui.stats.detailsObject")}</div>
           <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
-            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.objectFormato")}</p>
+            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.objectType")}</p>
             <div className="flex-1 min-h-0 w-full">
               <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsTagPie data={byObjectFormato} emptyMessage="Nenhum formato registrado." />
+                <StatsTagPie data={byObjectTipo} emptyMessage="Nenhum tipo registrado." showSeres={false} showObjetos={true} />
               </ChartAreaWithSkeleton>
             </div>
           </div>
-          <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
-            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.objectTamanho")}</p>
+          <div className="lg:col-span-8 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
+            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.objectDetailsByType")}</p>
             <div className="flex-1 min-h-0 w-full">
               <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsTagPie data={byObjectTamanho} emptyMessage="Nenhum tamanho registrado." />
-              </ChartAreaWithSkeleton>
-            </div>
-          </div>
-          <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
-            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.objectMaterial")}</p>
-            <div className="flex-1 min-h-0 w-full">
-              <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsTagPie data={byObjectMaterial} emptyMessage="Nenhum material registrado." />
+                <StatsObjectStackedBar data={objectByTypeData} emptyMessage="Nenhum objeto registrado." />
               </ChartAreaWithSkeleton>
             </div>
           </div>
 
-          {/* Detalhes da Entidade: 3 pies por linha (4 col cada) */}
+          {/* Detalhes da Entidade: pie raças + barras por raça */}
           <div className="lg:col-span-12 text-lg font-medium text-foreground px-1">{t("ui.stats.detailsEntity")}</div>
           <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
-            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.entityRaca")}</p>
+            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.entityRaces")}</p>
             <div className="flex-1 min-h-0 w-full">
               <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsTagPie data={byEntityRaca} emptyMessage="Nenhuma raça registrada." />
+                <StatsTagPie data={byEntityRaca} emptyMessage="Nenhuma raça registrada." showSeres={true} showObjetos={false} />
               </ChartAreaWithSkeleton>
             </div>
           </div>
-          <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
-            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.entityAparencia")}</p>
+          <div className="lg:col-span-8 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
+            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.entityDetailsByRace")}</p>
             <div className="flex-1 min-h-0 w-full">
               <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsTagPie data={byEntityAparencia} emptyMessage="Nenhuma aparência registrada." />
-              </ChartAreaWithSkeleton>
-            </div>
-          </div>
-          <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
-            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.entityAltura")}</p>
-            <div className="flex-1 min-h-0 w-full">
-              <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsTagPie data={byEntityAltura} emptyMessage="Nenhuma altura registrada." />
-              </ChartAreaWithSkeleton>
-            </div>
-          </div>
-          <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
-            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.entityComunicacao")}</p>
-            <div className="flex-1 min-h-0 w-full">
-              <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsTagPie data={byEntityComunicacao} emptyMessage="Nenhuma comunicação registrada." />
-              </ChartAreaWithSkeleton>
-            </div>
-          </div>
-          <div className="lg:col-span-4 rounded-xl border bg-card p-4 flex flex-col h-[360px]">
-            <p className="text-sm font-medium text-foreground mb-2 shrink-0">{t("ui.stats.entityComportamento")}</p>
-            <div className="flex-1 min-h-0 w-full">
-              <ChartAreaWithSkeleton fallback={<Skeleton className="w-full h-full rounded-lg" />}>
-                <StatsTagPie data={byEntityComportamento} emptyMessage="Nenhum comportamento registrado." />
+                <StatsEntityStackedBar data={entityByTypeData} emptyMessage="Nenhum ser registrado." />
               </ChartAreaWithSkeleton>
             </div>
           </div>

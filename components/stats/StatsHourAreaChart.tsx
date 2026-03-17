@@ -35,7 +35,21 @@ function HourTooltip({
   );
 }
 
-export function StatsHourAreaChart({ data }: { data: StatsByHour[] }) {
+export function StatsHourAreaChart({
+  data,
+  emptyMessage = "Nenhum caso por horário registrado.",
+}: {
+  data: StatsByHour[];
+  emptyMessage?: string;
+}) {
+  const hasData = data.length > 0 && data.some((d) => d.casos > 0);
+  if (!hasData) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 12 }}>

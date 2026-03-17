@@ -37,7 +37,21 @@ function CitiesTooltipContent({
   );
 }
 
-export function TopCitiesBarChart({ data }: { data: StatsByCity[] }) {
+export function TopCitiesBarChart({
+  data,
+  emptyMessage = "Nenhum caso por cidade registrado.",
+}: {
+  data: StatsByCity[];
+  emptyMessage?: string;
+}) {
+  const hasData = data.length > 0 && data.some((d) => d.casos > 0);
+  if (!hasData) {
+    return (
+      <div className="w-full h-full min-h-0 flex items-center justify-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
   return (
     <div className="w-full h-full min-h-0">
       <ResponsiveContainer width="100%" height="100%">

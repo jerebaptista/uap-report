@@ -2,17 +2,17 @@
  * Cria um caso manual no banco (MVP).
  * Uso: npx tsx scripts/seed-manual-case.ts [slug]
  * Ex.: npx tsx scripts/seed-manual-case.ts maria-cintra
- * Lista de slugs: data/cases/index.ts
+ * Lista de slugs: data/casos (manualCasesForDb). Ex.: maria-cintra, caso-maria-cintra
  */
 
 import { createManualCase } from "../lib/create-manual-case";
-import { manualCases } from "../data/cases";
+import { manualCasesForDb } from "../data/casos";
 
 async function main() {
   const which = process.argv[2] ?? "maria-cintra";
-  const data = manualCases[which];
+  const data = manualCasesForDb[which];
   if (!data) {
-    console.error("Caso não encontrado. Opções:", Object.keys(manualCases).join(", "));
+    console.error("Caso não encontrado. Opções:", Object.keys(manualCasesForDb).join(", "));
     process.exit(1);
   }
   console.log("Criando caso:", data.name, "...");

@@ -156,3 +156,21 @@ Assim você tem: **Envolvido = nome + foto + descrição + casos associados** (v
 | **Fonte única** | Unificar ou eliminar `data/cases/` (manual/Prisma) com `data/casos/` para não ter duas fontes de caso. |
 
 Se quiser, o próximo passo pode ser aplicar a reorganização de pastas (criar `data/`, mover arquivos e ajustar imports) e, em seguida, alinhar o schema do Prisma/Supabase a esse modelo (Caso + Envolvidos + case_envolvidos + occupation/is_ufologist).
+
+---
+
+## 3. Envolvidos: testemunhas, vítimas e óbitos
+
+Na seção **Envolvidos** de cada caso entram pessoas com papéis distintos:
+
+| Tipo | Descrição | No banco |
+|------|-----------|----------|
+| **Testemunhas** | Quem presenciou ou relatou (ex.: Maria Cintra). | `Envolvido.occupation = "testemunha"` (ou outro); `CaseEnvolvido.role` pode refinar. |
+| **Vítimas** | Pessoas que sofreram o evento (abduzidos, feridos, etc.). | `Envolvido.occupation = "vitima"`; em `CaseEnvolvido` pode haver `obito = true` quando a vítima veio a óbito **nesse caso**. |
+| **Militares / Ufólogos / Outros** | Investigadores, pesquisadores, etc. | `occupation` e `role` conforme o caso. |
+
+- **Quantidade de seres** e **quantidade de objetos**: continuam no próprio Caso (beings[], object/objects).
+- **Quantidade de testemunhas e vítimas**: derivadas de `CaseEnvolvido` + `Envolvido.occupation`.
+- **Óbitos**: (1) casos com fenômeno "óbito" (`phenomenonTags`); (2) vítimas com `CaseEnvolvido.obito = true`. A estatística "Qtd. de Óbitos" pode usar um ou ambos no futuro.
+
+Na página de estatísticas, o bloco **Detalhes das testemunhas e vítimas** agrega **todas** as pessoas vinculadas aos casos (testemunhas + vítimas + demais), por sexo, faixa etária e ocupação. Filtro por tipo (só testemunhas / só vítimas) fica para depois.

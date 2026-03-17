@@ -18,6 +18,7 @@ import { CaseCard } from "@/components/casos/CaseCard";
 import type { CaseListItem } from "@/data/casos";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getInvolvedDeceasedSuffix } from "@/lib/i18n";
 
 function faviconUrl(url: string): string {
   try {
@@ -29,16 +30,15 @@ function faviconUrl(url: string): string {
 }
 
 export interface EnvolvidoDrawerItem {
-  /** Slug do envolvido (para deduplicar com ufólogos). */
   slug?: string;
   name: string;
   occupation: string;
+  /** When role is victim: whether the victim is deceased. */
+  deceased?: boolean;
   imageUrl?: string;
   description?: string;
-  /** Fontes com url e título para exibir como links. */
   fontes?: Array<{ url: string; title: string }>;
   caseSlugs: string[];
-  /** Casos associados, ordenados do mais recente ao mais antigo. */
   caseItems: CaseListItem[];
 }
 
@@ -139,6 +139,9 @@ export function EnvolvidosWithDrawer({ items, occupationLabels, gridClassName }:
                 <ItemTitle className="justify-center text-center">{p.name}</ItemTitle>
                 <ItemDescription className="capitalize text-center">
                   {occupationLabels[p.occupation] ?? p.occupation}
+                  {p.deceased && (
+                    <span className="text-muted-foreground font-normal">{getInvolvedDeceasedSuffix()}</span>
+                  )}
                 </ItemDescription>
               </ItemContent>
             </Item>
@@ -198,7 +201,9 @@ export function EnvolvidosWithDrawer({ items, occupationLabels, gridClassName }:
                         )}
                       </div>
                       {selected.fontes && selected.fontes.length > 0 && (
-                        <ul className="space-y-2 mt-4">
+                        <>
+                          <p className="text-sm font-medium text-muted-foreground tracking-wide mb-2 mt-4">Referências</p>
+                          <ul className="space-y-2">
                           {selected.fontes.map((f, i) => (
                             <li key={i}>
                               <a
@@ -222,6 +227,7 @@ export function EnvolvidosWithDrawer({ items, occupationLabels, gridClassName }:
                             </li>
                           ))}
                         </ul>
+                        </>
                       )}
                     </CollapsibleContent>
                     <CollapsibleTrigger asChild>

@@ -27,7 +27,10 @@ export type MapMarker = {
   latitude: number;
   longitude: number;
   locationName?: string | null;
+  city?: string | null;
+  state?: string | null;
   dateDisplay?: string;
+  timeOfDay?: number | null;
   metaTitle?: string;
   metaDescription?: string | null;
   heroImageUrl?: string | null;
@@ -46,6 +49,8 @@ type MapViewProps = {
   mapStyle?: keyof typeof MAPBOX_STYLES;
   /** Se informado, ao clicar no marcador chama este callback em vez de abrir o popup (permite drawer na página sem re-render do mapa). */
   onSelectCase?: (item: MapMarker) => void;
+  /** Chamado ao clicar no mapa fora de um pin (deselecionar e fechar detalhes). */
+  onDeselect?: () => void;
 };
 
 /**
@@ -167,6 +172,8 @@ class MapboxStyleSwitcherControl {
 
 export type MapViewHandle = {
   updateSelectedMarker: (slug: string | null) => void;
+  /** Centraliza o mapa no caso e dispara onSelectCase (abre o preview). */
+  flyToCaseAndSelect: (slug: string) => void;
 };
 
 const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInner(
@@ -177,6 +184,7 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
     markers = [],
     mapStyle: mapStyleProp,
     onSelectCase: onSelectCaseProp,
+    onDeselect: onDeselectProp,
   },
   ref
 ) {
@@ -195,6 +203,8 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
   const themeRef = useRef<string>(getMapTheme());
   const onSelectCaseRef = useRef<(item: MapMarker) => void | undefined>(onSelectCaseProp);
   onSelectCaseRef.current = onSelectCaseProp;
+  const onDeselectRef = useRef<(() => void) | undefined>(onDeselectProp);
+  onDeselectRef.current = onDeselectProp;
   const [mapError, setMapError] = useState<string | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -204,6 +214,22 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
         if (!el) return;
         const markerSlug = el.getAttribute("data-slug");
         if (markerSlug != null) applyMarkerSelectedState(el, markerSlug, slug);
+      });
+    },
+    flyToCaseAndSelect(slug: string) {
+      const list = markersListRef.current;
+      const item = list.find((m) => m.slug === slug);
+      if (!item) return;
+      const map = mapRef.current;
+      if (!map) return;
+      map.flyTo({
+        center: [item.longitude, item.latitude],
+        zoom: Math.max(map.getZoom(), 10),
+        duration: 600,
+        essential: true,
+      });
+      map.once("moveend", () => {
+        onSelectCaseRef.current?.(item);
       });
     },
   }), []);
@@ -325,6 +351,10 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
       map.addControl(new gl.NavigationControl(), "top-right");
       mapRef.current = map;
 
+      const onMapCanvasClick = () => {
+        onDeselectRef.current?.();
+      };
+
       const onLoad = () => {
         map.resize();
         popupRef.current = new gl.Popup({
@@ -333,6 +363,16 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
           className: "map-case-popup",
           offset: [0, -28],
         });
+        const canvas = map.getCanvas();
+        canvas.addEventListener("click", onMapCanvasClick);
+        const onContainerClickCapture = (e: MouseEvent) => {
+          const target = e.target as HTMLElement;
+          if (target.closest?.(".mapboxgl-marker")) return;
+          if (target.closest?.(".mapboxgl-ctrl")) return;
+          if (target === canvas || canvas.contains(target)) return;
+          onDeselectRef.current?.();
+        };
+        container.addEventListener("click", onContainerClickCapture, true);
         addMarkersToMap(map, gl, markersListRef.current);
         if (!mapStyleProp) {
           const styleSwitcher = new MapboxStyleSwitcherControl({
@@ -345,6 +385,45 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
           styleSwitcherRef.current = styleSwitcher;
           map.addControl(styleSwitcher, "bottom-left");
         }
+        let lastWidth = 0;
+        let lastHeight = 0;
+        const resizeObserver = new ResizeObserver((entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          const { width, height } = entry.contentRect;
+          if (width !== lastWidth || height !== lastHeight) {
+            lastWidth = width;
+            lastHeight = height;
+            map.resize();
+          }
+        });
+        resizeObserver.observe(container);
+        const onMapThemeChange = (e: CustomEvent<string>) => {
+          themeRef.current = e.detail;
+          containerRef.current?.setAttribute("data-theme", e.detail);
+          styleSwitcherRef.current?.onThemeChange?.();
+        };
+        window.addEventListener(MAP_THEME_EVENT, onMapThemeChange as EventListener);
+        mapCleanupRef.current = () => {
+          canvas.removeEventListener("click", onMapCanvasClick);
+          container.removeEventListener("click", onContainerClickCapture, true);
+          window.removeEventListener(MAP_THEME_EVENT, onMapThemeChange as EventListener);
+          resizeObserver.disconnect();
+          if (styleSwitcherRef.current) {
+            map.removeControl(styleSwitcherRef.current);
+            styleSwitcherRef.current = null;
+          }
+          popupRef.current?.remove();
+          popupRef.current = null;
+          hoverPopupRef.current?.remove();
+          hoverPopupRef.current = null;
+          markersRef.current.forEach((m) => m.remove());
+          markersRef.current = [];
+          map.remove();
+          mapRef.current = null;
+          mapboxglRef.current = null;
+          mapCleanupRef.current = null;
+        };
         setTimeout(() => map.resize(), 100);
       };
       if (map.loaded()) {
@@ -352,46 +431,6 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
       } else {
         map.on("load", onLoad);
       }
-
-      let lastWidth = 0;
-      let lastHeight = 0;
-      const resizeObserver = new ResizeObserver((entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        const { width, height } = entry.contentRect;
-        if (width !== lastWidth || height !== lastHeight) {
-          lastWidth = width;
-          lastHeight = height;
-          map.resize();
-        }
-      });
-      resizeObserver.observe(container);
-
-      const onMapThemeChange = (e: CustomEvent<string>) => {
-        themeRef.current = e.detail;
-        containerRef.current?.setAttribute("data-theme", e.detail);
-        styleSwitcherRef.current?.onThemeChange?.();
-      };
-      window.addEventListener(MAP_THEME_EVENT, onMapThemeChange as EventListener);
-
-      mapCleanupRef.current = () => {
-        window.removeEventListener(MAP_THEME_EVENT, onMapThemeChange as EventListener);
-        resizeObserver.disconnect();
-        if (styleSwitcherRef.current) {
-          map.removeControl(styleSwitcherRef.current);
-          styleSwitcherRef.current = null;
-        }
-        popupRef.current?.remove();
-        popupRef.current = null;
-        hoverPopupRef.current?.remove();
-        hoverPopupRef.current = null;
-        markersRef.current.forEach((m) => m.remove());
-        markersRef.current = [];
-        map.remove();
-        mapRef.current = null;
-        mapboxglRef.current = null;
-        mapCleanupRef.current = null;
-      };
     });
 
     return () => {

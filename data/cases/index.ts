@@ -1,12 +1,36 @@
 /**
- * Índice dos casos manuais (MVP).
- * Para adicionar um novo caso: crie um arquivo em data/cases/<slug>.ts
- * e importe/registre aqui e em scripts/seed-manual-case.ts
+ * Banco de casos (V1) — fonte de verdade local.
+ * Para a UI atual, use data/casos (que consome daqui via adapter).
  */
+import type { CaseData } from "@/types/case-data-v1";
+import { casoMariaCintra } from "./caso-maria-cintra";
+import { casoTuribioPereira } from "./caso-turibio-pereira";
+import { caseDataToCasePageData } from "./adapter-to-case-page";
 
-import type { ManualCaseInput } from "@/types/manual-case";
-import { casoMariaCintra } from "./maria-cintra";
-
-export const manualCases: Record<string, ManualCaseInput> = {
-  "maria-cintra": casoMariaCintra,
+const casesBySlug: Record<string, CaseData> = {
+  "caso-maria-cintra": casoMariaCintra,
+  "caso-turibio-pereira": casoTuribioPereira,
 };
+
+/** Slug alternativo (ex.: maria-cintra -> caso-maria-cintra). */
+const slugAliases: Record<string, string> = {
+  "maria-cintra": "caso-maria-cintra",
+  "turibio-pereira": "caso-turibio-pereira",
+};
+
+export function getCaseBySlugV1(slug: string): CaseData | null {
+  const key = slugAliases[slug] ?? slug;
+  return casesBySlug[key] ?? null;
+}
+
+export function getAllCasesV1(): CaseData[] {
+  return Object.values(casesBySlug);
+}
+
+/** Retorna CasePageData para compatibilidade com a UI atual. */
+export function getCaseBySlugAsPageData(slug: string): ReturnType<typeof caseDataToCasePageData> | null {
+  const c = getCaseBySlugV1(slug);
+  return c ? caseDataToCasePageData(c) : null;
+}
+
+export { caseDataToCasePageData };

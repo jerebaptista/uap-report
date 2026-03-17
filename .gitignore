@@ -29,6 +29,7 @@ yarn-error.log*
 
 # prisma
 prisma/migrations/**/migration_lock.toml
+prisma/schema_old_from_db.prisma
 
 # ide
 .idea

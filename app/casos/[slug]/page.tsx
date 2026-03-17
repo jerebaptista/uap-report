@@ -1,45 +1,110 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getCaseBySlug, getEnvolvidoWithCases, getAllCasesForList } from "@/data/casos";
+import { getCaseBySlugFromDb, getCasesFromDb } from "@/lib/cases-db";
+import { getCaseBySlug, getAllCasesForList } from "@/data/casos";
 import { getResolvedRelatoImages } from "@/data/resolve-relato-images.server";
 import { Footer } from "@/components/layout/Footer";
-import { Badge } from "@/components/ui/badge";
 import { Item, ItemContent, ItemDescription, ItemHeader, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { ArrowLeft, Play } from "lucide-react";
 import { getHynekScaleItem } from "@/types/hynek-scale";
-import { getEnvironmentLabel, getPhenomenonLabel } from "@/lib/i18n";
 import { CaseCard } from "@/components/casos/CaseCard";
-import { EnvolvidosWithDrawer } from "./components/EnvolvidosWithDrawer";
 import { RelatoImagesGrid } from "./components/RelatoImagesGrid";
 import { Separator } from "@/components/ui/separator";
-
+import type { CaseListItem } from "@/data/casos";
+import type { CasePageData } from "@/types/case-page-data";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
+
+const MAX_SIMILAR = 10;
+
+/** Ordem de recomendação: 1 mesma cidade/UF + data antes, 2 mesma cidade/UF + data depois, 3 mesmo UF + data antes, 4 mesmo UF + data depois, 5 mesmo ano, 6 mesma raça do ser, 7 mesma escala Hynek. */
+function getRecommendedSimilarCases(current: CasePageData, allCases: CaseListItem[]): CaseListItem[] {
+  const currentSlug = current.slug;
+  const currentCity = (current.address?.city ?? "").trim().toLowerCase();
+  const currentState = (current.address?.state ?? "").trim().toUpperCase();
+  const currentYear = current.year;
+  const currentRacas = new Set((current.entity?.raca ?? []).concat(
+    (current.beings ?? []).map((b) => b.race).filter(Boolean) as string[]
+  ));
+  const currentHynek = current.hynekScale ?? "";
+
+  const others = allCases.filter((c) => c.slug !== currentSlug);
+  const used = new Set<string>();
+  const groups: CaseListItem[][] = [[], [], [], [], [], [], []];
+
+  for (const c of others) {
+    if (used.has(c.slug)) continue;
+    const city = (c.city ?? "").trim().toLowerCase();
+    const state = (c.state ?? "").trim().toUpperCase();
+    const sameCity = currentCity && city && currentCity === city;
+    const sameState = currentState && state && currentState === state;
+    const yearBefore = c.year < currentYear;
+    const yearAfter = c.year > currentYear;
+    const sameYear = c.year === currentYear;
+    const racas = new Set((c.entity?.raca ?? []).concat(
+      (c.beings ?? []).map((b) => b.race).filter(Boolean) as string[]
+    ));
+    const sameRaca = [...currentRacas].some((r) => racas.has(r));
+    const sameHynek = currentHynek && c.hynekScale === currentHynek;
+
+    if (sameCity && sameState && yearBefore) { groups[0].push(c); used.add(c.slug); }
+    else if (sameCity && sameState && yearAfter) { groups[1].push(c); used.add(c.slug); }
+    else if (sameState && yearBefore) { groups[2].push(c); used.add(c.slug); }
+    else if (sameState && yearAfter) { groups[3].push(c); used.add(c.slug); }
+    else if (sameYear) { groups[4].push(c); used.add(c.slug); }
+    else if (sameRaca) { groups[5].push(c); used.add(c.slug); }
+    else if (sameHynek) { groups[6].push(c); used.add(c.slug); }
+  }
+
+  // Dentro de cada grupo: "antes" por year desc (mais recente primeiro), "depois" por year asc (mais antigo primeiro)
+  groups[0].sort((a, b) => b.year - a.year);
+  groups[1].sort((a, b) => a.year - b.year);
+  groups[2].sort((a, b) => b.year - a.year);
+  groups[3].sort((a, b) => a.year - b.year);
+  groups[4].sort((a, b) => b.year - a.year);
+  groups[5].sort((a, b) => b.year - a.year);
+  groups[6].sort((a, b) => b.year - a.year);
+
+  const ordered: CaseListItem[] = [];
+  for (const g of groups) {
+    for (const c of g) {
+      if (ordered.length >= MAX_SIMILAR) break;
+      ordered.push(c);
+    }
+    if (ordered.length >= MAX_SIMILAR) break;
+  }
+  return ordered;
+}
 
 const MONTHS: Record<number, string> = {
   1: "janeiro", 2: "fevereiro", 3: "março", 4: "abril", 5: "maio", 6: "junho",
   7: "julho", 8: "agosto", 9: "setembro", 10: "outubro", 11: "novembro", 12: "dezembro",
 };
 
-const OCCUPATION_LABELS: Record<string, string> = {
-  testemunha: "Testemunha",
-  funcionario_hospitalar: "Funcionário hospitalar",
-  vitima: "Vítima",
-  militar: "Militar",
-  ufologo: "Ufólogo",
-  jornalista: "Jornalista",
-  pesquisador: "Pesquisador",
-  outro: "Envolvido",
-};
-
 function formatCaseDate(date: Date | string, precision?: string | null): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const y = d.getFullYear();
-  const m = d.getMonth() + 1;
+  let y: number;
+  let m: number;
+  let day: number;
+  if (typeof date === "string") {
+    const iso = date.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      y = parseInt(iso[1]!, 10);
+      m = parseInt(iso[2]!, 10);
+      day = parseInt(iso[3]!, 10);
+    } else {
+      const d = new Date(date);
+      y = d.getFullYear();
+      m = d.getMonth() + 1;
+      day = d.getDate();
+    }
+  } else {
+    y = date.getFullYear();
+    m = date.getMonth() + 1;
+    day = date.getDate();
+  }
   if (precision === "year" || !precision) return String(y);
   if (precision === "month") return `${MONTHS[m]} de ${y}`;
-  const day = d.getDate();
   return `${day} de ${MONTHS[m]} de ${y}`;
 }
 
@@ -143,9 +208,20 @@ function faviconUrl(url: string): string {
   }
 }
 
+/** Junta lista do Supabase com casos locais (slug do Supabase prevalece). */
+function mergeCaseLists(
+  dbList: CaseListItem[],
+  localList: CaseListItem[]
+): CaseListItem[] {
+  const dbSlugs = new Set(dbList.map((c) => c.slug));
+  const localOnly = localList.filter((c) => !dbSlugs.has(c.slug));
+  return [...dbList, ...localOnly].sort((a, b) => b.year - a.year);
+}
+
 export default async function CasePage({ params }: Props) {
   const { slug } = await params;
-  const caseData = getCaseBySlug(slug);
+  const dbCaseData = await getCaseBySlugFromDb(slug);
+  const caseData = dbCaseData ?? getCaseBySlug(slug);
   if (!caseData) notFound();
 
   const sections = caseData.sections ?? {};
@@ -177,42 +253,17 @@ export default async function CasePage({ params }: Props) {
     .map((m) => ({ url: m.url!, title: m.title ?? "" }));
   const spotifyItems = spotifyFromSection.length > 0 ? spotifyFromSection : spotifyFromMidia;
   const youtubeVideos = sections.youtube_videos ?? [];
-  const envolvidos = sections.envolvidos ?? [];
-  const allCasesList = getAllCasesForList();
-  const envolvidosFromRefs = envolvidos
-    .map((env) => {
-      const withCases = getEnvolvidoWithCases(env.slug);
-      if (!withCases) return null;
-      const caseItems = withCases.caseSlugs
-        .map((s) => allCasesList.find((c) => c.slug === s))
-        .filter((x): x is NonNullable<typeof x> => x != null)
-        .sort((a, b) => b.year - a.year);
-      return {
-        slug: env.slug,
-        name: withCases.name,
-        occupation: withCases.occupation,
-        imageUrl: withCases.imageUrl,
-        description: withCases.description,
-        fontes: withCases.fontes,
-        caseSlugs: withCases.caseSlugs,
-        caseItems,
-      };
-    })
-    .filter((x): x is NonNullable<typeof x> => x != null);
-  const envolvidosWithCases = envolvidosFromRefs;
+  let dbCases: CaseListItem[] = [];
+  try {
+    dbCases = await getCasesFromDb();
+  } catch {
+    // Supabase inacessível
+  }
+  const allCasesList = mergeCaseLists(dbCases, getAllCasesForList());
+
   const heroUrl = caseData.heroImageUrl;
   const relatoImages = getResolvedRelatoImages(caseData);
-  const envTags = caseData.environmentTags ?? [];
-  const phenomTags = caseData.phenomenonTags ?? [];
-  const allCases = getAllCasesForList();
-  const similarCases = allCases
-    .filter((c) => c.slug !== caseData.slug)
-    .filter((c) => {
-      const envMatch = envTags.some((t) => c.environmentTags.includes(t));
-      const phenomMatch = phenomTags.some((t) => c.phenomenonTags.includes(t));
-      return envMatch || phenomMatch;
-    })
-    .slice(0, 10);
+  const similarCases = getRecommendedSimilarCases(caseData, allCasesList);
 
   return (
     <div className="min-h-screen bg-background">
@@ -244,12 +295,14 @@ export default async function CasePage({ params }: Props) {
             {pageTitle}
           </h1>
           {pageDescription && (
-            <p className="text-xl font-normal text-muted-foreground">
+            <p
+              className="text-xl font-normal text-muted-foreground animate-in fade-in-0 slide-in-from-bottom-2 duration-500 fill-mode-both delay-150"
+            >
               {pageDescription}
             </p>
           )}
           {heroUrl && (
-            <div className="w-full aspect-[21/9] rounded-xl overflow-hidden border bg-muted/50">
+            <div className="w-full aspect-video rounded-xl overflow-hidden border bg-muted/50">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={heroUrl}
@@ -343,20 +396,8 @@ export default async function CasePage({ params }: Props) {
           </section>
         )}
 
-        {/* Envolvidos, Referências, Tags, Posts, Casos similares: max-w-2xl */}
+        {/* Referências, Posts, Casos similares: max-w-2xl */}
         <div className="max-w-2xl mx-auto space-y-12">
-          {/* Envolvidos */}
-          {envolvidosWithCases.length > 0 && (
-            <section>
-              <h2 className="text-lg font-semibold mb-4">Envolvidos</h2>
-              <EnvolvidosWithDrawer
-                items={envolvidosWithCases}
-                occupationLabels={OCCUPATION_LABELS}
-                gridClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
-              />
-            </section>
-          )}
-
           {/* Referências */}
           {refsList.length > 0 && (
             <section>
@@ -384,39 +425,6 @@ export default async function CasePage({ params }: Props) {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-
-          {/* Tags (Ambiente + Fenômeno) */}
-          {((caseData.environmentTags?.length ?? 0) > 0 || (caseData.phenomenonTags?.length ?? 0) > 0) && (
-            <section>
-              <h2 className="text-lg font-semibold mb-4">Tags</h2>
-              <div className="flex flex-wrap gap-4">
-                {caseData.environmentTags && caseData.environmentTags.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground">Ambiente</p>
-                    <div className="flex flex-wrap gap-2">
-                      {caseData.environmentTags.map((tag) => (
-                        <Badge key={tag} variant="muted" className="font-normal">
-                          {getEnvironmentLabel(tag) || tag}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {caseData.phenomenonTags && caseData.phenomenonTags.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground">Fenômeno</p>
-                    <div className="flex flex-wrap gap-2">
-                      {caseData.phenomenonTags.map((tag) => (
-                        <Badge key={tag} variant="muted" className="font-normal">
-                          {getPhenomenonLabel(tag) || tag}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
             </section>
           )}
 
@@ -469,7 +477,7 @@ export default async function CasePage({ params }: Props) {
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const caseData = getCaseBySlug(slug);
+  const caseData = (await getCaseBySlugFromDb(slug)) ?? getCaseBySlug(slug);
   if (!caseData) return { title: "Caso não encontrado" };
   const seoTitle = caseData.sections.seo?.meta_title ?? caseData.sections.seo?.title ?? caseData.title;
   const seoDesc = caseData.sections.seo?.meta_description ?? undefined;

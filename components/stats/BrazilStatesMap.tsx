@@ -37,9 +37,16 @@ function getFillOpacity(casos: number, maxCasos: number): number {
   return 0.2 + (casos / maxCasos) * 0.8;
 }
 
-export function BrazilStatesMap({ data }: { data: StatsByState[] }) {
+export function BrazilStatesMap({
+  data,
+  emptyMessage = "Nenhum caso por estado registrado.",
+}: {
+  data: StatsByState[];
+  emptyMessage?: string;
+}) {
   const [MapLib, setMapLib] = useState<BrazilMapComponents | null>(null);
 
+  const hasData = data.length > 0 && data.some((d) => d.casos > 0);
   const countByUf = Object.fromEntries(data.map((d) => [d.uf, d.casos]));
   const nomeByUf = Object.fromEntries(data.map((d) => [d.uf, d.nome]));
   const maxCasos = Math.max(1, ...data.map((d) => d.casos));
@@ -49,6 +56,14 @@ export function BrazilStatesMap({ data }: { data: StatsByState[] }) {
   }, []);
 
   const [tooltip, setTooltip] = useState<{ nome: string; casos: number; x: number; y: number } | null>(null);
+
+  if (!hasData) {
+    return (
+      <div className="w-full h-full min-h-[200px] flex items-center justify-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
 
   const handleGeographyMouseEnter = (nome: string, casos: number) => (evt: React.MouseEvent) => {
     setTooltip({ nome, casos, x: evt.clientX, y: evt.clientY });

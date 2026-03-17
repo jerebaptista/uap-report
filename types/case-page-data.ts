@@ -11,6 +11,8 @@ export interface CasePageSectionSeo {
   meta_description?: string;
   /** Tags para SEO. */
   tags?: string[];
+  /** Palavras-chave (ex.: para ManualCaseSEO). */
+  keywords?: string[];
 }
 
 // ——— Envolvidos ———
@@ -30,16 +32,23 @@ export interface CasePageEnvolvido {
   sex?: "feminino" | "masculino";
   /** Idade na época do fato (ex.: Maria Cintra 56). */
   age?: number;
+  /** Faixa etária quando não há idade exata (adulto, criança, jovem, idoso). */
+  ageRange?: string;
   fontes?: CasePageEnvolvidoFonte[];
 }
 
-/** Papel da pessoa neste caso (abduzido, testemunha, etc.). Usado para contagem de abduzidos. */
-export type CasePageEnvolvidoRole = "abduzido" | "testemunha" | "investigador" | "outro";
+/** Role in this case (abduzido, testemunha, militar, vitima, outro). Display keys for UI labels. */
+export type CasePageEnvolvidoRole = "abduzido" | "testemunha" | "militar" | "vitima" | "outro";
 
 export interface CasePageEnvolvidoRef {
   slug: string;
-  /** Papel neste caso. Permite contar abduzidos por caso. */
   role?: CasePageEnvolvidoRole;
+  /** Age at time of event (per case). */
+  age?: number;
+  /** Faixa etária quando não há idade exata (adulto, criança, jovem, idoso). */
+  ageRange?: string;
+  /** When role is victim: whether the victim is deceased. */
+  deceased?: boolean;
 }
 
 // ——— Links (YouTube, Spotify, fontes, externos) ———
@@ -121,18 +130,21 @@ export type CasePagePhotosFolder = string;
 
 // ——— Tags por categoria (fenômeno, ambiente, objeto, entidade) ———
 export interface CasePageObject {
+  tipo?: string[];
   formato?: string[];
   tamanho?: string[];
   material?: string[];
-  comportamento?: string[];
+  detalhes?: string[];
 }
 
 /** Um objeto avistado no caso. Um caso pode ter vários objetos; quantidade = objects.length. */
 export interface CasePageObjectItem {
+  tipo?: string;
   formato?: string;
   tamanho?: string;
   material?: string;
-  comportamento?: string;
+  /** Detalhes adicionais (ex.: cupula_transparente). */
+  detalhes?: string[];
 }
 
 export interface CasePageEntity {
@@ -141,6 +153,7 @@ export interface CasePageEntity {
   altura?: string[];
   comunicacao?: string[];
   comportamento?: string[];
+  clothing?: string[];
 }
 
 // ——— Seres (entidades avistadas no caso) ———
@@ -158,6 +171,8 @@ export interface CasePageBeing {
   behavior?: string;
   /** Comunicação (ex.: "telepatica", "verbal_limitada", "sem_comunicacao", "inteligivel"). */
   communication?: string;
+  /** Vestuário (ex.: vestido, capa, capuz). Múltiplos itens por ser. */
+  clothing?: string[];
   /** Outros atributos livres. */
   attributes?: Record<string, string>;
 }

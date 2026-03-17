@@ -38,7 +38,21 @@ function MonthTooltip({
   );
 }
 
-export function StatsMonthAreaChart({ data }: { data: StatsByMonth[] }) {
+export function StatsMonthAreaChart({
+  data,
+  emptyMessage = "Nenhum caso por mês registrado.",
+}: {
+  data: StatsByMonth[];
+  emptyMessage?: string;
+}) {
+  const hasData = data.length > 0 && data.some((d) => d.casos > 0);
+  if (!hasData) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 12 }}>

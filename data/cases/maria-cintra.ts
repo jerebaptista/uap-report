@@ -25,6 +25,8 @@ O caso foi investigado pelo SIOANI (Sistema de Investigação de Objetos Aéreos
   longitude: -49.7428,
   date: "1968-08-25",
   hynekScale: "CE_III_B",
+  phenomenonTags: ["pouso", "objeto_voador", "humanoide", "contato"],
+  environmentTags: ["zona_rural", "hospital"],
   categories: ["contato_imediato", "avistamento"],
   seo: {
     title: "Caso Maria Cintra (Caso Lins) — Ufologia Brasileira",

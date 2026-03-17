@@ -34,8 +34,23 @@ function AreaChartTooltip({
 
 const HIDE_AXIS_LABELS_THRESHOLD = 10;
 
-export function StatsAreaChart({ data }: { data: StatsByYear[] }) {
+export function StatsAreaChart({
+  data,
+  emptyMessage = "Nenhum caso por ano registrado.",
+}: {
+  data: StatsByYear[];
+  emptyMessage?: string;
+}) {
+  const hasData = data.length > 0 && data.some((d) => d.casos > 0);
   const hideLabels = data.length > HIDE_AXIS_LABELS_THRESHOLD;
+
+  if (!hasData) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
 
   return (
     <ResponsiveContainer width="100%" height="100%">

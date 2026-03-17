@@ -32,10 +32,21 @@ const LEVEL_CLASSES = [
 export interface CaseHeatmapProps {
   /** Contagem por ano-mês (YYYY-MM -> número de casos). */
   countByYearMonth: Record<string, number>;
+  /** Mensagem quando não há casos. */
+  emptyMessage?: string;
 }
 
-export function CaseHeatmap({ countByYearMonth }: CaseHeatmapProps) {
+export function CaseHeatmap({ countByYearMonth, emptyMessage = "Nenhum caso por data registrado." }: CaseHeatmapProps) {
+  const total = Object.values(countByYearMonth).reduce((s, n) => s + n, 0);
   const [tooltip, setTooltip] = useState<{ monthName: string; year: number; count: number; x: number; y: number } | null>(null);
+
+  if (total === 0) {
+    return (
+      <div className="w-full h-full min-h-[200px] flex items-center justify-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
 
   const { years, yearLabelStep } = useMemo(() => {
     const currentYear = new Date().getFullYear();

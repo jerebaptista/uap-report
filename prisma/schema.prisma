@@ -145,14 +145,17 @@ model Envolvido {
   caseEnvolvidos CaseEnvolvido[]
 }
 
-// Caso ↔ Envolvido (N:N). role = papel neste caso (abduzido, testemunha, etc.); permite contar abduzidos por caso.
+// Caso ↔ Envolvido (N:N). Envolvidos: testemunhas, vítimas, militares, ufólogos, etc.
+// role = papel neste caso; obito = true quando for vítima que veio a óbito neste caso.
 model CaseEnvolvido {
   caseId      String
   envolvidoId String
   case        Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
   envolvido   Envolvido @relation(fields: [envolvidoId], references: [id], onDelete: Cascade)
-  /** Papel neste caso: abduzido | testemunha | investigador | outro */
-  role        String?  // abduzido | testemunha | investigador | outro
+  /** Role in this case: testemunha | vitima | militar | ufologo | abduzido | outro */
+  role        String?
+  /** When role is victim: true if the victim is deceased. */
+  obito       Boolean?  @default(false)
 
   @@id([caseId, envolvidoId])
 }

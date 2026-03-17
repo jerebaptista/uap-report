@@ -1,33 +1,37 @@
-"use client";
+import { getCasesForMapFromDb, getCasesFromDb } from "@/lib/cases-db";
+import { getCasesForMap, getAllCasesForList } from "@/data/casos";
+import { HomeMapClient } from "./HomeMapClient";
+import type { CaseMapMarker } from "@/lib/cases-db";
+import type { CaseListItem } from "@/data/casos";
 
-import { useMemo, useState, useCallback, useRef, useEffect } from "react";
-import { getCasesForMap } from "@/data/casos";
-import { MapView, type MapMarker, type MapViewHandle } from "@/components/map/MapView";
-import { MapCaseDrawer } from "@/components/map/MapCaseDrawer";
-import { MapHeader } from "@/components/layout/MapHeader";
+export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const markers = useMemo(() => getCasesForMap(), []);
-  const [selectedCase, setSelectedCase] = useState<MapMarker | null>(null);
-  const mapViewRef = useRef<MapViewHandle>(null);
-  const onSelectCase = useCallback((item: MapMarker) => setSelectedCase(item), []);
+/** Marcadores do Supabase + casos locais ainda não sincronizados (slug do Supabase prevalece). */
+function mergeMapMarkers(
+  dbMarkers: CaseMapMarker[],
+  localMarkers: CaseMapMarker[]
+): CaseMapMarker[] {
+  const dbSlugs = new Set(dbMarkers.map((m) => m.slug));
+  const localOnly = localMarkers.filter((m) => !dbSlugs.has(m.slug));
+  return [...dbMarkers, ...localOnly].sort((a, b) => b.year - a.year);
+}
 
-  useEffect(() => {
-    mapViewRef.current?.updateSelectedMarker(selectedCase?.slug ?? null);
-  }, [selectedCase?.slug]);
+/** Lista de casos para busca no mapa: Supabase + locais (slug do DB prevalece). */
+function mergeCaseLists(dbList: CaseListItem[], localList: CaseListItem[]): CaseListItem[] {
+  const dbSlugs = new Set(dbList.map((c) => c.slug));
+  const localOnly = localList.filter((c) => !dbSlugs.has(c.slug));
+  return [...dbList, ...localOnly].sort((a, b) => b.year - a.year);
+}
 
-  return (
-    <main className="fixed inset-0 top-0 left-0 right-0 bottom-0">
-      <MapHeader />
-      <MapView
-        ref={mapViewRef}
-        markers={markers}
-        className="h-full w-full min-h-full rounded-none"
-        onSelectCase={onSelectCase}
-      />
-      {selectedCase && (
-        <MapCaseDrawer case={selectedCase} onClose={() => setSelectedCase(null)} />
-      )}
-    </main>
-  );
+export default async function HomePage() {
+  let dbMarkers: CaseMapMarker[] = [];
+  let dbCases: CaseListItem[] = [];
+  try {
+    [dbMarkers, dbCases] = await Promise.all([getCasesForMapFromDb(), getCasesFromDb()]);
+  } catch {
+    // Supabase inacessível: só casos locais
+  }
+  const markers = mergeMapMarkers(dbMarkers, getCasesForMap());
+  const caseList = mergeCaseLists(dbCases, getAllCasesForList());
+  return <HomeMapClient markers={markers} caseList={caseList} />;
 }

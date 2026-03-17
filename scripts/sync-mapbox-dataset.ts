@@ -121,8 +121,8 @@ async function putFeature(
 }
 
 async function main() {
-  const mod = await import("../app/casos/[slug]/data/index");
-  const cases = mod.getCasesForMap() as CaseMapItem[];
+  const mod = await import("../data/casos");
+  const cases = mod.getCasesForMap();
   if (cases.length === 0) {
     console.log("Nenhum caso com coordenadas para sincronizar.");
     return;

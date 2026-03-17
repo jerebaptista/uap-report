@@ -1,11 +1,17 @@
+"use client";
+
 import Link from "next/link";
 import { Item, ItemContent, ItemMedia } from "@/components/ui/item";
 import { Badge } from "@/components/ui/badge";
 import { getHynekScaleItem } from "@/types/hynek-scale";
 import type { CaseListItem } from "@/data/casos";
 
-/** Extrai "Cidade, UF" a partir de locationName (ex.: "..., Niterói - RJ" → "Niterói, RJ"). */
-function formatCityUf(locationName: string | null): string {
+/** "Cidade, UF": usa city/state do Supabase quando existirem, senão extrai de locationName. */
+function formatCityUf(item: { city?: string | null; state?: string | null; locationName?: string | null }): string {
+  if (item.city?.trim() && item.state?.trim()) {
+    return `${item.city.trim()}/${item.state.trim().toUpperCase()}`;
+  }
+  const locationName = item.locationName;
   if (!locationName?.trim()) return "";
   const s = locationName.trim();
   const parts = s.split(",").map((p) => p.trim()).filter(Boolean);
@@ -22,7 +28,7 @@ function formatCityUf(locationName: string | null): string {
     city = parts.length >= 2 ? parts[parts.length - 2] : "";
   }
   if (!uf) return s;
-  return city ? `${city}, ${uf}` : uf;
+  return city ? `${city}/${uf}` : uf;
 }
 
 interface CaseCardProps extends CaseListItem {
@@ -35,21 +41,28 @@ export function CaseCard({
   title,
   summary,
   year,
+  city,
+  state,
   locationName,
   heroImageUrl,
   hynekScale,
   onNavigate,
 }: CaseCardProps) {
   const hynekShort = hynekScale ? getHynekScaleItem(hynekScale)?.label ?? hynekScale : null;
-  const cityUf = formatCityUf(locationName);
+  const cityUf = formatCityUf({ city, state, locationName });
 
   return (
     <Link
       href={`/casos/${slug}`}
-      onClick={onNavigate}
-      className="block"
+      onClick={(e) => {
+        if (onNavigate) {
+          e.preventDefault();
+          onNavigate();
+        }
+      }}
+      className="block w-full"
     >
-      <Item className="h-[160px] flex-row flex-nowrap items-stretch gap-4 p-4 overflow-hidden transition hover:bg-muted/50">
+      <Item className="h-[160px] flex-row flex-nowrap items-stretch gap-4 py-4 pl-4 pr-10 overflow-hidden transition hover:bg-muted/50 rounded-xl border border-border bg-card w-full">
         <ItemMedia className="w-24 sm:w-28 h-full shrink-0 overflow-hidden rounded-md bg-muted">
           {heroImageUrl ? (
             <div className="h-full w-full">

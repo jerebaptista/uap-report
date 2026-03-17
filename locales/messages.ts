@@ -8,6 +8,8 @@
  * - object.formato|tamanho|material|comportamento.*
  * - entity.raca|aparencia|altura|comunicacao|comportamento.*
  * - hynek.* — Hynek scale badge labels
+ * - witness.occupation.* — involved person role (testemunha, militar, vitima, abduzido, ufologo, outro)
  * - ui.stats.* — stats page labels
+ * - ui.involved.* — involved section (deceased suffix, etc.)
  */
 export type Messages = Record<string, string>;
