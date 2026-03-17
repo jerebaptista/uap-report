@@ -20,6 +20,6 @@ export function getEnvolvidoBySlug(slug: string, ref?: CasePageEnvolvidoRef | nu
     sex,
     age: ref?.age ?? undefined,
     ageRange: ref?.ageRange ?? undefined,
-    fontes: p.externalLinks?.map((l) => ({ url: l.url, title: l.title })),
+    fontes: p.externalLinks?.map((l) => ({ url: l.url, title: l.title ?? "" })),
   };
 }

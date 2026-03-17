@@ -112,7 +112,7 @@ export function caseDataToCasePageData(c: CaseData): CasePageData {
 
   const relatoImages: CasePageRelatoImage[] = (c.content.casePhotos ?? []).map((p) => ({
     src: p.src,
-    caption: p.caption,
+    caption: p.caption ?? "",
   }));
 
   const youtubeVideos: CasePageYouTubeVideo[] = (c.content.caseVideos ?? []).map((v) => ({

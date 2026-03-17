@@ -134,6 +134,7 @@ export interface CasePageObject {
   formato?: string[];
   tamanho?: string[];
   material?: string[];
+  comportamento?: string[];
   detalhes?: string[];
 }
 
@@ -143,6 +144,7 @@ export interface CasePageObjectItem {
   formato?: string;
   tamanho?: string;
   material?: string;
+  comportamento?: string;
   /** Detalhes adicionais (ex.: cupula_transparente). */
   detalhes?: string[];
 }

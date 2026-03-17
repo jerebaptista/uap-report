@@ -190,8 +190,7 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import("mapbox-gl").Map | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const mapboxglRef = useRef<any>(null);
+  const mapboxglRef = useRef<typeof import("mapbox-gl").default | null>(null);
   const markersRef = useRef<import("mapbox-gl").Marker[]>([]);
   const markersListRef = useRef<MapMarker[]>([]);
   markersListRef.current = markers;

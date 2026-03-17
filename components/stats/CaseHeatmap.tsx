@@ -40,14 +40,6 @@ export function CaseHeatmap({ countByYearMonth, emptyMessage = "Nenhum caso por 
   const total = Object.values(countByYearMonth).reduce((s, n) => s + n, 0);
   const [tooltip, setTooltip] = useState<{ monthName: string; year: number; count: number; x: number; y: number } | null>(null);
 
-  if (total === 0) {
-    return (
-      <div className="w-full h-full min-h-[200px] flex items-center justify-center text-sm text-muted-foreground">
-        {emptyMessage}
-      </div>
-    );
-  }
-
   const { years, yearLabelStep } = useMemo(() => {
     const currentYear = new Date().getFullYear();
     const minYear = Math.min(START_YEAR, currentYear);
@@ -57,7 +49,15 @@ export function CaseHeatmap({ countByYearMonth, emptyMessage = "Nenhum caso por 
     if (years.length > MAX_YEARS) years = years.slice(-MAX_YEARS);
     const yearLabelStep = years.length <= 20 ? 1 : years.length <= 50 ? 5 : 10;
     return { years, yearLabelStep };
-  }, [countByYearMonth]);
+  }, []);
+
+  if (total === 0) {
+    return (
+      <div className="w-full h-full min-h-[200px] flex items-center justify-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    );
+  }
 
   return (
     <ScrollAreaPrimitive.Root className="w-full overflow-hidden">
