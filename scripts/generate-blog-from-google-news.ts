@@ -104,6 +104,10 @@ CITAÇÃO DA FONTE (obrigatória, só no fim):
 
 Palavras-chave no texto, com naturalidade: ovni, uap, objeto voador não identificado quando couber.
 
+sources (array): no máximo a fonte principal. Em cada item:
+- title = nome do portal (campo "Veículo") ou, se vazio, nome curto derivado do domínio da URL (ex.: metropoles.com.br → "Metrópoles") — nunca o título da manchete.
+- url = link direto da notícia (mesmo da linha "URL da matéria").
+
 Campos JSON:
 - keywords: palavras-chave SEO (5–12), termos que alguém pesquisaria no Google.
 - tags: tags SEO curtas (8–15), estilo tópico (ex.: ovni brasil, avistamento 2026, fenômeno aéreo).`;
@@ -117,7 +121,7 @@ Responde APENAS com um objeto JSON (sem \`\`\` markdown), chaves:
   "slug": string (kebab-case, sem acentos),
   "excerpt": string (1–2 frases),
   "bodyMarkdown": string (## envolventes; **Fonte:** [nome](url = página desta matéria, NÃO homepage)),
-  "sources": [ { "title": string, "url": string (mesmo URL da página do artigo, não raiz do site), "publisher"?: string, "publishedAt"?: string } ],
+  "sources": [ { "title": string (veículo do feed OU nome curto do site pelo domínio; nunca manchete), "url": string (URL da matéria), "publisher"?: string, "publishedAt"?: string } ],
   "keywords": string[] (5–12, SEO / intenção de busca),
   "tags": string[] (8–15, tags SEO curtas, minúsculas onde fizer sentido)
 }`;
@@ -198,6 +202,54 @@ function slugify(s: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 72);
+}
+
+/** Nome do site a partir do domínio (RSS sem publisher). */
+function siteDisplayNameFromUrl(rawUrl: string): string {
+  try {
+    const host = new URL(rawUrl.trim()).hostname.toLowerCase().replace(/^www\./, "");
+    if (!host || host.includes("news.google") || host === "google.com") return "";
+    if (host.startsWith("g1.")) return "G1";
+    if (host.includes("cnnbrasil")) return "CNN Brasil";
+    if (host.startsWith("uol.") || /^uol\.com/.test(host)) return "UOL";
+    if (host.includes("folha")) return "Folha";
+    if (host.includes("estadao")) return "Estadão";
+    if (host.includes("oglobo") || host.includes("o-globo")) return "O Globo";
+    if (host.includes("metropoles")) return "Metrópoles";
+    if (host.includes("bbc.")) return "BBC";
+    if (host.includes("r7.com")) return "R7";
+    if (host.includes("ig.com.br") || host.startsWith("ig.")) return "iG";
+    if (host.includes(".globo.com")) {
+      const sub = host.split(".")[0];
+      if (sub && sub !== "g1" && sub.length <= 5)
+        return sub.charAt(0).toUpperCase() + sub.slice(1).toLowerCase();
+      return "Globo";
+    }
+    const skip = new Set(["com", "br", "org", "net", "co", "uk", "io"]);
+    const segs = host.split(".").filter((x) => x && !skip.has(x));
+    const brand = segs[0] || host.split(".")[0];
+    if (!brand) return "";
+    return brand
+      .split(/[-_]/)
+      .map((w) =>
+        w.length <= 3 ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+      )
+      .join(" ");
+  } catch {
+    return "";
+  }
+}
+
+function resolveBlogSourceTitle(
+  publisher: string | undefined,
+  articleUrl: string,
+  fallbackLink: string
+): string {
+  const p = publisher?.trim();
+  if (p) return p;
+  const fromArticle = siteDisplayNameFromUrl(articleUrl);
+  if (fromArticle) return fromArticle;
+  return siteDisplayNameFromUrl(fallbackLink);
 }
 
 function todayBrtYmd(): string {
@@ -643,7 +695,7 @@ async function main() {
       { role: "system", content: articleSystem },
       {
         role: "user",
-        content: `${garimpoBlock}\n\n---\n\n📥 NOTÍCIA BASE\n\n${noticiaBlock}\n\n---\n\nGera o JSON. **Fonte:** e sources.url = URL da linha "URL da matéria (página do artigo)" (cópia exata). Proibido: homepage do portal, raiz do domínio, news.google.com. meta_title, meta_description, h1, slug, keywords, tags.`,
+        content: `${garimpoBlock}\n\n---\n\n📥 NOTÍCIA BASE\n\n${noticiaBlock}\n\n---\n\nGera o JSON. sources[0]: title = nome do veículo (campo Veículo), url = URL da matéria. **Fonte:** [mesmo nome](mesma url). meta_title, meta_description, h1, slug, keywords, tags.`,
       },
     ],
     temperature: 0.5,
@@ -686,8 +738,11 @@ async function main() {
     looksLikeSpecificArticleUrl(articleUrl) && isLikelyPublisherArticleUrl(articleUrl)
       ? articleUrl
       : chosen.link;
+  const sourceDisplayName =
+    resolveBlogSourceTitle(chosen.publisher, primaryArticleUrl, chosen.link) ||
+    chosen.title.slice(0, 80);
   const primarySource: BlogSource = {
-    title: chosen.title,
+    title: sourceDisplayName,
     url: primaryArticleUrl,
     publisher: chosen.publisher,
     publishedAt: chosen.pubDate,
@@ -722,8 +777,22 @@ async function main() {
     sources[0] = {
       ...sources[0],
       url: primaryArticleUrl,
+      title:
+        resolveBlogSourceTitle(chosen.publisher, primaryArticleUrl, chosen.link) ||
+        sources[0].title,
       publisher: sources[0].publisher ?? chosen.publisher,
     };
+  }
+
+  if (sources.length > 0) {
+    const ix = sources.findIndex(
+      (s) => s.url === primaryArticleUrl || s.url === chosen.link
+    );
+    const i = ix >= 0 ? ix : 0;
+    const t =
+      resolveBlogSourceTitle(chosen.publisher, primaryArticleUrl, chosen.link) ||
+      sources[i].title;
+    if (t) sources[i] = { ...sources[i], title: t };
   }
 
   const now = new Date().toISOString();
