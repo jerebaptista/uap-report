@@ -1,14 +1,34 @@
 import type { Metadata } from "next";
-import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
+import { VercelAnalytics } from "@/components/analytics/VercelAnalytics";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { ConditionalHeader } from "@/components/layout/ConditionalHeader";
 import { MapThemeSync } from "@/components/map/MapThemeSync";
+import { getMetadataBase } from "@/lib/site-url";
+import { getRootJsonLdGraph } from "@/lib/seo-jsonld";
+
+const siteTitle = "UAP Report | Banco de Dados da Ufologia";
+const siteDescription =
+  "Plataforma de casos ufológicos brasileiros. Mapa, relatos, fontes e score de confiabilidade.";
 
 export const metadata: Metadata = {
-  title: "UAP Report | Banco de Dados da Ufologia",
-  description:
-    "Plataforma de casos ufológicos brasileiros. Mapa, relatos, fontes e score de confiabilidade.",
+  metadataBase: getMetadataBase(),
+  title: siteTitle,
+  description: siteDescription,
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "UAP Report",
+    title: siteTitle,
+    description: siteDescription,
+    url: "/",
+  },
+  twitter: {
+    card: "summary",
+    title: siteTitle,
+    description: siteDescription,
+  },
 };
 
 export default function RootLayout({
@@ -34,6 +54,12 @@ export default function RootLayout({
             `,
           }}
         />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(getRootJsonLdGraph()),
+          }}
+        />
       </head>
       <body className="antialiased min-h-screen flex flex-col">
         <ThemeProvider>
@@ -41,7 +67,7 @@ export default function RootLayout({
           <ConditionalHeader />
           <main className="flex-1">{children}</main>
         </ThemeProvider>
-        <Analytics />
+        <VercelAnalytics />
       </body>
     </html>
   );

@@ -18,9 +18,12 @@ const staticDevDir = path.join(root, "static", "development");
 
 try {
   if (!fs.existsSync(appDir)) fs.mkdirSync(appDir, { recursive: true });
+  /** Só cria stubs se o ficheiro NÃO existir — sobrescrever com {} a cada `npm run dev` corrompia o .next (500, chunks em falta). */
   for (const file of appFiles) {
-    fs.writeFileSync(file, "{}", { encoding: "utf8", flag: "w" });
-    console.log("OK:", file);
+    if (!fs.existsSync(file)) {
+      fs.writeFileSync(file, "{}", { encoding: "utf8" });
+      console.log("OK (criado):", file);
+    }
   }
   if (!fs.existsSync(staticDevDir)) {
     fs.mkdirSync(staticDevDir, { recursive: true });

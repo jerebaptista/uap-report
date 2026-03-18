@@ -3,6 +3,7 @@
  * Dados: Supabase + casos locais (data/casos).
  */
 
+import type { Metadata } from "next";
 import { getCasesFromDb } from "@/lib/cases-db";
 import { getAllCasesForList } from "@/data/casos";
 import { CaseCard } from "@/components/casos/CaseCard";
@@ -10,6 +11,25 @@ import { Footer } from "@/components/layout/Footer";
 import type { CaseListItem } from "@/data/casos";
 
 export const dynamic = "force-dynamic";
+
+const casosTitle = "Casos ufológicos no Brasil | UAP Report";
+const casosDescription =
+  "Lista de relatos ufológicos documentados: ano, local, fenômeno e acesso ao relato completo. Explore também no mapa interativo.";
+
+export const metadata: Metadata = {
+  title: casosTitle,
+  description: casosDescription,
+  openGraph: {
+    title: casosTitle,
+    description: casosDescription,
+    url: "/casos",
+  },
+  twitter: {
+    card: "summary",
+    title: casosTitle,
+    description: casosDescription,
+  },
+};
 
 /** Junta lista do Supabase com casos locais; slugs do Supabase têm prioridade (evita duplicata). */
 function mergeCaseLists(dbList: CaseListItem[], localList: CaseListItem[]): CaseListItem[] {

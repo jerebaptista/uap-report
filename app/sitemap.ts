@@ -1,0 +1,44 @@
+import type { MetadataRoute } from "next";
+import { getAllCaseSlugs } from "@/data/casos";
+import { getCasesFromDb } from "@/lib/cases-db";
+import { getSiteUrl } from "@/lib/site-url";
+
+const STATIC_PATHS: { path: string; changeFrequency: MetadataRoute.Sitemap[0]["changeFrequency"]; priority: number }[] = [
+  { path: "", changeFrequency: "weekly", priority: 1 },
+  { path: "/casos", changeFrequency: "daily", priority: 0.95 },
+  { path: "/estatisticas", changeFrequency: "weekly", priority: 0.85 },
+  { path: "/sobre", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/apoie", changeFrequency: "monthly", priority: 0.75 },
+  { path: "/politica-de-privacidade", changeFrequency: "yearly", priority: 0.5 },
+];
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const base = getSiteUrl();
+  const now = new Date();
+
+  const staticEntries: MetadataRoute.Sitemap = STATIC_PATHS.map(({ path, changeFrequency, priority }) => ({
+    url: path ? `${base}${path}` : `${base}/`,
+    lastModified: now,
+    changeFrequency,
+    priority,
+  }));
+
+  const slugSet = new Set<string>(getAllCaseSlugs());
+  try {
+    const dbCases = await getCasesFromDb();
+    for (const c of dbCases) {
+      if (c.slug?.trim()) slugSet.add(c.slug.trim());
+    }
+  } catch {
+    /* build ou ambiente sem DATABASE_URL: só casos locais */
+  }
+
+  const caseEntries: MetadataRoute.Sitemap = [...slugSet].sort().map((slug) => ({
+    url: `${base}/casos/${encodeURIComponent(slug)}`,
+    lastModified: now,
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+
+  return [...staticEntries, ...caseEntries];
+}

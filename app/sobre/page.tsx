@@ -61,7 +61,7 @@ export default function SobrePage() {
               publicando casos piloto, refinando o modelo de dados (objeto, seres, testemunhas,
               etc.), mapa interativo e página de estatísticas. Também
               recebemos contribuições pela página{" "}
-              <Link href="/apoie" className="text-primary underline underline-offset-2 hover:no-underline">
+              <Link href="/apoie" className="text-primary">
                 Apoie
               </Link>
               , onde você pode enviar relatos e materiais para análise.
@@ -126,7 +126,7 @@ export default function SobrePage() {
             className="pt-10 text-center text-base font-medium tracking-tight text-foreground border-t border-border mt-8"
             aria-label="Slogan do UAP Report"
           >
-            UAP Report <span className="text-muted-foreground">·</span> Documentando o inexplicável.
+            UAP Report. Documentando o inexplicável.
           </p>
         </div>
       </div>

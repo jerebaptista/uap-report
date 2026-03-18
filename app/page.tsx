@@ -1,12 +1,31 @@
+import type { Metadata } from "next";
 import { getCasesForMapFromDb, getCasesFromDb } from "@/lib/cases-db";
 import { getCasesForMap, getAllCasesForList } from "@/data/casos";
-import { HomeMapClient } from "./HomeMapClient";
 import type { CaseMapMarker } from "@/lib/cases-db";
 import type { CaseListItem } from "@/data/casos";
+import { MapHomeLazy } from "./MapHomeLazy";
 
 export const dynamic = "force-dynamic";
 
-/** Marcadores do Supabase + casos locais ainda não sincronizados (slug do Supabase prevalece). */
+const mapTitle = "Mapa de casos ufológicos | UAP Report";
+const mapDescription =
+  "Mapa interativo com casos ufológicos no Brasil. Busque por nome ou região, explore os pins e abra relatos documentados com fontes.";
+
+export const metadata: Metadata = {
+  title: mapTitle,
+  description: mapDescription,
+  openGraph: {
+    title: mapTitle,
+    description: mapDescription,
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: mapTitle,
+    description: mapDescription,
+  },
+};
+
 function mergeMapMarkers(
   dbMarkers: CaseMapMarker[],
   localMarkers: CaseMapMarker[]
@@ -16,7 +35,6 @@ function mergeMapMarkers(
   return [...dbMarkers, ...localOnly].sort((a, b) => b.year - a.year);
 }
 
-/** Lista de casos para busca no mapa: Supabase + locais (slug do DB prevalece). */
 function mergeCaseLists(dbList: CaseListItem[], localList: CaseListItem[]): CaseListItem[] {
   const dbSlugs = new Set(dbList.map((c) => c.slug));
   const localOnly = localList.filter((c) => !dbSlugs.has(c.slug));
@@ -33,5 +51,5 @@ export default async function HomePage() {
   }
   const markers = mergeMapMarkers(dbMarkers, getCasesForMap());
   const caseList = mergeCaseLists(dbCases, getAllCasesForList());
-  return <HomeMapClient markers={markers} caseList={caseList} />;
+  return <MapHomeLazy markers={markers} caseList={caseList} />;
 }

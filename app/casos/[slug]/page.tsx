@@ -12,6 +12,9 @@ import { RelatoImagesGrid } from "./components/RelatoImagesGrid";
 import { Separator } from "@/components/ui/separator";
 import type { CaseListItem } from "@/data/casos";
 import type { CasePageData } from "@/types/case-page-data";
+import { getSiteUrl, toAbsoluteAssetUrl } from "@/lib/site-url";
+import { buildCaseArticleJsonLd } from "@/lib/seo-jsonld";
+import { buildCaseMetaDescription } from "@/lib/case-meta-description";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -265,14 +268,15 @@ export default async function CasePage({ params }: Props) {
   const relatoImages = getResolvedRelatoImages(caseData);
   const similarCases = getRecommendedSimilarCases(caseData, allCasesList);
 
+  const hasCustomSchema = schemaMarkup && Object.keys(schemaMarkup).length > 0;
+  const jsonLdPayload = hasCustomSchema ? schemaMarkup : buildCaseArticleJsonLd(caseData, slug);
+
   return (
     <div className="min-h-screen bg-background">
-      {schemaMarkup && Object.keys(schemaMarkup).length > 0 && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaMarkup) }}
-        />
-      )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdPayload) }}
+      />
       <div className="mx-auto px-4 py-8 sm:px-6 space-y-12">
         <div className="flex justify-center">
           <Link
@@ -480,9 +484,36 @@ export async function generateMetadata({ params }: Props) {
   const caseData = (await getCaseBySlugFromDb(slug)) ?? getCaseBySlug(slug);
   if (!caseData) return { title: "Caso não encontrado" };
   const seoTitle = caseData.sections.seo?.meta_title ?? caseData.sections.seo?.title ?? caseData.title;
-  const seoDesc = caseData.sections.seo?.meta_description ?? undefined;
+  const metaDescription = buildCaseMetaDescription(caseData);
+  const title = seoTitle ? `${seoTitle} | UAP Report` : `${caseData.title} | UAP Report`;
+  const base = getSiteUrl();
+  const canonicalPath = `/casos/${slug}`;
+  const pageUrl = `${base}${canonicalPath}`;
+  const ogImage = toAbsoluteAssetUrl(caseData.heroImageUrl);
+  const rawDate = caseData.date?.trim();
+  const publishedTime =
+    rawDate && /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : `${caseData.year}-01-01`;
+
   return {
-    title: seoTitle ? `${seoTitle} | UAP Report` : `${caseData.title} | UAP Report`,
-    description: seoDesc ?? undefined,
+    title,
+    description: metaDescription,
+    alternates: { canonical: canonicalPath },
+    openGraph: {
+      type: "article",
+      locale: "pt_BR",
+      url: pageUrl,
+      title,
+      description: metaDescription,
+      publishedTime,
+      ...(ogImage
+        ? { images: [{ url: ogImage, alt: caseData.title }] }
+        : {}),
+    },
+    twitter: {
+      card: ogImage ? "summary_large_image" : "summary",
+      title,
+      description: metaDescription,
+      ...(ogImage ? { images: [ogImage] } : {}),
+    },
   };
 }
