@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { ConditionalHeader } from "@/components/layout/ConditionalHeader";
@@ -40,6 +41,7 @@ export default function RootLayout({
           <ConditionalHeader />
           <main className="flex-1">{children}</main>
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );
