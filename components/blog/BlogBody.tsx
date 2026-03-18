@@ -191,7 +191,7 @@ export function BlogBody({ markdown }: { markdown: string }) {
           return (
             <ul
               key={i}
-              className="blog-body-list my-4 list-disc list-outside space-y-2 pl-6 text-[17px] leading-relaxed text-foreground/70"
+              className="blog-body-list my-4 list-disc list-outside space-y-2 pl-6 text-[17px] leading-relaxed text-foreground/80"
             >
               {seg.items.map((item, j) => (
                 <li key={j} className="pl-1">
@@ -205,7 +205,7 @@ export function BlogBody({ markdown }: { markdown: string }) {
           return (
             <ol
               key={i}
-              className="blog-body-list-ol my-4 list-decimal list-outside space-y-2 pl-6 text-[17px] leading-relaxed text-foreground/70"
+              className="blog-body-list-ol my-4 list-decimal list-outside space-y-2 pl-6 text-[17px] leading-relaxed text-foreground/80"
             >
               {seg.items.map((item, j) => (
                 <li key={j} className="pl-1">
@@ -218,7 +218,7 @@ export function BlogBody({ markdown }: { markdown: string }) {
         return (
           <p
             key={i}
-            className="blog-body-p text-[17px] leading-[1.78] text-foreground/70 mb-5 last:mb-0"
+            className="blog-body-p text-[17px] leading-[1.78] text-foreground/80 mb-5 last:mb-0"
           >
             {renderInline(seg.text)}
           </p>

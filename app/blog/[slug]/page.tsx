@@ -97,7 +97,7 @@ export default async function BlogPostPage({ params }: Props) {
             {displayH1}
           </h1>
           {(post.excerpt || post.metaDescription) && (
-            <p className="text-lg text-muted-foreground mt-4 leading-relaxed">
+            <p className="text-lg text-foreground/80 mt-4 leading-relaxed">
               {post.excerpt || post.metaDescription}
             </p>
           )}
