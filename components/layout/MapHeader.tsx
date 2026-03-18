@@ -32,7 +32,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Mapa" },
   { href: "/casos", label: "Casos" },
   { href: "/estatisticas", label: "Estatísticas" },
-  { href: "/apoiadores", label: "Apoiadores" },
+  { href: "/apoie", label: "Apoie" },
   { href: "/sobre", label: "Sobre" },
 ] as const;
 
@@ -213,7 +213,7 @@ export function MapHeader({ searchProps, searchContent, showSearchContent }: Map
                   onFocus={searchProps ? () => searchProps.onSuggestionsOpenChange?.(true) : undefined}
                   onBlur={searchProps ? () => setTimeout(() => searchProps.onSuggestionsOpenChange?.(false), 150) : undefined}
                   autoComplete="off"
-                  className="h-10 flex-1 min-w-0 bg-transparent border-0 rounded-xl focus-visible:ring-0 focus-visible:ring-offset-0 px-2 py-0 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+                  className="h-10 flex-1 min-w-0 bg-transparent border-0 shadow-none rounded-xl focus-visible:ring-0 focus-visible:ring-offset-0 px-2 py-0 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
                   aria-label="Pesquisar no UAP Report"
                   aria-autocomplete="list"
                   aria-expanded={!!(searchProps && showSearchContent)}

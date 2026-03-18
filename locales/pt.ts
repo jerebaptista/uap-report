@@ -12,6 +12,8 @@ export const pt: Messages = {
   "phenomenon.contato": "Contato",
   "phenomenon.óbito": "Óbito",
   "phenomenon.inconclusivo": "Inconclusivo",
+  "phenomenon.paralisia": "Paralisia",
+  "phenomenon.coleta_de_solo": "Coleta de solo",
 
   // Environment tags
   "environment.zona_rural": "Zona rural",
@@ -74,11 +76,12 @@ export const pt: Messages = {
 
   // UI — stats page
   "ui.stats.title": "Estatísticas",
-  "ui.stats.totalCases": "Casos catalogados",
+  "ui.stats.totalCases": "Casos",
   "ui.stats.totalObjects": "Objetos",
   "ui.stats.totalBeings": "Seres",
   "ui.stats.totalWitnesses": "Testemunhas",
   "ui.stats.totalVictims": "Vítimas",
+  "ui.stats.totalAbduzidos": "Abduzidos",
   "ui.stats.totalObitos": "Óbitos",
   "ui.stats.cases": "casos",
   "ui.stats.casesByYear": "Casos por ano",
@@ -92,7 +95,7 @@ export const pt: Messages = {
   "ui.stats.phenomenon": "Fenômeno",
   "ui.stats.detailsCases": "Detalhes dos casos",
   "ui.stats.detailsWitness": "Detalhes das testemunhas",
-  "ui.stats.detailsWitnessAndVictims": "Detalhes das testemunhas e vítimas",
+  "ui.stats.detailsWitnessAndVictims": "Detalhes dos envolvidos (testemunhas, vítimas, abduzidos e óbitos)",
   "ui.stats.detailsObject": "Detalhes dos objetos",
   "ui.stats.detailsEntity": "Detalhes dos seres",
   "ui.stats.witnessSex": "Sexo",

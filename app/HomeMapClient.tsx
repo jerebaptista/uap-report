@@ -111,22 +111,6 @@ export function HomeMapClient({ markers, caseList }: HomeMapClientProps) {
     setSearchResults([]);
   }, []);
 
-  const handleClearSearchRef = useRef(handleClearSearch);
-  handleClearSearchRef.current = handleClearSearch;
-
-  useEffect(() => {
-    if (selectedCase == null) return;
-    const onDocumentMouseDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest?.(".mapboxgl-marker")) return;
-      if (target.closest?.("[data-map-header]")) return;
-      if (target.closest?.(".mapboxgl-ctrl") && !target.closest?.(".map-style-switcher")) return;
-      handleClearSearchRef.current();
-    };
-    document.addEventListener("mousedown", onDocumentMouseDown, true);
-    return () => document.removeEventListener("mousedown", onDocumentMouseDown, true);
-  }, [selectedCase]);
-
   /** Tudo dentro do mesmo componente de busca: sugestões | resultados | sem resultados | detalhe do caso */
   const showSearchContent =
     suggestionsOpen || searchDrawerOpen || !!selectedCase;
@@ -221,7 +205,6 @@ export function HomeMapClient({ markers, caseList }: HomeMapClientProps) {
         markers={markers}
         className="h-full w-full min-h-full rounded-none"
         onSelectCase={onSelectCase}
-        onDeselect={handleClearSearch}
       />
     </main>
   );

@@ -22,7 +22,7 @@ import { StatsObjectStackedBar } from "@/components/stats/StatsObjectStackedBar"
 import { StatsEntityStackedBar } from "@/components/stats/StatsEntityStackedBar";
 import { Footer } from "@/components/layout/Footer";
 import { t } from "@/lib/i18n";
-import { FolderOpen, Radar, Bot, Binoculars, UsersRound, Skull } from "lucide-react";
+import { FolderOpen, Radar, Bot, Binoculars, UsersRound, UserRound, Skull } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +48,7 @@ export default async function EstatisticasPage() {
   const countByYearMonth = getCaseCountByYearMonth(cases);
   const objectByTypeData = getStatsForObjectByType(cases);
   const entityByTypeData = getStatsForEntityByType(cases);
-  const { totalCases, totalWitnesses, totalBeings, totalObjects, totalVictims, totalObitos } = getStatsSummary(cases, witnesses);
+  const { totalCases, totalWitnesses, totalBeings, totalObjects, totalVictims, totalAbduzidos, totalObitos } = getStatsSummary(cases, witnesses);
 
   const summaryCards = [
     { label: t("ui.stats.totalCases"), value: totalCases, icon: FolderOpen },
@@ -56,6 +56,7 @@ export default async function EstatisticasPage() {
     { label: t("ui.stats.totalBeings"), value: totalBeings, icon: Bot },
     { label: t("ui.stats.totalWitnesses"), value: totalWitnesses, icon: Binoculars },
     { label: t("ui.stats.totalVictims"), value: totalVictims, icon: UsersRound },
+    { label: t("ui.stats.totalAbduzidos"), value: totalAbduzidos, icon: UserRound },
     { label: t("ui.stats.totalObitos"), value: totalObitos, icon: Skull },
   ] as const;
 
@@ -65,7 +66,7 @@ export default async function EstatisticasPage() {
         <h1 className="text-3xl font-bold text-foreground">{t("ui.stats.title")}</h1>
 
         {/* Primeira linha: 6 cards de totais (ícone + label + número) */}
-        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-7 gap-4">
           {summaryCards.map(({ label, value, icon: Icon }) => (
             <div
               key={label}

@@ -6,6 +6,7 @@
 import { getCasesFromDb } from "@/lib/cases-db";
 import { getAllCasesForList } from "@/data/casos";
 import { CaseCard } from "@/components/casos/CaseCard";
+import { Footer } from "@/components/layout/Footer";
 import type { CaseListItem } from "@/data/casos";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +28,8 @@ export default async function CasosPage() {
   const cases = mergeCaseLists(dbCases, getAllCasesForList());
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <div className="max-w-5xl mx-auto p-6 space-y-6">
+    <div className="min-h-screen bg-muted/30 flex flex-col">
+      <div className="max-w-5xl mx-auto p-6 space-y-6 flex-1 w-full">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Casos</h1>
           <p className="text-muted-foreground mt-1">
@@ -48,6 +49,7 @@ export default async function CasosPage() {
           </p>
         )}
       </div>
+      <Footer />
     </div>
   );
 }

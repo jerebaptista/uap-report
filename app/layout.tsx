@@ -5,7 +5,7 @@ import { ConditionalHeader } from "@/components/layout/ConditionalHeader";
 import { MapThemeSync } from "@/components/map/MapThemeSync";
 
 export const metadata: Metadata = {
-  title: "UAP Report — Banco de Dados da Ufologia",
+  title: "UAP Report | Banco de Dados da Ufologia",
   description:
     "Plataforma de casos ufológicos brasileiros. Mapa, relatos, fontes e score de confiabilidade.",
 };

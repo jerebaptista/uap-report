@@ -7,6 +7,8 @@ export const PHENOMENON_TAG_ORDER: string[] = [
   "objeto_voador",
   "pouso",
   "humanoide",
+  "paralisia",
+  "coleta_de_solo",
   "criatura",
   "contato",
   "óbito",

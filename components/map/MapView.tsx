@@ -49,8 +49,6 @@ type MapViewProps = {
   mapStyle?: keyof typeof MAPBOX_STYLES;
   /** Se informado, ao clicar no marcador chama este callback em vez de abrir o popup (permite drawer na página sem re-render do mapa). */
   onSelectCase?: (item: MapMarker) => void;
-  /** Chamado ao clicar no mapa fora de um pin (deselecionar e fechar detalhes). */
-  onDeselect?: () => void;
 };
 
 /**
@@ -184,7 +182,6 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
     markers = [],
     mapStyle: mapStyleProp,
     onSelectCase: onSelectCaseProp,
-    onDeselect: onDeselectProp,
   },
   ref
 ) {
@@ -202,8 +199,6 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
   const themeRef = useRef<string>(getMapTheme());
   const onSelectCaseRef = useRef<(item: MapMarker) => void | undefined>(onSelectCaseProp);
   onSelectCaseRef.current = onSelectCaseProp;
-  const onDeselectRef = useRef<(() => void) | undefined>(onDeselectProp);
-  onDeselectRef.current = onDeselectProp;
   const [mapError, setMapError] = useState<string | null>(null);
 
   useImperativeHandle(ref, () => ({
@@ -343,6 +338,8 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
         style: initialStyleUrl,
         center: initialCenter,
         zoom: initialZoom,
+        /** Obrigatório pelos termos Mapbox; canto inferior esquerdo (evita conflito com o seletor de estilo). */
+        logoPosition: "bottom-left",
       });
       map.on("error", (e: { error?: { message?: string } }) => {
         const msg = e.error?.message ?? "Erro ao carregar o mapa.";
@@ -356,10 +353,6 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
       map.addControl(new gl.NavigationControl(), "top-right");
       mapRef.current = map;
 
-      const onMapCanvasClick = () => {
-        onDeselectRef.current?.();
-      };
-
       const onLoad = () => {
         map.resize();
         popupRef.current = new gl.Popup({
@@ -368,16 +361,6 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
           className: "map-case-popup",
           offset: [0, -28],
         });
-        const canvas = map.getCanvas();
-        canvas.addEventListener("click", onMapCanvasClick);
-        const onContainerClickCapture = (e: MouseEvent) => {
-          const target = e.target as HTMLElement;
-          if (target.closest?.(".mapboxgl-marker")) return;
-          if (target.closest?.(".mapboxgl-ctrl")) return;
-          if (target === canvas || canvas.contains(target)) return;
-          onDeselectRef.current?.();
-        };
-        container.addEventListener("click", onContainerClickCapture, true);
         addMarkersToMap(map, gl, markersListRef.current);
         if (!mapStyleProp) {
           const styleSwitcher = new MapboxStyleSwitcherControl({
@@ -388,7 +371,7 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
             mapboxgl: gl,
           });
           styleSwitcherRef.current = styleSwitcher;
-          map.addControl(styleSwitcher, "bottom-left");
+          map.addControl(styleSwitcher, "bottom");
         }
         let lastWidth = 0;
         let lastHeight = 0;
@@ -410,8 +393,6 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
         };
         window.addEventListener(MAP_THEME_EVENT, onMapThemeChange as EventListener);
         mapCleanupRef.current = () => {
-          canvas.removeEventListener("click", onMapCanvasClick);
-          container.removeEventListener("click", onContainerClickCapture, true);
           window.removeEventListener(MAP_THEME_EVENT, onMapThemeChange as EventListener);
           resizeObserver.disconnect();
           if (styleSwitcherRef.current) {

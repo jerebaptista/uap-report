@@ -264,7 +264,7 @@ export const casoTuribioPereira: CaseData = {
   ],
   tags: {
     hynekScale: "CE_III_B",
-    phenomenonTags: ["contato", "humanoide", "objeto_voador", "pouso"],
+    phenomenonTags: ["objeto_voador", "humanoide", "paralisia", "coleta_de_solo"],
     keywords: [
       "Turíbio Pereira",
       "Lins 1968",

@@ -68,9 +68,10 @@ const WITNESS_FAIXA_ORDER = [
 const WITNESS_SEX_ORDER = ["feminino", "masculino"];
 const WITNESS_OCCUPATION_ORDER = [
   "testemunha",
+  "vitima",
+  "abduzido",
   "funcionario_hospitalar",
   "tratorista",
-  "vitima",
   "ufologo",
   "militar",
   "jornalista",
@@ -300,7 +301,7 @@ export interface WitnessForStats {
   occupation: string;
 }
 
-/** Totais para os 6 cards da primeira linha: casos, objetos, seres, testemunhas, vítimas, óbitos. */
+/** Totais para os 7 cards: casos, objetos, seres, testemunhas, vítimas, abduzidos, óbitos. */
 export function getStatsSummary(
   cases?: CaseListItem[],
   witnesses?: WitnessForStats[]
@@ -310,39 +311,61 @@ export function getStatsSummary(
   totalBeings: number;
   totalObjects: number;
   totalVictims: number;
+  totalAbduzidos: number;
   totalObitos: number;
 } {
   const list = cases ?? getAllCasesForList();
   const totalCases = list.length;
   const totalBeings = list.reduce((s, c) => s + (c.beings?.length ?? 0), 0);
   const totalObjects = list.reduce((s, c) => s + (c.objects?.length ?? 0), 0);
-  const totalWitnesses =
-    witnesses !== undefined
-      ? witnesses.length
-      : (() => {
-          let n = 0;
-          for (const slug of getAllCaseSlugs()) {
-            const caseData = getCaseBySlug(slug);
-            n += caseData?.sections?.envolvidos?.length ?? 0;
-          }
-          return n;
-        })();
-  const totalVictims =
-    witnesses !== undefined
-      ? witnesses.filter((w) => w.occupation === "vitima").length
-      : (() => {
-          let n = 0;
-          for (const slug of getAllCaseSlugs()) {
-            const caseData = getCaseBySlug(slug);
-            if (!caseData?.sections?.envolvidos?.length) continue;
-            for (const ref of caseData.sections.envolvidos) {
-              if (ref.role === "vitima") n++;
-            }
-          }
-          return n;
-        })();
-  const totalObitos = list.filter((c) => (c.phenomenonTags ?? []).includes("óbito")).length;
-  return { totalCases, totalWitnesses, totalBeings, totalObjects, totalVictims, totalObitos };
+
+  const countByRole = (): { testemunhas: number; vitimas: number; abduzidos: number; obitos: number } => {
+    let testemunhas = 0;
+    let vitimas = 0;
+    let abduzidos = 0;
+    let obitos = 0;
+    for (const slug of getAllCaseSlugs()) {
+      const caseData = getCaseBySlug(slug);
+      if (!caseData?.sections?.envolvidos?.length) continue;
+      for (const ref of caseData.sections.envolvidos) {
+        if (ref.role === "testemunha") testemunhas++;
+        else if (ref.role === "vitima") vitimas++;
+        else if (ref.role === "abduzido") abduzidos++;
+        if (ref.deceased === true) obitos++;
+      }
+    }
+    return { testemunhas, vitimas, abduzidos, obitos };
+  };
+
+  const fromWitnesses = (): { testemunhas: number; vitimas: number; abduzidos: number; obitos: number } => {
+    if (witnesses === undefined) return countByRole();
+    let obitos = 0;
+    for (const slug of getAllCaseSlugs()) {
+      const caseData = getCaseBySlug(slug);
+      if (!caseData?.sections?.envolvidos?.length) continue;
+      for (const ref of caseData.sections.envolvidos) {
+        if (ref.deceased === true) obitos++;
+      }
+    }
+    return {
+      testemunhas: witnesses.filter((w) => w.occupation === "testemunha").length,
+      vitimas: witnesses.filter((w) => w.occupation === "vitima").length,
+      abduzidos: witnesses.filter((w) => w.occupation === "abduzido").length,
+      obitos,
+    };
+  };
+
+  const roleCounts = witnesses !== undefined ? fromWitnesses() : countByRole();
+
+  return {
+    totalCases,
+    totalWitnesses: roleCounts.testemunhas,
+    totalBeings,
+    totalObjects,
+    totalVictims: roleCounts.vitimas,
+    totalAbduzidos: roleCounts.abduzidos,
+    totalObitos: roleCounts.obitos,
+  };
 }
 
 /** Contagem de casos por dia (YYYY-MM-DD). Para heatmap por dia. */
@@ -367,7 +390,7 @@ export function getCaseCountByYearMonth(cases?: CaseListItem[]): Record<string, 
   return map;
 }
 
-/** Estatísticas por testemunha (envolvidos dos casos): sexo, faixa etária, ocupação. */
+/** Estatísticas dos envolvidos (testemunha, vítima, abduzido, óbito): sexo, faixa etária, ocupação. */
 export function getStatsForWitnesses(witnesses?: WitnessForStats[]): {
   byWitnessSex: StatsByTag[];
   byWitnessAgeRange: StatsByTag[];
