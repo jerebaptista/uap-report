@@ -1,4 +1,4 @@
-# Post diário às 6h (America/Sao_Paulo) ≈ 9h UTC
+# Post diário às 6h (America/Sao_Paulo) ≈ 9h UTC. Máximo 1 post por dia (BLOG_SKIP_IF_EXISTS=1).
 name: Blog — post diário (Google News + OpenAI)
 
 on:
@@ -17,7 +17,6 @@ jobs:
   generate-and-push:
     runs-on: ubuntu-latest
     steps:
-      # v6 — actions deixam de depender do Node 20 em runners (changelog GitHub 2025)
       - uses: actions/checkout@v6
 
       - uses: actions/setup-node@v6
@@ -28,6 +27,7 @@ jobs:
       - run: npm ci
 
       - name: Gerar post
+        id: generate
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           BLOG_SELECTION_SYSTEM_PROMPT: ${{ secrets.BLOG_SELECTION_SYSTEM_PROMPT }}
@@ -37,19 +37,30 @@ jobs:
           BLOG_SKIP_IF_EXISTS: "1"
         run: npm run blog:generate
 
+      - name: Verificar se há post novo
+        id: check
+        run: |
+          if git diff --quiet && git diff --staged --quiet; then
+            echo "skip=1" >> $GITHUB_OUTPUT
+            echo "::notice title=Sem post novo::Já existe um post com data de hoje (America/Sao_Paulo). Limite: 1 post/dia. O script fez skip corretamente."
+          else
+            echo "skip=0" >> $GITHUB_OUTPUT
+          fi
+
       - name: Commit e push
+        if: steps.check.outputs.skip != '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           shopt -s nullglob
           files=(content/blog/posts/*.json)
           if [ ${#files[@]} -eq 0 ]; then
-            echo "Sem ficheiros JSON em posts."
+            echo "Nenhum ficheiro JSON em content/blog/posts/."
             exit 0
           fi
           git add "${files[@]}"
           if git diff --staged --quiet; then
-            echo "Nada para commitar."
+            echo "Nada para commitar (sem alterações em posts)."
             exit 0
           fi
           git commit -m "blog: post automático $(date -u +%Y-%m-%dT%H:%MZ)"

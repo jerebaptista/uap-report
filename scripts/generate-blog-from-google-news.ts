@@ -472,9 +472,14 @@ async function main() {
     process.exit(1);
   }
 
+  // Só aplica limite "1 post por dia" quando BLOG_SKIP_IF_EXISTS=1 (ex.: GitHub Action às 6h).
+  // Em execução manual (sem esta variável ou =0), pode gerar quantos posts quiser.
   if (process.env.BLOG_SKIP_IF_EXISTS === "1" && hasPostForTodayBrt()) {
-    console.log("Já existe post para hoje (America/Sao_Paulo). Skip.");
+    console.log("Modo automático: já existe post para hoje (America/Sao_Paulo). Skip.");
     process.exit(0);
+  }
+  if (process.env.BLOG_SKIP_IF_EXISTS !== "1") {
+    console.log("Modo manual: geração permitida (sem limite por dia).");
   }
 
   const rssUrl = (process.env.BLOG_GOOGLE_NEWS_RSS || DEFAULT_RSS).trim();

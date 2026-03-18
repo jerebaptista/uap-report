@@ -23,7 +23,18 @@ Opcional:
 | `BLOG_OPENAI_SYSTEM_PROMPT` | Opcional — reforça a **fase 2** (artigo); o schema JSON do artigo é sempre anexado. |
 | `BLOG_GOOGLE_NEWS_RSS` | URL do feed RSS do Google News. |
 | `BLOG_OPENAI_MODEL` | Ex.: `gpt-4o-mini` (default). |
-| `BLOG_SKIP_IF_EXISTS=1` | Não gera segundo post no mesmo dia (calendário America/Sao_Paulo). |
+| `BLOG_SKIP_IF_EXISTS=1` | **Só no CI.** Limita a 1 post por dia (calendário America/Sao_Paulo). Em local deixe **sem definir** para gerar manualmente quantos quiser. |
+
+**Manual vs automático**
+
+- **Manual** (`npm run blog:generate` no teu PC): não definas `BLOG_SKIP_IF_EXISTS` no `.env` — o script gera um novo post sempre que rodas (sem limite por dia).
+- **Automático** (GitHub Action às 6h BRT): o workflow define `BLOG_SKIP_IF_EXISTS=1`, logo no máximo 1 post por dia.
+
+**Por que o Action pode “ter sucesso” em ~30s sem novo post?**
+
+Se já existir um post com data de **hoje** (America/Sao_Paulo) no repo, o script faz **skip** e termina em segundos. O workflow continua em sucesso, mas o passo "Commit e push" não tem alterações. No log verás o aviso *"Sem post novo: já existe um post com data de hoje (America/Sao_Paulo). Limite: 1 post/dia."* — é o comportamento esperado. Para gerar mais de um post no mesmo dia, usa execução manual local (sem `BLOG_SKIP_IF_EXISTS`).
+
+**Ao disparar manualmente (Run workflow):** escolhe a branch onde está o código do blog e onde queres que o commit do post seja feito (normalmente `main`). O checkout usa essa branch.
 
 ## GitHub (produção)
 
