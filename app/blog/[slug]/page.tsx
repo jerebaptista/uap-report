@@ -5,8 +5,14 @@ import { ArrowLeft } from "lucide-react";
 import { Footer } from "@/components/layout/Footer";
 import { BlogBody } from "@/components/blog/BlogBody";
 import { Badge } from "@/components/ui/badge";
-import { getBlogPostBySlug, getBlogPostSlugs } from "@/lib/blog";
+import {
+  getBlogPostBySlug,
+  getBlogPostSlugs,
+  getPrimarySourceForDisplay,
+  stripTrailingFonteLine,
+} from "@/lib/blog";
 import { getSiteUrl } from "@/lib/site-url";
+import { resolvePublisherUrl } from "@/lib/resolve-publisher-url";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -35,23 +41,37 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function credibilityStyles(level: string | undefined) {
-  switch (level) {
-    case "Alta":
-      return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30";
-    case "Baixa":
-      return "bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30";
-    default:
-      return "bg-muted text-muted-foreground border-border";
-  }
-}
-
 export default async function BlogPostPage({ params }: Props) {
   const { slug } = await params;
   const post = getBlogPostBySlug(slug);
   if (!post) notFound();
 
   const displayH1 = post.h1 || post.title;
+  const rawSource = getPrimarySourceForDisplay(post);
+  const bodyMarkdown = stripTrailingFonteLine(post.bodyMarkdown);
+
+  let sourceBlock: {
+    url: string;
+    siteName: string;
+    faviconUrl: string;
+  } | null = null;
+  if (rawSource) {
+    const resolved = await resolvePublisherUrl(rawSource.url);
+    try {
+      const host = new URL(resolved).hostname;
+      sourceBlock = {
+        url: resolved,
+        siteName: rawSource.siteName,
+        faviconUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`,
+      };
+    } catch {
+      sourceBlock = {
+        url: resolved,
+        siteName: rawSource.siteName,
+        faviconUrl: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(rawSource.faviconHost)}&sz=64`,
+      };
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -81,72 +101,48 @@ export default async function BlogPostPage({ params }: Props) {
               {post.excerpt || post.metaDescription}
             </p>
           )}
-
-          {post.credibilityLevel && (
-            <div
-              className={`mt-6 rounded-lg border px-4 py-3 text-sm ${credibilityStyles(post.credibilityLevel)}`}
-            >
-              <span className="font-semibold">Confiabilidade da informação: {post.credibilityLevel}</span>
-              {post.credibilityExplanation && (
-                <p className="mt-2 text-foreground/90 leading-relaxed">{post.credibilityExplanation}</p>
-              )}
-            </div>
-          )}
         </header>
 
-        <BlogBody markdown={post.bodyMarkdown} />
+        <BlogBody markdown={bodyMarkdown} />
+
+        {sourceBlock ? (
+          <section className="mt-10">
+            <h4 className="text-base font-semibold tracking-tight text-foreground">Fonte</h4>
+            <div className="mt-3 flex flex-wrap items-center gap-2 gap-y-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={sourceBlock.faviconUrl}
+                alt=""
+                width={20}
+                height={20}
+                className="rounded-sm shrink-0"
+              />
+              <a
+                href={sourceBlock.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-primary hover:underline underline-offset-4"
+              >
+                {sourceBlock.siteName}
+              </a>
+            </div>
+          </section>
+        ) : null}
 
         {(post.tags?.length || post.keywords?.length) ? (
           <section className="mt-10 flex flex-wrap gap-2">
             {post.tags?.map((t) => (
-              <Badge key={`t-${t}`} variant="secondary" className="font-normal">
+              <Badge key={`t-${t}`} variant="outline" className="font-normal">
                 {t}
               </Badge>
             ))}
             {post.keywords?.map((k) => (
-              <Badge key={`k-${k}`} variant="outline" className="font-normal text-muted-foreground">
+              <Badge key={`k-${k}`} variant="outline" className="font-normal">
                 {k}
               </Badge>
             ))}
           </section>
         ) : null}
-
-        {post.sources?.length > 0 && (
-          <section className="mt-12 pt-8 border-t border-border">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-4">
-              Fontes
-            </h2>
-            <ul className="space-y-3 text-sm">
-              {post.sources.map((s, i) => (
-                <li key={i} className="border-l-2 border-primary/30 pl-3">
-                  {s.publisher && (
-                    <span className="text-muted-foreground block text-xs mb-0.5">{s.publisher}</span>
-                  )}
-                  <a
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary hover:underline break-all font-medium"
-                  >
-                    {s.title || s.url}
-                  </a>
-                  {s.publishedAt && (
-                    <span className="text-xs text-muted-foreground block mt-0.5">{s.publishedAt}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <p className="text-xs text-muted-foreground mt-10 border-t border-border pt-6">
-          Artigo apoiado por IA a partir de manchetes e resumos públicos (Google News). Factos devem ser
-          confirmados nas fontes originais. Relatos:{" "}
-          <Link href="/sobre" className="underline hover:text-foreground">
-            contacto / sobre
-          </Link>
-          .
-        </p>
       </article>
       <Footer />
     </div>

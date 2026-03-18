@@ -6,6 +6,7 @@ import fs from "fs";
 import path from "path";
 import OpenAI from "openai";
 import type { BlogPost, BlogSource } from "../types/blog-post";
+import { resolvePublisherUrl } from "../lib/resolve-publisher-url";
 
 const POSTS_DIR = path.join(process.cwd(), "content", "blog", "posts");
 
@@ -15,46 +16,58 @@ const DEFAULT_RSS =
 const KEYWORD_RE =
   /ovni|ufo|\buap\b|objeto\s+voador|n[aã]o\s+identificado|fen[oô]meno\s+a[eé]reo|luz\s+misteriosa|avistamento|objeto\s+no\s+c[eé]u|extraterrestre|nave|disco\s+voador/i;
 
+const PREFER_DAYS = 15;
+const MAX_DAYS = 30;
+
 /** Fase 1 — editor-chefe (saída JSON para o pipeline). */
 const EDITOR_SELECTION_CORE = `És editor-chefe de um portal de ufologia (UAP Report).
 
-Analisa a lista de notícias (Google News) e os posts já publicados no blog.
+A lista de notícias chega em TRÊS blocos (quando existirem):
+- JANELA A: publicadas há no máximo ${PREFER_DAYS} dias — ORDENADAS da mais recente para a mais antiga.
+- JANELA B: entre ${PREFER_DAYS + 1} e ${MAX_DAYS} dias — mesma ordem (mais nova primeiro).
+- Itens sem data no RSS: última prioridade.
 
-OBJETIVO: escolher UMA pauta — a mais recente, relevante e realmente ligada a ufologia (UAP/OVNI), evitando irrelevantes ou duplicados do que já foi publicado.
+REGRA DE RECÊNCIA (obrigatória):
+1) Percorre as notícias pela ORDEM apresentada (número 1 = mais recente dentro da sua janela).
+2) A tua escolha DEVE privilegiar sempre a notícia mais recente que cumpra critérios de pauta.
+3) Só podes escolher da JANELA B se NENHUMA notícia da JANELA A for pauta válida (relevante para UAP/OVNI, não duplicada, não lixo). Nesse caso, explica em explicacao_janela.
+4) Só recorres a itens sem data se A e B não derem pauta aceitável.
 
-IDIOMA E CONTEXTO:
-- Prioriza pt-BR; se não houver boa opção, aceita inglês ou espanhol.
-- Preferência por Brasil ou América Latina; internacional só se altamente relevante.
+ANTI-DUPLICAÇÃO FORTE:
+- Compara o FACTO CENTRAL de cada candidata com TODOS os posts já publicados (título, slug, excerto).
+- É duplicado se for o MESMO ACONTECIMENTO ou a MESMA HISTÓRIA, ainda que outro veículo, outro ângulo ou outra manchete (ex.: "OVNI em Curitiba" vs "Luzes no céu na capital paranaense"; "26 casos" no CNN e no G1 sobre o mesmo dossiê).
+- Se já coberto no blog, NÃO escolhas — passa à notícia seguinte na ordem de recência.
 
-A notícia DEVE relacionar-se com pelo menos um: ovni, objeto voador não identificado, uap, ufo, fenómeno aéreo não identificado, luz misteriosa no céu, avistamento, objeto no céu, contato extraterrestre, possível nave, disco voador.
+IDIOMA: prioriza pt-BR; depois EN/ES. Brasil/América Latina antes de internacional salvo relevância muito alta.
 
-CRITÉRIOS:
-1) Recência (24h–72h ideal)
-2) Relevância ufológica — IGNORAR ficção/filmes/séries, memes, ciência genérica sem UAP
-3) Fonte minimamente credível; evita sensacionalismo óbvio
-4) Fato novo (avistamento, evidência, declaração, atualização)
-5) Potencial para artigo com contexto
+A notícia escolhida deve relacionar-se com UAP/OVNI (não ficção, filmes, memes, ciência genérica sem UAP).
 
-ANTI-DUPLICAÇÃO: se um título/slug já cobre o mesmo facto, NÃO escolhas essa notícia — escolhe outra da lista. Se nenhuma for nova, podes escolher uma menos recente mas ainda relevante.
+CRITÉRIOS: relevância ufológica, fonte minimamente credível, potencial de artigo.
 
-SCORE 0–10: novidade, impacto, engajamento, relevância ufológica.
+SCORE 0–10 após escolha.
 
-Deves devolver JSON com o link EXACTAMENTE igual a um dos "link" da lista fornecida (campo selected_link). Se impossível, usa selected_index (1 = primeira notícia da lista).`;
+URL DA MATÉRIA NO SITE DO VEÍCULO (para a fase de redação):
+- Cada notícia pode trazer "url_original_matéria": quando existir e for https, é o link direto da matéria (não é o Google News).
+- No JSON, em selected_original_url: copia essa URL EXACTAMENTE se escolheres um item que a tenha; se o item só tiver "não consta no feed", tenta: (1) se o resumo listar um https do próprio veículo/jornal (não Google), usa esse; (2) senão null. Nunca inventes domínios.
+
+Devolve JSON com selected_link igual a um "link" da lista OU selected_index (1 = primeira notícia na ordem global).`;
 
 const SELECTION_JSON_RULES = `
 SAÍDA: um único objeto JSON (sem markdown), chaves:
 {
-  "selected_link": string (URL idêntica a uma entrada da lista; ou "" se usares só índice),
-  "selected_index": number (1-based; obrigatório se selected_link vazio ou inválido),
-  "resumo_escolha": string (até ~5 linhas: por que esta notícia),
-  "tema": string (ex: avistamento, investigação oficial, vídeo viral),
+  "selected_link": string,
+  "selected_index": number (1-based na lista numerada global),
+  "resumo_escolha": string,
+  "tema": string,
   "nivel_relevancia": "Alta" | "Média" | "Baixa",
   "score_prioridade": number (0-10),
   "motivo_classificacao": string,
   "ja_abordado_blog": boolean,
-  "relacao_post_anterior": string | null (se ja_abordado_blog, explicar; senão null),
-  "decisao_final": string (3-5 linhas: por que transformar em artigo),
-  "usou_noticia_menos_recente": boolean
+  "relacao_post_anterior": string | null,
+  "decisao_final": string,
+  "usou_janela_16_30_dias": boolean (true se a escolha veio só da JANELA B ou sem data),
+  "explicacao_janela": string | null (se usou B ou sem data, por que A falhou),
+  "selected_original_url": string | null (URL matéria no site original; ver instruções acima)
 }`;
 
 /**
@@ -63,70 +76,49 @@ SAÍDA: um único objeto JSON (sem markdown), chaves:
  */
 const ARTICLE_JOURNALIST_DEFAULT = `És jornalista especializado em ufologia e fenómenos aéreos não identificados (UAP).
 
-Tarefa: com base na NOTÍCIA BASE e no CONTEXTO DO GARIMPO que o utilizador enviar, gera um artigo original, jornalístico, otimizado para SEO e com credibilidade.
+Tarefa: com base na NOTÍCIA BASE e no CONTEXTO DO GARIMPO, gera um artigo original, jornalístico e forte em SEO.
 
-O utilizador indica sempre:
-- CONTEXTO ADICIONAL (garimpo): tema, score de prioridade (0–10), nível de relevância (Alta/Média/Baixa).
-Usa isso para ajustar tom e profundidade:
-- Score alto (8–10) ou relevância Alta → artigo mais detalhado e completo, mais contexto.
-- Score médio (4–7) ou relevância Média → mais direto, sem alongar.
-- Score baixo (0–3) ou relevância Baixa → mais breve, tom mais cauteloso.
+O utilizador indica CONTEXTO DO GARIMPO (tema, score 0–10, relevância Alta/Média/Baixa). Ajusta tom e extensão:
+- Alta → mais desenvolvido; Baixa → mais breve e cauteloso.
 
 IMPORTANTE:
 - NÃO copies o texto original da notícia.
-- NÃO inventes informações. O que não estiver na notícia base NÃO é facto.
-- Diferencia factos, relatos e hipóteses.
-- Evita sensacionalismo.
-- Português do BRASIL (pt-BR): vocabulário natural do Brasil; evita termos de Portugal e traduções literais do inglês.
-- Tom como portais brasileiros (ex.: G1, UOL): claro, fluido, profissional.
-- SEMPRE menciona e linka a fonte original [texto](url).
-- Sempre que fizer sentido, cita a fonte no corpo (ex.: "Segundo o G1...", "Conforme publicado no...").
+- NÃO inventes informações. O que não estiver na NOTÍCIA BASE (título + resumo RSS) NÃO é facto.
+- RIGOR: não uses números, percentagens, datas ou afirmações oficiais que não apareçam literalmente na base. Se faltar detalhe, diz que o feed não especifica.
+- Diferencia factos, relatos e hipóteses. Evita sensacionalismo.
+- Português do BRASIL (pt-BR), tom de portal brasileiro (claro, fluido).
+- NO CORPO DO TEXTO: sem links markdown e sem bloco/seção "## Fonte". Não escrevas "Segundo o site X..." com link no meio do artigo.
 
-Palavras-chave a integrar naturalmente no texto: ovni, objeto voador não identificado, uap, extraterrestre (sem forçar repetição).
+TÍTULOS DE SECÇÃO (##): devem ser ENVOLVENTES e com boa intenção de busca — preparar o leitor para o bloco. PROIBIDO usar rótulos genéricos como: Introdução, Contexto, Conclusão, Resumo, Abertura, Encerramento. Inventa títulos específicos ao caso (local, tipo de fenómeno, ano se constar na base, perguntas naturais). Exemplos de estilo (adapta ao conteúdo): "Luzes no céu de [local]: o que relata a matéria", "O que ainda falta esclarecer neste relato", "UAP e relatos públicos: onde isto se encaixa".
 
-ESTRUTURA do bodyMarkdown (use ## para cada secção principal — escaneabilidade e SEO):
+Estrutura sugerida (3 a 6 secções ## com títulos únicos por artigo):
+- Primeira secção: gancho factual (quem/o quê/onde, só o que a base permite).
+- Meio: desenvolvimento por subtemas (### só se ajudar a leitura).
+- Última secção: fecho com tom investigativo; podes terminar com uma pergunta ao leitor ou convite a relatos (sem link de fonte aqui ainda).
 
-## Introdução
-Parágrafo: quem, o quê, quando, onde (só o que a base permite).
+CITAÇÃO DA FONTE (obrigatória, só no fim):
+- Depois do ÚLTIMO parágrafo do artigo, em UMA linha separada (sem ##), apenas:
+  **Fonte:** [nome do veículo](URL_DA_MATÉRIA_ORIGINAL_NO_SITE_DO_VEÍCULO)
+  Usa sempre a URL da matéria no site original (fornecida como "URL da matéria original" na NOTÍCIA BASE). Nunca news.google.com nem redirect Google.
 
-## O que aconteceu
-Descrição do evento com base só na notícia.
+Palavras-chave no texto, com naturalidade: ovni, uap, objeto voador não identificado quando couber.
 
-## O que se sabe até agora
-Apenas factos que a base sustenta (podes usar lista com -).
-
-## O que ainda não está confirmado
-Dúvidas, lacunas, pontos não verificados.
-
-## Contexto
-Subtópicos com ### se precisar: enquadramento geral, possíveis leituras científicas ou céticas (sem inventar casos concretos não mencionados).
-
-## Fonte
-Nome do veículo, data, link [matéria original](url).
-
-## Conclusão
-Tom investigativo, sem certezas. Inclui: uma pergunta ao leitor (engajamento) e convite para enviar relatos reais ao UAP Report.
-
-SEO no corpo: parágrafos curtos, palavra-chave principal natural, subtítulos claros.
-
-Palavras-chave e tags vão nos campos JSON keywords e tags (não dupliques listas enormes no markdown).
-
-Confiabilidade: classifica Alta/Média/Baixa em credibilityLevel e explica em credibilityExplanation com base na fonte e no que o RSS permite verificar.`;
+Campos JSON:
+- keywords: palavras-chave SEO (5–12), termos que alguém pesquisaria no Google.
+- tags: tags SEO curtas (8–15), estilo tópico (ex.: ovni brasil, avistamento 2026, fenômeno aéreo).`;
 
 const ARTICLE_JSON_RULES = `
 Responde APENAS com um objeto JSON (sem \`\`\` markdown), chaves:
 {
-  "meta_title": string (≤60 caracteres, local + evento + palavra-chave),
-  "meta_description": string (≤155: ano/local/resumo + gancho),
-  "h1": string (título editorial, diferente de meta_title),
+  "meta_title": string (≤60 caracteres, SEO),
+  "meta_description": string (≤155, gancho + keywords naturais),
+  "h1": string (título editorial forte),
   "slug": string (kebab-case, sem acentos),
   "excerpt": string (1–2 frases),
-  "bodyMarkdown": string (artigo completo na estrutura ## acima),
-  "sources": [ { "title": string, "url": string, "publisher"?: string, "publishedAt"?: string } ],
-  "keywords": string[] (5 a 10),
-  "tags": string[] (curtas, ex: ovni brasil, uap 2026),
-  "credibilityLevel": "Alta" | "Média" | "Baixa",
-  "credibilityExplanation": string
+  "bodyMarkdown": string (## envolventes; última linha **Fonte:** [nome](url matéria original, não Google News)),
+  "sources": [ { "title": string, "url": string, "publisher"?: string, "publishedAt"?: string } ] (pode ser só a fonte principal),
+  "keywords": string[] (5–12, SEO / intenção de busca),
+  "tags": string[] (8–15, tags SEO curtas, minúsculas onde fizer sentido)
 }`;
 
 function decodeXmlEntities(s: string): string {
@@ -146,7 +138,10 @@ function stripHtml(html: string): string {
 
 export interface RssItemRich {
   title: string;
+  /** Link Google News (feed). */
   link: string;
+  /** URL da matéria no site do veículo (atributo url em &lt;source&gt; do RSS). */
+  sourceArticleUrl?: string;
   pubDate?: string;
   publisher?: string;
   descriptionText?: string;
@@ -165,15 +160,31 @@ function parseGoogleNewsRss(xml: string): RssItemRich[] {
     const link = linkM[1].trim();
     const pubM = block.match(/<pubDate>([^<]*)<\/pubDate>/i);
     const pubDate = pubM?.[1]?.trim();
-    const srcM = block.match(/<source[^>]*>([\s\S]*?)<\/source>/i);
-    const publisher = srcM ? stripHtml(srcM[1]).slice(0, 120) : undefined;
+    const srcBlock = block.match(/<source([^>]*)>([\s\S]*?)<\/source>/i);
+    let publisher: string | undefined;
+    let sourceArticleUrl: string | undefined;
+    if (srcBlock) {
+      const urlAttr = srcBlock[1].match(/\burl=["']([^"']+)["']/i);
+      if (urlAttr?.[1]) {
+        sourceArticleUrl = decodeXmlEntities(urlAttr[1].trim());
+      }
+      publisher = stripHtml(srcBlock[2]).slice(0, 120) || undefined;
+    }
     const descM = block.match(/<description>([\s\S]*?)<\/description>/i);
     let descriptionText: string | undefined;
     if (descM) {
       const raw = descM[1].replace(/<!\[CDATA\[|\]\]>/g, "");
       descriptionText = stripHtml(raw).slice(0, 800) || undefined;
     }
-    if (title && link) out.push({ title, link, pubDate, publisher, descriptionText });
+    if (title && link)
+      out.push({
+        title,
+        link,
+        sourceArticleUrl,
+        pubDate,
+        publisher,
+        descriptionText,
+      });
   }
   return out;
 }
@@ -223,6 +234,7 @@ interface ExistingPostRef {
   slug: string;
   title: string;
   metaTitle?: string;
+  excerpt?: string;
 }
 
 function loadExistingBlogRefs(): ExistingPostRef[] {
@@ -231,10 +243,12 @@ function loadExistingBlogRefs(): ExistingPostRef[] {
   for (const f of fs.readdirSync(POSTS_DIR).filter((x) => x.endsWith(".json"))) {
     try {
       const p = JSON.parse(fs.readFileSync(path.join(POSTS_DIR, f), "utf8")) as BlogPost;
+      const ex = (p.excerpt || p.metaDescription || "").trim().slice(0, 220);
       out.push({
         slug: p.slug,
         title: p.title || p.h1 || "",
         metaTitle: p.metaTitle,
+        excerpt: ex || undefined,
       });
     } catch {
       /* skip */
@@ -243,28 +257,102 @@ function loadExistingBlogRefs(): ExistingPostRef[] {
   return out;
 }
 
-function formatNewsListForEditor(items: RssItemRich[]): string {
-  return items
-    .map((it, i) => {
-      const lines = [
-        `### Notícia ${i + 1}`,
-        `- título: ${it.title}`,
-        `- fonte: ${it.publisher || "n/d"}`,
-        `- data RSS: ${it.pubDate || "n/d"}`,
-        `- link: ${it.link}`,
-        `- resumo: ${it.descriptionText?.slice(0, 400) || "(sem resumo no feed)"}`,
-      ];
-      return lines.join("\n");
-    })
-    .join("\n\n");
+function parsePubDate(pubDate?: string): Date | null {
+  if (!pubDate?.trim()) return null;
+  const d = new Date(pubDate);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Só entram notícias com data ≤ MAX_DAYS; ordenação mais recente primeiro por janela. */
+function partitionForSelection(items: RssItemRich[]): {
+  tier15: RssItemRich[];
+  tier30: RssItemRich[];
+  undated: RssItemRich[];
+  flat: RssItemRich[];
+} {
+  const now = Date.now();
+  const day = 86400000;
+  const tier15: RssItemRich[] = [];
+  const tier30: RssItemRich[] = [];
+  const undated: RssItemRich[] = [];
+  for (const it of items) {
+    const d = parsePubDate(it.pubDate);
+    if (!d) {
+      undated.push(it);
+      continue;
+    }
+    const ageDays = (now - d.getTime()) / day;
+    if (ageDays < 0) {
+      tier15.push(it);
+      continue;
+    }
+    if (ageDays <= PREFER_DAYS) tier15.push(it);
+    else if (ageDays <= MAX_DAYS) tier30.push(it);
+  }
+  const byNewest = (a: RssItemRich, b: RssItemRich) =>
+    (parsePubDate(b.pubDate)?.getTime() ?? 0) - (parsePubDate(a.pubDate)?.getTime() ?? 0);
+  tier15.sort(byNewest);
+  tier30.sort(byNewest);
+  const flat = [...tier15, ...tier30, ...undated];
+  return { tier15, tier30, undated, flat };
+}
+
+function formatOneNews(num: number, it: RssItemRich): string {
+  const orig =
+    it.sourceArticleUrl?.startsWith("http") && !/news\.google/i.test(it.sourceArticleUrl)
+      ? it.sourceArticleUrl
+      : null;
+  return [
+    `### Notícia ${num}`,
+    `- título: ${it.title}`,
+    `- fonte: ${it.publisher || "n/d"}`,
+    `- data RSS: ${it.pubDate || "n/d"}`,
+    `- link (Google News / feed): ${it.link}`,
+    `- url_original_matéria (site do veículo): ${orig || "— não consta no feed —"}`,
+    `- resumo: ${it.descriptionText?.slice(0, 400) || "(sem resumo no feed)"}`,
+  ].join("\n");
+}
+
+function buildSelectionNewsBlock(
+  tier15: RssItemRich[],
+  tier30: RssItemRich[],
+  undated: RssItemRich[]
+): { flat: RssItemRich[]; text: string } {
+  const flat = [...tier15, ...tier30, ...undated];
+  let n = 0;
+  const parts: string[] = [];
+  parts.push(
+    `## JANELA A — até ${PREFER_DAYS} dias (ordem: mais recente → mais antiga; escolher aqui primeiro)\n`
+  );
+  if (tier15.length === 0) {
+    parts.push("(Nenhuma notícia nesta janela.)\n");
+  } else {
+    for (const it of tier15) parts.push(formatOneNews(++n, it), "");
+  }
+  parts.push(
+    `\n## JANELA B — ${PREFER_DAYS + 1} a ${MAX_DAYS} dias (só se nenhuma da JANELA A for pauta válida)\n`
+  );
+  if (tier30.length === 0) {
+    parts.push("(Nenhuma.)\n");
+  } else {
+    for (const it of tier30) parts.push(formatOneNews(++n, it), "");
+  }
+  if (undated.length > 0) {
+    parts.push(`\n## Sem data no RSS (última prioridade)\n`);
+    for (const it of undated) parts.push(formatOneNews(++n, it), "");
+  }
+  return { flat, text: parts.join("\n").trim() };
 }
 
 function formatSingleNewsForArticle(it: RssItemRich): string {
+  const originalArticleUrl =
+    it.sourceArticleUrl?.startsWith("http") ? it.sourceArticleUrl : it.link;
   return [
     `NOTÍCIA BASE (pauta do dia)`,
-    `Fonte: ${it.publisher || "n/d"}`,
+    `Veículo: ${it.publisher || "n/d"}`,
     `Data: ${it.pubDate || "n/d"}`,
-    `Link: ${it.link}`,
+    `URL da matéria original (obrigatório em **Fonte:** e em sources): ${originalArticleUrl}`,
+    it.link !== originalArticleUrl ? `Link Google News (só contexto): ${it.link}` : "",
     `Título: ${it.title}`,
     it.descriptionText ? `Resumo feed:\n${it.descriptionText}` : "",
   ]
@@ -283,8 +371,57 @@ type SelectionParsed = {
   ja_abordado_blog?: boolean;
   relacao_post_anterior?: string | null;
   decisao_final?: string;
-  usou_noticia_menos_recente?: boolean;
+  usou_janela_16_30_dias?: boolean;
+  explicacao_janela?: string | null;
+  selected_original_url?: string | null;
 };
+
+function isLikelyPublisherArticleUrl(u: string): boolean {
+  if (!u?.trim().startsWith("http")) return false;
+  try {
+    const h = new URL(u.trim()).hostname.toLowerCase();
+    if (h.includes("news.google")) return false;
+    if (h === "google.com" || h === "www.google.com") return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function extractHttpUrlFromText(text: string): string | null {
+  if (!text?.trim()) return null;
+  const re = /https?:\/\/[^\s\]<>"')]+/gi;
+  const hits = text.match(re) || [];
+  let best: string | null = null;
+  for (const raw of hits) {
+    const u = raw.replace(/[),.;:]+$/g, "");
+    if (isLikelyPublisherArticleUrl(u) && (!best || u.length > best.length)) best = u;
+  }
+  return best;
+}
+
+/** Ordem: RSS → URL validada do garimpo → URL no resumo → fetch resolve Google News. */
+async function resolveArticleUrlForPipeline(
+  chosen: RssItemRich,
+  sel: SelectionParsed
+): Promise<string> {
+  if (
+    chosen.sourceArticleUrl?.startsWith("http") &&
+    isLikelyPublisherArticleUrl(chosen.sourceArticleUrl)
+  ) {
+    return chosen.sourceArticleUrl;
+  }
+  const ai = (sel.selected_original_url || "").trim();
+  if (isLikelyPublisherArticleUrl(ai)) {
+    const desc = chosen.descriptionText || "";
+    if (desc.includes(ai) || ai === chosen.sourceArticleUrl) return ai;
+  }
+  const fromFeed = extractHttpUrlFromText(chosen.descriptionText || "");
+  if (fromFeed) return fromFeed;
+  const resolved = await resolvePublisherUrl(chosen.link);
+  if (isLikelyPublisherArticleUrl(resolved)) return resolved;
+  return chosen.link;
+}
 
 function resolveSelectedItem(items: RssItemRich[], sel: SelectionParsed): RssItemRich {
   const link = (sel.selected_link || "").trim();
@@ -325,18 +462,8 @@ type ParsedAi = {
   sources?: BlogSource[];
   keywords?: string[];
   tags?: string[];
-  credibilityLevel?: string;
-  credibilityExplanation?: string;
   title?: string;
 };
-
-function normalizeCred(s: string | undefined): BlogPost["credibilityLevel"] {
-  if (!s) return "Média";
-  const t = s.trim();
-  if (/^alta$/i.test(t)) return "Alta";
-  if (/^baixa$/i.test(t)) return "Baixa";
-  return "Média";
-}
 
 async function main() {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
@@ -362,11 +489,19 @@ async function main() {
     process.exit(1);
   }
   const xml = await res.text();
-  const items = parseGoogleNewsRss(xml).slice(0, 18);
-  if (items.length === 0) {
+  const rawItems = parseGoogleNewsRss(xml).slice(0, 80);
+  if (rawItems.length === 0) {
     console.error("Nenhum item no RSS.");
     process.exit(1);
   }
+  const { tier15, tier30, undated, flat } = partitionForSelection(rawItems);
+  if (flat.length === 0) {
+    console.error(
+      `Nenhuma notícia com data ≤${MAX_DAYS} dias (e sem itens só com data em falta). Ajuste o RSS ou tente mais tarde.`
+    );
+    process.exit(1);
+  }
+  const { flat: orderedFlat, text: newsBlock } = buildSelectionNewsBlock(tier15, tier30, undated);
 
   const openai = new OpenAI({ apiKey });
   const model = process.env.BLOG_OPENAI_MODEL || "gpt-4o-mini";
@@ -374,7 +509,12 @@ async function main() {
   const existingBlock =
     existing.length === 0
       ? "(Nenhum post ainda no blog.)"
-      : existing.map((e) => `- slug: ${e.slug} | título: ${e.metaTitle || e.title}`).join("\n");
+      : existing
+          .map((e) => {
+            const ex = e.excerpt ? ` | excerto: ${e.excerpt}` : "";
+            return `- slug: ${e.slug} | título: ${e.metaTitle || e.title}${ex}`;
+          })
+          .join("\n");
 
   const selectionSystem = (
     process.env.BLOG_SELECTION_SYSTEM_PROMPT?.trim()
@@ -389,7 +529,7 @@ async function main() {
       { role: "system", content: selectionSystem },
       {
         role: "user",
-        content: `## Lista de notícias:\n\n${formatNewsListForEditor(items)}\n\n## Posts já publicados:\n\n${existingBlock}`,
+        content: `${newsBlock}\n\n---\n\n## Posts já publicados no blog\n\n${existingBlock}`,
       },
     ],
     temperature: 0.35,
@@ -409,8 +549,16 @@ async function main() {
     process.exit(1);
   }
 
-  const chosen = resolveSelectedItem(items, selection);
+  const chosen = resolveSelectedItem(orderedFlat, selection);
+  const articleUrl = await resolveArticleUrlForPipeline(chosen, selection);
+  const chosenForArticle: RssItemRich = {
+    ...chosen,
+    ...(isLikelyPublisherArticleUrl(articleUrl)
+      ? { sourceArticleUrl: articleUrl }
+      : {}),
+  };
   console.log("Pauta:", chosen.title.slice(0, 80), "|", chosen.link);
+  console.log("URL matéria:", articleUrl.slice(0, 80));
 
   const score = Number(selection.score_prioridade);
   const scoreNum = Number.isFinite(score) ? score : 5;
@@ -425,14 +573,16 @@ async function main() {
     `Referência editorial (não copiar literalmente; usar só para tom e foco):`,
     `- Resumo da escolha da pauta: ${selection.resumo_escolha || "—"}`,
     `- Decisão final: ${selection.decisao_final || "—"}`,
-    selection.usou_noticia_menos_recente
-      ? `- Nota: pauta menos recente por falta de novidade equivalente no feed.`
+    selection.usou_janela_16_30_dias
+      ? `- Pauta fora da janela de ${PREFER_DAYS} dias preferencial (JANELA B ou sem data no RSS).\n- Motivo: ${selection.explicacao_janela || "—"}`
       : "",
+    ``,
+    `URL da matéria no site do veículo (usar na redação em **Fonte:** e sources): ${articleUrl}`,
   ]
     .filter(Boolean)
     .join("\n");
 
-  const noticiaBlock = formatSingleNewsForArticle(chosen);
+  const noticiaBlock = formatSingleNewsForArticle(chosenForArticle);
 
   const articleSystem = process.env.BLOG_OPENAI_SYSTEM_PROMPT?.trim()
     ? `${process.env.BLOG_OPENAI_SYSTEM_PROMPT.trim()}\n\n---\n${ARTICLE_JSON_RULES}`
@@ -448,7 +598,7 @@ async function main() {
       { role: "system", content: articleSystem },
       {
         role: "user",
-        content: `${garimpoBlock}\n\n---\n\n📥 NOTÍCIA BASE\n\n${noticiaBlock}\n\n---\n\nGera o JSON do artigo. A secção ## Fonte deve incluir obrigatoriamente o link desta matéria. meta_title, meta_description, h1 e slug preenchem os campos homónimos do JSON (não repitas como markdown fora do body).`,
+        content: `${garimpoBlock}\n\n---\n\n📥 NOTÍCIA BASE\n\n${noticiaBlock}\n\n---\n\nGera o JSON. bodyMarkdown: títulos ## envolventes. Após o último parágrafo, **Fonte:** [nome](URL_DA_MATÉRIA_ORIGINAL acima — NÃO uses link news.google.com). meta_title, meta_description, h1, slug, keywords e tags no JSON.`,
       },
     ],
     temperature: 0.5,
@@ -487,9 +637,10 @@ async function main() {
     filePath = path.join(POSTS_DIR, `${slug}.json`);
   }
 
+  const primaryArticleUrl = isLikelyPublisherArticleUrl(articleUrl) ? articleUrl : chosen.link;
   const primarySource: BlogSource = {
     title: chosen.title,
-    url: chosen.link,
+    url: primaryArticleUrl,
     publisher: chosen.publisher,
     publishedAt: chosen.pubDate,
   };
@@ -504,8 +655,20 @@ async function main() {
         }))
       : [primarySource];
 
-  const hasPrimary = sources.some((s) => s.url === chosen.link);
+  const hasPrimary = sources.some(
+    (s) => s.url === primaryArticleUrl || s.url === chosen.link
+  );
   if (!hasPrimary) sources = [primarySource, ...sources].slice(0, 15);
+  sources = sources.map((s, i) => {
+    if (
+      i === 0 &&
+      /news\.google\.com|\/\/news\.google/i.test(s.url) &&
+      isLikelyPublisherArticleUrl(primaryArticleUrl)
+    ) {
+      return { ...s, url: primaryArticleUrl };
+    }
+    return s;
+  });
 
   const now = new Date().toISOString();
   const post: BlogPost = {
@@ -521,8 +684,6 @@ async function main() {
     generatedAt: now,
     keywords: Array.isArray(parsed.keywords) ? parsed.keywords.slice(0, 12) : undefined,
     tags: Array.isArray(parsed.tags) ? parsed.tags.slice(0, 15) : undefined,
-    credibilityLevel: normalizeCred(parsed.credibilityLevel),
-    credibilityExplanation: parsed.credibilityExplanation?.trim() || undefined,
   };
 
   if (!fs.existsSync(POSTS_DIR)) fs.mkdirSync(POSTS_DIR, { recursive: true });

@@ -33,3 +33,54 @@ export function getBlogPostBySlug(slug: string): BlogPost | null {
   if (!fs.existsSync(full)) return null;
   return safeReadPost(file);
 }
+
+/** Remove linha final **Fonte:** […](url) ou bloco ## Fonte (evita duplicar o rodapé da página). */
+export function stripTrailingFonteLine(markdown: string): string {
+  let s = markdown.trimEnd();
+  s = s.replace(/\n*\*\*Fonte:\*\*\s*\[[^\]]*\]\([^)]+\)\s*$/i, "").trimEnd();
+  s = s.replace(/\n*##\s+Fonte\s*\n[\s\S]*$/i, "").trimEnd();
+  return s;
+}
+
+export type BlogSourceDisplay = {
+  url: string;
+  siteName: string;
+  faviconHost: string;
+};
+
+/** Primeira fonte do JSON ou, em último caso, link extraído da linha Fonte no markdown. */
+export function getPrimarySourceForDisplay(post: BlogPost): BlogSourceDisplay | null {
+  const first = post.sources?.[0];
+  if (first?.url?.trim()) {
+    try {
+      const u = new URL(first.url.trim());
+      const faviconHost = u.hostname;
+      const siteName =
+        first.publisher?.trim() ||
+        (first.title && first.title.length < 80 ? first.title.trim() : "") ||
+        faviconHost.replace(/^www\./i, "");
+      return {
+        url: first.url.trim(),
+        siteName: siteName || faviconHost,
+        faviconHost,
+      };
+    } catch {
+      /* continua */
+    }
+  }
+  const m = post.bodyMarkdown.match(/\*\*Fonte:\*\*\s*\[([^\]]*)\]\(([^)\s]+)\)\s*$/im);
+  if (m?.[2]) {
+    try {
+      const u = new URL(m[2].trim());
+      const name = m[1]?.trim();
+      return {
+        url: m[2].trim(),
+        siteName: name || u.hostname.replace(/^www\./i, ""),
+        faviconHost: u.hostname,
+      };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
