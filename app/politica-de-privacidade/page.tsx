@@ -5,7 +5,7 @@ const EMAIL = "contato.uapreport@gmail.com";
 
 /** Atualize ao revisar o texto desta política. */
 const PRIVACY_POLICY_VERSION = "1.0";
-const PRIVACY_POLICY_DATE = "15 de março de 2025";
+const PRIVACY_POLICY_DATE = "17 de março de 2026";
 
 export default function PoliticaPrivacidadePage() {
   return (
@@ -17,6 +17,9 @@ export default function PoliticaPrivacidadePage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             UAP Report · Documentando o inexplicável.
+          </p>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            Versão {PRIVACY_POLICY_VERSION} · Última atualização: {PRIVACY_POLICY_DATE}
           </p>
         </header>
 
