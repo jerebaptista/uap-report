@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Item, ItemContent, ItemMedia } from "@/components/ui/item";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { getHynekScaleItem } from "@/types/hynek-scale";
 import type { CaseListItem } from "@/data/casos";
 
@@ -34,6 +35,11 @@ function formatCityUf(item: { city?: string | null; state?: string | null; locat
 interface CaseCardProps extends CaseListItem {
   /** Chamado ao navegar (ex.: fechar drawer). */
   onNavigate?: () => void;
+  /**
+   * vertical: imagem em destaque (listagem / grelha).
+   * horizontal: faixa compacta (mapa, drawer, listas estreitas).
+   */
+  variant?: "vertical" | "horizontal";
 }
 
 export function CaseCard({
@@ -47,9 +53,66 @@ export function CaseCard({
   heroImageUrl,
   hynekScale,
   onNavigate,
+  variant = "vertical",
 }: CaseCardProps) {
   const hynekShort = hynekScale ? getHynekScaleItem(hynekScale)?.label ?? hynekScale : null;
   const cityUf = formatCityUf({ city, state, locationName });
+
+  const media = (
+    <div
+      className={cn(
+        "relative bg-muted overflow-hidden shrink-0",
+        variant === "vertical"
+          ? "w-full aspect-video"
+          : "w-40 sm:w-48 shrink-0 aspect-video"
+      )}
+    >
+      {heroImageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={heroImageUrl}
+          alt={title}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/40 text-xs" aria-hidden />
+      )}
+    </div>
+  );
+
+  const meta = (
+    <>
+      <div className="flex flex-wrap gap-1.5 shrink-0">
+        <Badge variant="muted" className="text-xs font-normal">
+          {year}
+        </Badge>
+        {cityUf && (
+          <Badge variant="muted" className="text-xs font-normal">
+            {cityUf}
+          </Badge>
+        )}
+        {hynekShort && (
+          <Badge variant="muted" className="text-xs font-normal">
+            {hynekShort}
+          </Badge>
+        )}
+      </div>
+      <h3
+        className={cn(
+          "font-semibold text-foreground leading-tight group-hover:text-primary transition-colors",
+          variant === "vertical" ? "text-lg line-clamp-2" : "text-base line-clamp-2"
+        )}
+      >
+        {title}
+      </h3>
+      {summary && variant === "vertical" && (
+        <p className="text-sm text-muted-foreground line-clamp-3 flex-1">{summary}</p>
+      )}
+      {summary && variant === "horizontal" && (
+        <p className="text-xs text-muted-foreground line-clamp-2">{summary}</p>
+      )}
+    </>
+  );
 
   return (
     <Link
@@ -60,51 +123,29 @@ export function CaseCard({
           onNavigate();
         }
       }}
-      className="block w-full"
+      className={cn("block w-full h-full", variant === "horizontal" && "max-w-full")}
     >
-      <Item className="h-[160px] flex-row flex-nowrap items-stretch gap-4 py-4 pl-4 pr-10 overflow-hidden transition hover:bg-muted/50 rounded-xl border border-border bg-card w-full">
-        <ItemMedia className="w-24 sm:w-28 h-full shrink-0 overflow-hidden rounded-md bg-muted">
-          {heroImageUrl ? (
-            <div className="h-full w-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={heroImageUrl}
-                alt={title}
-                className="h-full w-full object-cover"
-              />
-            </div>
-          ) : (
-            <div className="h-full w-full flex items-center justify-center text-muted-foreground/50 text-xs" aria-hidden>
-              
-            </div>
-          )}
-        </ItemMedia>
-        <ItemContent className="gap-2 min-w-0 flex-1 min-h-0 overflow-hidden flex flex-col">
-          <div className="flex flex-wrap gap-1.5 shrink-0">
-            <Badge variant="muted" className="text-xs font-normal">
-              {year}
-            </Badge>
-            {cityUf && (
-              <Badge variant="muted" className="text-xs font-normal">
-                {cityUf}
-              </Badge>
-            )}
-            {hynekShort && (
-              <Badge variant="muted" className="text-xs font-normal">
-                {hynekShort}
-              </Badge>
-            )}
-          </div>
-          <h3 className="text-xl font-semibold text-foreground leading-tight line-clamp-1 shrink-0 line-clamp-1">
-            {title}
-          </h3>
-          {summary && (
-            <p className="text-sm h-full font-normal text-muted-foreground line-clamp-3 min-h-0 overflow-hidden">
-              {summary}
-            </p>
-          )}
-        </ItemContent>
-      </Item>
+      <Card
+        className={cn(
+          "group h-full overflow-hidden border border-border bg-card shadow-sm transition-shadow hover:shadow-md p-0",
+          variant === "vertical" && "flex flex-col",
+          variant === "horizontal" && "flex flex-row items-center min-h-0"
+        )}
+      >
+        {variant === "vertical" ? (
+          <>
+            {media}
+            <CardContent className="flex flex-col gap-2.5 p-4 pt-4 flex-1 min-h-0">{meta}</CardContent>
+          </>
+        ) : (
+          <>
+            {media}
+            <CardContent className="flex flex-col justify-center gap-1.5 py-3 px-3 flex-1 min-w-0 min-h-0">
+              {meta}
+            </CardContent>
+          </>
+        )}
+      </Card>
     </Link>
   );
 }

@@ -249,6 +249,7 @@ export function EnvolvidosWithDrawer({ items, occupationLabels, gridClassName }:
                     <CaseCard
                       key={c.slug}
                       {...c}
+                      variant="horizontal"
                       onNavigate={() => handleOpenChange(false)}
                     />
                   ))}

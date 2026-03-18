@@ -484,13 +484,11 @@ export default async function CasePage({ params }: Props) {
           {similarCases.length > 0 && (
             <section className="border-t pt-8">
               <h2 className="text-lg font-semibold mb-4">Casos similares</h2>
-              <ul className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
                 {similarCases.map((c) => (
-                  <li key={c.slug}>
-                    <CaseCard {...c} />
-                  </li>
+                  <CaseCard key={c.slug} {...c} variant="vertical" />
                 ))}
-              </ul>
+              </div>
             </section>
           )}
         </div>

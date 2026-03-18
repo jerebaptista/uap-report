@@ -146,6 +146,7 @@ export function HomeMapClient({ markers, caseList }: HomeMapClientProps) {
             <CaseCard
               key={item.slug}
               {...item}
+              variant="horizontal"
               onNavigate={() => handleCaseCardClick(item.slug)}
             />
           ))}

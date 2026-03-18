@@ -49,7 +49,7 @@ export default async function CasosPage() {
 
   return (
     <div className="min-h-screen bg-muted/30 flex flex-col">
-      <div className="max-w-5xl mx-auto p-6 space-y-6 flex-1 w-full">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 w-full">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Casos</h1>
           <p className="text-muted-foreground mt-1">
@@ -57,9 +57,9 @@ export default async function CasosPage() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
           {cases.map((c) => (
-            <CaseCard key={c.slug} {...c} />
+            <CaseCard key={c.slug} {...c} variant="vertical" />
           ))}
         </div>
 
