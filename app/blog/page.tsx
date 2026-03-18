@@ -10,10 +10,6 @@ export default function BlogPage() {
       <div className="flex-1 container mx-auto px-4 py-10 max-w-3xl">
         <header className="mb-10">
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">Blog</h1>
-          <p className="text-muted-foreground mt-2 text-lg">
-            Resumos diários a partir do que circula na imprensa (Google News), com links para as fontes
-            originais.
-          </p>
         </header>
 
         {posts.length === 0 ? (

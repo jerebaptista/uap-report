@@ -47,8 +47,9 @@ CRITÉRIOS: relevância ufológica, fonte minimamente credível, potencial de ar
 SCORE 0–10 após escolha.
 
 URL DA MATÉRIA NO SITE DO VEÍCULO (para a fase de redação):
-- Cada notícia pode trazer "url_original_matéria": quando existir e for https, é o link direto da matéria (não é o Google News).
-- No JSON, em selected_original_url: copia essa URL EXACTAMENTE se escolheres um item que a tenha; se o item só tiver "não consta no feed", tenta: (1) se o resumo listar um https do próprio veículo/jornal (não Google), usa esse; (2) senão null. Nunca inventes domínios.
+- "url_original_matéria" pode ser a homepage do portal (ex.: g1.globo.com/) — nesse caso NÃO copies para selected_original_url (usa null); o sistema resolve o link real.
+- Se for URL com path de artigo (slug, /noticia/, ano na URL), copia EXACTAMENTE para selected_original_url.
+- Se "não consta", tenta https explícito no resumo (página da matéria, não Google); senão null. Nunca inventes URLs.
 
 Devolve JSON com selected_link igual a um "link" da lista OU selected_index (1 = primeira notícia na ordem global).`;
 
@@ -97,9 +98,9 @@ Estrutura sugerida (3 a 6 secções ## com títulos únicos por artigo):
 - Última secção: fecho com tom investigativo; podes terminar com uma pergunta ao leitor ou convite a relatos (sem link de fonte aqui ainda).
 
 CITAÇÃO DA FONTE (obrigatória, só no fim):
-- Depois do ÚLTIMO parágrafo do artigo, em UMA linha separada (sem ##), apenas:
-  **Fonte:** [nome do veículo](URL_DA_MATÉRIA_ORIGINAL_NO_SITE_DO_VEÍCULO)
-  Usa sempre a URL da matéria no site original (fornecida como "URL da matéria original" na NOTÍCIA BASE). Nunca news.google.com nem redirect Google.
+- Depois do ÚLTIMO parágrafo, uma linha:
+  **Fonte:** [nome do veículo](URL_EXATA_ABAIXO)
+- O URL deve ser o link DIRETO desta NOTÍCIA (página do artigo), com path longo/slug (ex.: .../noticia/.../slug). PROIBIDO: homepage do portal (ex.: https://g1.globo.com/, https://www.uol.com.br/), raiz do domínio, ou secção genérica. Usa SEMPRE o valor da linha "URL da matéria (página do artigo)" na NOTÍCIA BASE — copia caractere a caractere. Nunca news.google.com.
 
 Palavras-chave no texto, com naturalidade: ovni, uap, objeto voador não identificado quando couber.
 
@@ -115,8 +116,8 @@ Responde APENAS com um objeto JSON (sem \`\`\` markdown), chaves:
   "h1": string (título editorial forte),
   "slug": string (kebab-case, sem acentos),
   "excerpt": string (1–2 frases),
-  "bodyMarkdown": string (## envolventes; última linha **Fonte:** [nome](url matéria original, não Google News)),
-  "sources": [ { "title": string, "url": string, "publisher"?: string, "publishedAt"?: string } ] (pode ser só a fonte principal),
+  "bodyMarkdown": string (## envolventes; **Fonte:** [nome](url = página desta matéria, NÃO homepage)),
+  "sources": [ { "title": string, "url": string (mesmo URL da página do artigo, não raiz do site), "publisher"?: string, "publishedAt"?: string } ],
   "keywords": string[] (5–12, SEO / intenção de busca),
   "tags": string[] (8–15, tags SEO curtas, minúsculas onde fizer sentido)
 }`;
@@ -302,13 +303,19 @@ function formatOneNews(num: number, it: RssItemRich): string {
     it.sourceArticleUrl?.startsWith("http") && !/news\.google/i.test(it.sourceArticleUrl)
       ? it.sourceArticleUrl
       : null;
+  const origLine =
+    !orig
+      ? "— não consta no feed —"
+      : looksLikeSpecificArticleUrl(orig)
+        ? orig
+        : `${orig} (apenas raiz/homepage no RSS — selected_original_url=null)`;
   return [
     `### Notícia ${num}`,
     `- título: ${it.title}`,
     `- fonte: ${it.publisher || "n/d"}`,
     `- data RSS: ${it.pubDate || "n/d"}`,
     `- link (Google News / feed): ${it.link}`,
-    `- url_original_matéria (site do veículo): ${orig || "— não consta no feed —"}`,
+    `- url_original_matéria: ${origLine}`,
     `- resumo: ${it.descriptionText?.slice(0, 400) || "(sem resumo no feed)"}`,
   ].join("\n");
 }
@@ -345,14 +352,14 @@ function buildSelectionNewsBlock(
 }
 
 function formatSingleNewsForArticle(it: RssItemRich): string {
-  const originalArticleUrl =
+  const articlePageUrl =
     it.sourceArticleUrl?.startsWith("http") ? it.sourceArticleUrl : it.link;
   return [
     `NOTÍCIA BASE (pauta do dia)`,
     `Veículo: ${it.publisher || "n/d"}`,
     `Data: ${it.pubDate || "n/d"}`,
-    `URL da matéria original (obrigatório em **Fonte:** e em sources): ${originalArticleUrl}`,
-    it.link !== originalArticleUrl ? `Link Google News (só contexto): ${it.link}` : "",
+    `URL da matéria (página do artigo — copiar em **Fonte:** e sources.url; NÃO homepage): ${articlePageUrl}`,
+    it.link !== articlePageUrl ? `Link Google News (referência): ${it.link}` : "",
     `Título: ${it.title}`,
     it.descriptionText ? `Resumo feed:\n${it.descriptionText}` : "",
   ]
@@ -388,6 +395,29 @@ function isLikelyPublisherArticleUrl(u: string): boolean {
   }
 }
 
+/** O Google News muitas vezes mete a homepage do veículo em &lt;source url&gt;; isso NÃO é a matéria. */
+function looksLikeSpecificArticleUrl(url: string): boolean {
+  try {
+    const u = new URL(url.trim());
+    const path = (u.pathname.replace(/\/+$/, "") || "/").toLowerCase();
+    if (path === "/" || path === "") return false;
+    const segs = path.split("/").filter(Boolean);
+    if (segs.length === 0) return false;
+    const articlePathHints =
+      /noticia|notícia|materia|matéria|news\/|article|\/post\/|story|\/\d{4}\/\d{2}\/|\/\d{4}\/\d{1,2}\/|\.html$/i;
+    if (articlePathHints.test(path)) return true;
+    if (path.length >= 45) return true;
+    if (segs.length >= 4) return true;
+    if (segs.length >= 3 && path.length >= 28) return true;
+    if (/\d{4}/.test(path) && segs.length >= 2) return true;
+    if (segs.length <= 1 && segs[0].length <= 14) return false;
+    if (segs.length === 2 && path.length < 32 && !/\d/.test(path)) return false;
+    return path.length >= 30;
+  } catch {
+    return false;
+  }
+}
+
 function extractHttpUrlFromText(text: string): string | null {
   if (!text?.trim()) return null;
   const re = /https?:\/\/[^\s\]<>"')]+/gi;
@@ -395,31 +425,41 @@ function extractHttpUrlFromText(text: string): string | null {
   let best: string | null = null;
   for (const raw of hits) {
     const u = raw.replace(/[),.;:]+$/g, "");
-    if (isLikelyPublisherArticleUrl(u) && (!best || u.length > best.length)) best = u;
+    if (
+      isLikelyPublisherArticleUrl(u) &&
+      looksLikeSpecificArticleUrl(u) &&
+      (!best || u.length > best.length)
+    ) {
+      best = u;
+    }
   }
   return best;
 }
 
-/** Ordem: RSS → URL validada do garimpo → URL no resumo → fetch resolve Google News. */
+/** Ordem: URL de artigo no RSS → resumo → garimpo → resolve Google News (nunca homepage do &lt;source&gt;). */
 async function resolveArticleUrlForPipeline(
   chosen: RssItemRich,
   sel: SelectionParsed
 ): Promise<string> {
+  const rss = chosen.sourceArticleUrl?.trim() || "";
   if (
-    chosen.sourceArticleUrl?.startsWith("http") &&
-    isLikelyPublisherArticleUrl(chosen.sourceArticleUrl)
+    rss.startsWith("http") &&
+    isLikelyPublisherArticleUrl(rss) &&
+    looksLikeSpecificArticleUrl(rss)
   ) {
-    return chosen.sourceArticleUrl;
+    return rss;
   }
   const ai = (sel.selected_original_url || "").trim();
-  if (isLikelyPublisherArticleUrl(ai)) {
+  if (isLikelyPublisherArticleUrl(ai) && looksLikeSpecificArticleUrl(ai)) {
     const desc = chosen.descriptionText || "";
-    if (desc.includes(ai) || ai === chosen.sourceArticleUrl) return ai;
+    if (desc.includes(ai) || ai === rss) return ai;
   }
   const fromFeed = extractHttpUrlFromText(chosen.descriptionText || "");
   if (fromFeed) return fromFeed;
   const resolved = await resolvePublisherUrl(chosen.link);
-  if (isLikelyPublisherArticleUrl(resolved)) return resolved;
+  if (isLikelyPublisherArticleUrl(resolved) && looksLikeSpecificArticleUrl(resolved)) {
+    return resolved;
+  }
   return chosen.link;
 }
 
@@ -603,7 +643,7 @@ async function main() {
       { role: "system", content: articleSystem },
       {
         role: "user",
-        content: `${garimpoBlock}\n\n---\n\n📥 NOTÍCIA BASE\n\n${noticiaBlock}\n\n---\n\nGera o JSON. bodyMarkdown: títulos ## envolventes. Após o último parágrafo, **Fonte:** [nome](URL_DA_MATÉRIA_ORIGINAL acima — NÃO uses link news.google.com). meta_title, meta_description, h1, slug, keywords e tags no JSON.`,
+        content: `${garimpoBlock}\n\n---\n\n📥 NOTÍCIA BASE\n\n${noticiaBlock}\n\n---\n\nGera o JSON. **Fonte:** e sources.url = URL da linha "URL da matéria (página do artigo)" (cópia exata). Proibido: homepage do portal, raiz do domínio, news.google.com. meta_title, meta_description, h1, slug, keywords, tags.`,
       },
     ],
     temperature: 0.5,
@@ -642,7 +682,10 @@ async function main() {
     filePath = path.join(POSTS_DIR, `${slug}.json`);
   }
 
-  const primaryArticleUrl = isLikelyPublisherArticleUrl(articleUrl) ? articleUrl : chosen.link;
+  const primaryArticleUrl =
+    looksLikeSpecificArticleUrl(articleUrl) && isLikelyPublisherArticleUrl(articleUrl)
+      ? articleUrl
+      : chosen.link;
   const primarySource: BlogSource = {
     title: chosen.title,
     url: primaryArticleUrl,
@@ -668,12 +711,20 @@ async function main() {
     if (
       i === 0 &&
       /news\.google\.com|\/\/news\.google/i.test(s.url) &&
-      isLikelyPublisherArticleUrl(primaryArticleUrl)
+      looksLikeSpecificArticleUrl(primaryArticleUrl)
     ) {
       return { ...s, url: primaryArticleUrl };
     }
     return s;
   });
+
+  if (looksLikeSpecificArticleUrl(primaryArticleUrl) && sources.length > 0) {
+    sources[0] = {
+      ...sources[0],
+      url: primaryArticleUrl,
+      publisher: sources[0].publisher ?? chosen.publisher,
+    };
+  }
 
   const now = new Date().toISOString();
   const post: BlogPost = {
