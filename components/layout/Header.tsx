@@ -24,6 +24,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Mapa" },
   { href: "/casos", label: "Casos" },
   { href: "/estatisticas", label: "Estatísticas" },
+  { href: "/blog", label: "Blog" },
   { href: "/apoie", label: "Apoie" },
   { href: "/sobre", label: "Sobre" },
 ] as const;

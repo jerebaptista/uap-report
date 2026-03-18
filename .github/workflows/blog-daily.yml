@@ -1,0 +1,56 @@
+# Post diário às 6h (America/Sao_Paulo) ≈ 9h UTC
+name: Blog — post diário (Google News + OpenAI)
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: blog-daily
+  cancel-in-progress: false
+
+jobs:
+  generate-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Gerar post
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          BLOG_SELECTION_SYSTEM_PROMPT: ${{ secrets.BLOG_SELECTION_SYSTEM_PROMPT }}
+          BLOG_OPENAI_SYSTEM_PROMPT: ${{ secrets.BLOG_OPENAI_SYSTEM_PROMPT }}
+          BLOG_GOOGLE_NEWS_RSS: ${{ secrets.BLOG_GOOGLE_NEWS_RSS }}
+          BLOG_OPENAI_MODEL: ${{ secrets.BLOG_OPENAI_MODEL }}
+          BLOG_SKIP_IF_EXISTS: "1"
+        run: npm run blog:generate
+
+      - name: Commit e push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          shopt -s nullglob
+          files=(content/blog/posts/*.json)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "Sem ficheiros JSON em posts."
+            exit 0
+          fi
+          git add "${files[@]}"
+          if git diff --staged --quiet; then
+            echo "Nada para commitar."
+            exit 0
+          fi
+          git commit -m "blog: post automático $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
+        shell: bash

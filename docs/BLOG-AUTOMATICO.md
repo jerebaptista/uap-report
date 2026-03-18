@@ -1,0 +1,50 @@
+# Blog automático (Google News + OpenAI + GitHub Actions)
+
+## O que faz
+
+1. **RSS do Google News** — lista de manchetes (até ~18).
+2. **OpenAI — fase 1 (editor-chefe)** — analisa a lista + **títulos/slugs dos posts já no blog**; escolhe **uma** pauta (anti-duplicação, relevância UAP, recência); saída em JSON (`selected_link` ou `selected_index`).
+3. **OpenAI — fase 2** — prompt jornalístico pt-BR (estilo G1/UOL), tom conforme **score/relevância** do garimpo; estrutura ## Introdução … ## Conclusão (pergunta + convite a relatos); saída JSON.
+3. **Ficheiro** — grava `content/blog/posts/{slug}.json` no repositório.
+4. **GitHub Action** — todos os dias às **6h (horário de Brasília)**, aprox. `9:00 UTC` (quando não há horário de verão +1 no BR).
+
+## Local (.env)
+
+```bash
+OPENAI_API_KEY=sk-...
+npm run blog:generate
+```
+
+Opcional:
+
+| Variável | Descrição |
+|----------|-----------|
+| `BLOG_SELECTION_SYSTEM_PROMPT` | Opcional — **substitui** o prompt default de seleção de pauta (deve pedir o mesmo JSON final: `selected_link`, `score_prioridade`, etc.). |
+| `BLOG_OPENAI_SYSTEM_PROMPT` | Opcional — reforça a **fase 2** (artigo); o schema JSON do artigo é sempre anexado. |
+| `BLOG_GOOGLE_NEWS_RSS` | URL do feed RSS do Google News. |
+| `BLOG_OPENAI_MODEL` | Ex.: `gpt-4o-mini` (default). |
+| `BLOG_SKIP_IF_EXISTS=1` | Não gera segundo post no mesmo dia (calendário America/Sao_Paulo). |
+
+## GitHub (produção)
+
+**Settings → Secrets and variables → Actions**
+
+1. **`OPENAI_API_KEY`** — obrigatória (mesma chave que usas no `.env`).
+2. **`BLOG_SELECTION_SYSTEM_PROMPT`** — opcional (prompt editor-chefe + JSON de seleção).
+3. **`BLOG_OPENAI_SYSTEM_PROMPT`** — opcional (prompt do artigo).
+4. **`BLOG_GOOGLE_NEWS_RSS`** — opcional.
+5. **`BLOG_OPENAI_MODEL`** — opcional (mesmo modelo nas duas fases).
+
+**Permissões:** o workflow faz `git push` para o repo. Em **Settings → Actions → General → Workflow permissions**, ativa **Read and write**.
+
+O workflow corre na branch default (ex.: `main`). Cada post novo dispara deploy na Vercel.
+
+## Google News
+
+Não há API oficial paga para isto; o script usa o **feed RSS público** do Google News. Respeita os termos de uso do Google e das fontes; o artigo deve ser **original** (reescrever + contexto), com **links às fontes**.
+
+## Prompt personalizado
+
+O script já inclui um prompt jornalístico alinhado ao UAP Report. Para **reforçar** regras, cola texto em `BLOG_OPENAI_SYSTEM_PROMPT` — o bloco que define o **JSON de saída** é sempre anexado automaticamente.
+
+O input do modelo usa o formato **Fonte / Data / Link / Texto** por item do RSS (manchete + resumo do feed, não o artigo completo).
