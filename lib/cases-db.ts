@@ -253,11 +253,13 @@ export async function getCaseBySlugFromDb(slug: string): Promise<CasePageData | 
 
   const address = c.address as Record<string, unknown> | null;
   const sectionsRaw = c.sections as Record<string, unknown> | null;
-  const envolvidosRefs: CasePageEnvolvidoRef[] = (c.caseEnvolvidos ?? []).map((ce) => ({
-    slug: ce.envolvido.slug,
-    role: (ce.role as CasePageEnvolvidoRef["role"]) ?? "testemunha",
-    deceased: (ce as { obito?: boolean }).obito ?? undefined,
-  }));
+  const envolvidosRefs: CasePageEnvolvidoRef[] = (c.caseEnvolvidos ?? [])
+    .filter((ce) => ce.envolvido != null)
+    .map((ce) => ({
+      slug: ce.envolvido!.slug,
+      role: (ce.role as CasePageEnvolvidoRef["role"]) ?? "testemunha",
+      deceased: (ce as { obito?: boolean }).obito ?? undefined,
+    }));
   const seoRaw = sectionsRaw?.seo as Record<string, unknown> | undefined;
   const sections: CasePageSections = {
     ...(sectionsRaw as CasePageSections),

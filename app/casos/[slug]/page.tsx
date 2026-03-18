@@ -15,7 +15,19 @@ import type { CasePageData } from "@/types/case-page-data";
 import { getSiteUrl, toAbsoluteAssetUrl } from "@/lib/site-url";
 import { buildCaseArticleJsonLd } from "@/lib/seo-jsonld";
 import { buildCaseMetaDescription } from "@/lib/case-meta-description";
+
 export const dynamic = "force-dynamic";
+
+/** DB primeiro; em falha de Prisma/rede, tenta casos locais (evita 500 em produção). */
+async function resolveCaseData(slug: string): Promise<CasePageData | null> {
+  try {
+    const fromDb = await getCaseBySlugFromDb(slug);
+    if (fromDb) return fromDb;
+  } catch {
+    /* pooler timeout, rede, etc. */
+  }
+  return getCaseBySlug(slug) ?? null;
+}
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -223,8 +235,7 @@ function mergeCaseLists(
 
 export default async function CasePage({ params }: Props) {
   const { slug } = await params;
-  const dbCaseData = await getCaseBySlugFromDb(slug);
-  const caseData = dbCaseData ?? getCaseBySlug(slug);
+  const caseData = await resolveCaseData(slug);
   if (!caseData) notFound();
 
   const sections = caseData.sections ?? {};
@@ -241,8 +252,8 @@ export default async function CasePage({ params }: Props) {
   const pageTitle = sections.seo?.meta_title ?? caseData.title;
   const pageDescription = sections.seo?.meta_description ?? null;
   const refsUnique = [
-    ...caseData.sources.map((s) => ({ url: s.url, title: s.title || s.url })),
-    ...(sections.links_externos ?? []).map((l) => ({
+    ...(caseData.sources ?? []).map((s) => ({ url: s.url, title: s.title || s.url })),
+    ...(Array.isArray(sections.links_externos) ? sections.links_externos : []).map((l) => ({
       url: l?.url ?? "#",
       title: l?.title ?? l?.label ?? "Link",
     })),
@@ -250,12 +261,12 @@ export default async function CasePage({ params }: Props) {
   const refsByUrl = new Map(refsUnique.map((r) => [r.url, r.title]));
   const refsList = Array.from(refsByUrl.entries()).map(([url, title]) => ({ url, title }));
 
-  const spotifyFromSection = sections.spotify_podcasts ?? [];
-  const spotifyFromMidia = (sections.midia_embasamento ?? [])
+  const spotifyFromSection = Array.isArray(sections.spotify_podcasts) ? sections.spotify_podcasts : [];
+  const spotifyFromMidia = (Array.isArray(sections.midia_embasamento) ? sections.midia_embasamento : [])
     .filter((m) => m?.type === "spotify" && m?.url)
     .map((m) => ({ url: m.url!, title: m.title ?? "" }));
   const spotifyItems = spotifyFromSection.length > 0 ? spotifyFromSection : spotifyFromMidia;
-  const youtubeVideos = sections.youtube_videos ?? [];
+  const youtubeVideos = Array.isArray(sections.youtube_videos) ? sections.youtube_videos : [];
   let dbCases: CaseListItem[] = [];
   try {
     dbCases = await getCasesFromDb();
@@ -268,14 +279,24 @@ export default async function CasePage({ params }: Props) {
   const relatoImages = getResolvedRelatoImages(caseData);
   const similarCases = getRecommendedSimilarCases(caseData, allCasesList);
 
-  const hasCustomSchema = schemaMarkup && Object.keys(schemaMarkup).length > 0;
-  const jsonLdPayload = hasCustomSchema ? schemaMarkup : buildCaseArticleJsonLd(caseData, slug);
+  const hasCustomSchema = schemaMarkup && typeof schemaMarkup === "object" && Object.keys(schemaMarkup).length > 0;
+  let jsonLdStr: string;
+  try {
+    const jsonLdPayload = hasCustomSchema ? schemaMarkup : buildCaseArticleJsonLd(caseData, slug);
+    jsonLdStr = JSON.stringify(jsonLdPayload);
+  } catch {
+    try {
+      jsonLdStr = JSON.stringify(buildCaseArticleJsonLd(caseData, slug));
+    } catch {
+      jsonLdStr = "{}";
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdPayload) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdStr }}
       />
       <div className="mx-auto px-4 py-8 sm:px-6 space-y-12">
         <div className="flex justify-center">
@@ -480,21 +501,26 @@ export default async function CasePage({ params }: Props) {
 }
 
 export async function generateMetadata({ params }: Props) {
-  const { slug } = await params;
-  const caseData = (await getCaseBySlugFromDb(slug)) ?? getCaseBySlug(slug);
-  if (!caseData) return { title: "Caso não encontrado" };
-  const seoTitle = caseData.sections.seo?.meta_title ?? caseData.sections.seo?.title ?? caseData.title;
-  const metaDescription = buildCaseMetaDescription(caseData);
-  const title = seoTitle ? `${seoTitle} | UAP Report` : `${caseData.title} | UAP Report`;
-  const base = getSiteUrl();
-  const canonicalPath = `/casos/${slug}`;
-  const pageUrl = `${base}${canonicalPath}`;
-  const ogImage = toAbsoluteAssetUrl(caseData.heroImageUrl);
-  const rawDate = caseData.date?.trim();
-  const publishedTime =
-    rawDate && /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : `${caseData.year}-01-01`;
+  try {
+    const { slug } = await params;
+    const caseData = await resolveCaseData(slug);
+    if (!caseData) return { title: "Caso não encontrado" };
+    const seoTitle =
+      caseData.sections?.seo?.meta_title ??
+      caseData.sections?.seo?.title ??
+      caseData.title;
+    const metaDescription = buildCaseMetaDescription(caseData);
+    const title = seoTitle ? `${seoTitle} | UAP Report` : `${caseData.title} | UAP Report`;
+    const base = getSiteUrl();
+    const canonicalPath = `/casos/${slug}`;
+    const pageUrl = `${base}${canonicalPath}`;
+    const ogImage = toAbsoluteAssetUrl(caseData.heroImageUrl);
+    const rawDate = caseData.date?.trim();
+    const y = typeof caseData.year === "number" && Number.isFinite(caseData.year) ? caseData.year : new Date().getFullYear();
+    const publishedTime =
+      rawDate && /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : `${y}-01-01`;
 
-  return {
+    return {
     title,
     description: metaDescription,
     alternates: { canonical: canonicalPath },
@@ -516,4 +542,7 @@ export async function generateMetadata({ params }: Props) {
       ...(ogImage ? { images: [ogImage] } : {}),
     },
   };
+  } catch {
+    return { title: "Caso | UAP Report" };
+  }
 }

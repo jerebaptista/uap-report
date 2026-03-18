@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getAllCaseSlugs } from "@/data/casos";
 import { getCasesFromDb } from "@/lib/cases-db";
-import { getSiteUrl } from "@/lib/site-url";
+import { getSitemapBaseUrl } from "@/lib/site-url";
 
 const STATIC_PATHS: { path: string; changeFrequency: MetadataRoute.Sitemap[0]["changeFrequency"]; priority: number }[] = [
   { path: "", changeFrequency: "weekly", priority: 1 },
@@ -13,7 +13,7 @@ const STATIC_PATHS: { path: string; changeFrequency: MetadataRoute.Sitemap[0]["c
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = getSiteUrl();
+  const base = getSitemapBaseUrl();
   const now = new Date();
 
   const staticEntries: MetadataRoute.Sitemap = STATIC_PATHS.map(({ path, changeFrequency, priority }) => ({
