@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Footer } from "@/components/layout/Footer";
 import { getAllBlogPosts } from "@/lib/blog";
+import { formatBlogPublishedDatePtBR } from "@/lib/blog-dates";
 
 export default function BlogPage() {
   const posts = getAllBlogPosts();
@@ -27,11 +28,7 @@ export default function BlogPage() {
                     dateTime={p.publishedAt}
                     className="text-sm text-muted-foreground"
                   >
-                    {new Date(p.publishedAt).toLocaleDateString("pt-BR", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
+                    {formatBlogPublishedDatePtBR(p.publishedAt)}
                   </time>
                   <h2 className="text-xl font-semibold mt-1 group-hover:text-primary transition-colors">
                     {p.title}

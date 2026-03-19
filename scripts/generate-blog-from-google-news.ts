@@ -7,6 +7,7 @@ import path from "path";
 import OpenAI from "openai";
 import type { BlogPost, BlogSource } from "../types/blog-post";
 import { resolvePublisherUrl } from "../lib/resolve-publisher-url";
+import { isoToBrtYmd, nowBrtYmd } from "../lib/blog-dates";
 
 const POSTS_DIR = path.join(process.cwd(), "content", "blog", "posts");
 
@@ -252,30 +253,21 @@ function resolveBlogSourceTitle(
   return siteDisplayNameFromUrl(fallbackLink);
 }
 
-function todayBrtYmd(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
-
 function hasPostForTodayBrt(): boolean {
   if (!fs.existsSync(POSTS_DIR)) return false;
-  const ymd = todayBrtYmd();
+  const ymd = nowBrtYmd();
   const files = fs.readdirSync(POSTS_DIR).filter((f) => f.endsWith(".json"));
   for (const f of files) {
     try {
       const p = JSON.parse(fs.readFileSync(path.join(POSTS_DIR, f), "utf8")) as BlogPost;
-      const d = new Date(p.publishedAt);
-      const postYmd = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Sao_Paulo",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(d);
-      if (postYmd === ymd) return true;
+      const postYmd = isoToBrtYmd(p.publishedAt);
+      if (!postYmd) continue;
+      if (postYmd === ymd) {
+        console.log(
+          `[blog] Limite 1/dia: match em ${f} — data BRT do post=${postYmd}, hoje BRT=${ymd}, publishedAt ISO=${p.publishedAt}`
+        );
+        return true;
+      }
     } catch {
       /* ignore */
     }

@@ -32,7 +32,11 @@ Opcional:
 
 **Por que o Action pode “ter sucesso” em ~30s sem novo post?**
 
-Se já existir um post com data de **hoje** (America/Sao_Paulo) no repo, o script faz **skip** e termina em segundos. O workflow continua em sucesso, mas o passo "Commit e push" não tem alterações. No log verás o aviso *"Sem post novo: já existe um post com data de hoje (America/Sao_Paulo). Limite: 1 post/dia."* — é o comportamento esperado. Para gerar mais de um post no mesmo dia, usa execução manual local (sem `BLOG_SKIP_IF_EXISTS`).
+Se já existir um post cujo **`publishedAt` cai no mesmo dia de calendário em America/Sao_Paulo** que “hoje” no runner, o script faz **skip**. O site e o CI usam o mesmo fuso para essa regra; as datas do blog na UI também usam **America/Sao_Paulo** (evita confusão com UTC no servidor).
+
+No log do passo **Gerar post** aparece uma linha `[blog] Limite 1/dia: match em …` com o ficheiro, `data BRT do post` e `hoje BRT` — útil para confirmar qual post bloqueou.
+
+O workflow continua em sucesso, mas o passo "Commit e push" não tem alterações. No fim podes ver *"Sem post novo…"* — é o comportamento esperado. Para gerar mais de um post no mesmo dia, usa execução manual local (sem `BLOG_SKIP_IF_EXISTS`).
 
 **Ao disparar manualmente (Run workflow):** escolhe a branch onde está o código do blog e onde queres que o commit do post seja feito (normalmente `main`). O checkout usa essa branch.
 

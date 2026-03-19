@@ -13,6 +13,7 @@ import {
 } from "@/lib/blog";
 import { getSiteUrl } from "@/lib/site-url";
 import { resolvePublisherUrl } from "@/lib/resolve-publisher-url";
+import { formatBlogPublishedDatePtBR } from "@/lib/blog-dates";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -86,12 +87,7 @@ export default async function BlogPostPage({ params }: Props) {
 
         <header className="mb-8">
           <time dateTime={post.publishedAt} className="text-sm text-muted-foreground">
-            {new Date(post.publishedAt).toLocaleDateString("pt-BR", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
+            {formatBlogPublishedDatePtBR(post.publishedAt)}
           </time>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight mt-2 text-foreground">
             {displayH1}
