@@ -7,7 +7,6 @@ import path from "path";
 import OpenAI from "openai";
 import type { BlogPost, BlogSource } from "../types/blog-post";
 import { resolvePublisherUrl } from "../lib/resolve-publisher-url";
-import { isoToBrtYmd, nowBrtYmd } from "../lib/blog-dates";
 
 const POSTS_DIR = path.join(process.cwd(), "content", "blog", "posts");
 
@@ -251,28 +250,6 @@ function resolveBlogSourceTitle(
   const fromArticle = siteDisplayNameFromUrl(articleUrl);
   if (fromArticle) return fromArticle;
   return siteDisplayNameFromUrl(fallbackLink);
-}
-
-function hasPostForTodayBrt(): boolean {
-  if (!fs.existsSync(POSTS_DIR)) return false;
-  const ymd = nowBrtYmd();
-  const files = fs.readdirSync(POSTS_DIR).filter((f) => f.endsWith(".json"));
-  for (const f of files) {
-    try {
-      const p = JSON.parse(fs.readFileSync(path.join(POSTS_DIR, f), "utf8")) as BlogPost;
-      const postYmd = isoToBrtYmd(p.publishedAt);
-      if (!postYmd) continue;
-      if (postYmd === ymd) {
-        console.log(
-          `[blog] Limite 1/dia: match em ${f} — data BRT do post=${postYmd}, hoje BRT=${ymd}, publishedAt ISO=${p.publishedAt}`
-        );
-        return true;
-      }
-    } catch {
-      /* ignore */
-    }
-  }
-  return false;
 }
 
 interface ExistingPostRef {
@@ -554,16 +531,6 @@ async function main() {
   if (!apiKey) {
     console.error("Defina OPENAI_API_KEY no .env");
     process.exit(1);
-  }
-
-  // Só aplica limite "1 post por dia" quando BLOG_SKIP_IF_EXISTS=1 (ex.: GitHub Action às 6h).
-  // Em execução manual (sem esta variável ou =0), pode gerar quantos posts quiser.
-  if (process.env.BLOG_SKIP_IF_EXISTS === "1" && hasPostForTodayBrt()) {
-    console.log("Modo automático: já existe post para hoje (America/Sao_Paulo). Skip.");
-    process.exit(0);
-  }
-  if (process.env.BLOG_SKIP_IF_EXISTS !== "1") {
-    console.log("Modo manual: geração permitida (sem limite por dia).");
   }
 
   const rssUrl = (process.env.BLOG_GOOGLE_NEWS_RSS || DEFAULT_RSS).trim();

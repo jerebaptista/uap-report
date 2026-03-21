@@ -1,4 +1,4 @@
-# Post diário às 6h (America/Sao_Paulo) ≈ 9h UTC. Máximo 1 post por dia (BLOG_SKIP_IF_EXISTS=1).
+# Post diário às 6h (America/Sao_Paulo) ≈ 9h UTC.
 name: Blog — post diário (Google News + OpenAI)
 
 on:
@@ -34,7 +34,6 @@ jobs:
           BLOG_OPENAI_SYSTEM_PROMPT: ${{ secrets.BLOG_OPENAI_SYSTEM_PROMPT }}
           BLOG_GOOGLE_NEWS_RSS: ${{ secrets.BLOG_GOOGLE_NEWS_RSS }}
           BLOG_OPENAI_MODEL: ${{ secrets.BLOG_OPENAI_MODEL }}
-          BLOG_SKIP_IF_EXISTS: "1"
         run: npm run blog:generate
 
       - name: Verificar se há post novo
@@ -42,7 +41,7 @@ jobs:
         run: |
           if git diff --quiet && git diff --staged --quiet; then
             echo "skip=1" >> $GITHUB_OUTPUT
-            echo "::notice title=Sem post novo::Já existe um post com data de hoje (America/Sao_Paulo). Limite: 1 post/dia. O script fez skip corretamente."
+            echo "::notice title=Sem alterações::O script terminou sem mudar ficheiros (ver log do passo 'Gerar post' — ex.: RSS vazio ou erro silencioso)."
           else
             echo "skip=0" >> $GITHUB_OUTPUT
           fi

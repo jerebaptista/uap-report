@@ -6,6 +6,8 @@
 import { getStatsForCharts, getCaseCountByYearMonth, getStatsForWitnesses, getStatsSummary, getStatsForObjectByType, getStatsForEntityByType } from "@/lib/stats";
 import { getAllCasesForList } from "@/data/casos";
 import type { CaseListItem } from "@/data/casos";
+import { getCasesFromDb } from "@/lib/cases-db";
+import { compareCasesByDateDesc } from "@/lib/case-sort";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChartAreaWithSkeleton } from "@/components/stats/ChartAreaWithSkeleton";
 import { StatsAreaChart } from "@/components/stats/StatsAreaChart";
@@ -26,8 +28,20 @@ import { FolderOpen, Radar, Bot, Binoculars, UsersRound, UserRound, Skull } from
 
 export const dynamic = "force-dynamic";
 
+function mergeCaseLists(dbList: CaseListItem[], localList: CaseListItem[]): CaseListItem[] {
+  const dbSlugs = new Set(dbList.map((c) => c.slug));
+  const localOnly = localList.filter((c) => !dbSlugs.has(c.slug));
+  return [...dbList, ...localOnly].sort(compareCasesByDateDesc);
+}
+
 export default async function EstatisticasPage() {
-  const cases: CaseListItem[] = getAllCasesForList();
+  let dbCases: CaseListItem[] = [];
+  try {
+    dbCases = await getCasesFromDb();
+  } catch {
+    // Supabase inacessível: usa só casos locais
+  }
+  const cases: CaseListItem[] = mergeCaseLists(dbCases, getAllCasesForList());
   /** undefined para getStatsForWitnesses/getStatsSummary usarem fallback (envolvidos dos casos locais). */
   const witnesses = undefined;
 

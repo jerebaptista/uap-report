@@ -23,20 +23,13 @@ Opcional:
 | `BLOG_OPENAI_SYSTEM_PROMPT` | Opcional — reforça a **fase 2** (artigo); o schema JSON do artigo é sempre anexado. |
 | `BLOG_GOOGLE_NEWS_RSS` | URL do feed RSS do Google News. |
 | `BLOG_OPENAI_MODEL` | Ex.: `gpt-4o-mini` (default). |
-| `BLOG_SKIP_IF_EXISTS=1` | **Só no CI.** Limita a 1 post por dia (calendário America/Sao_Paulo). Em local deixe **sem definir** para gerar manualmente quantos quiser. |
 
-**Manual vs automático**
+**Cron vs manual**
 
-- **Manual** (`npm run blog:generate` no teu PC): não definas `BLOG_SKIP_IF_EXISTS` no `.env` — o script gera um novo post sempre que rodas (sem limite por dia).
-- **Automático** (GitHub Action às 6h BRT): o workflow define `BLOG_SKIP_IF_EXISTS=1`, logo no máximo 1 post por dia.
+- **Local:** `npm run blog:generate` — gera um novo post sempre que executas.
+- **GitHub Action** (6h BRT): corre uma vez por dia e **sempre tenta** gerar um post novo; não há limite “1 por dia”. Podes também disparar **Run workflow** quantas vezes quiseres (atenção ao custo da API OpenAI).
 
-**Por que o Action pode “ter sucesso” em ~30s sem novo post?**
-
-Se já existir um post cujo **`publishedAt` cai no mesmo dia de calendário em America/Sao_Paulo** que “hoje” no runner, o script faz **skip**. O site e o CI usam o mesmo fuso para essa regra; as datas do blog na UI também usam **America/Sao_Paulo** (evita confusão com UTC no servidor).
-
-No log do passo **Gerar post** aparece uma linha `[blog] Limite 1/dia: match em …` com o ficheiro, `data BRT do post` e `hoje BRT` — útil para confirmar qual post bloqueou.
-
-O workflow continua em sucesso, mas o passo "Commit e push" não tem alterações. No fim podes ver *"Sem post novo…"* — é o comportamento esperado. Para gerar mais de um post no mesmo dia, usa execução manual local (sem `BLOG_SKIP_IF_EXISTS`).
+**Se o Action terminar sem commit:** o passo **Gerar post** pode não ter alterado ficheiros (ex.: falha antes de gravar — ver log). O aviso *Sem alterações* aponta para esse log.
 
 **Ao disparar manualmente (Run workflow):** escolhe a branch onde está o código do blog e onde queres que o commit do post seja feito (normalmente `main`). O checkout usa essa branch.
 

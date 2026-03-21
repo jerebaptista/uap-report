@@ -9,6 +9,7 @@ import { getAllCasesForList } from "@/data/casos";
 import { CaseCard } from "@/components/casos/CaseCard";
 import { Footer } from "@/components/layout/Footer";
 import type { CaseListItem } from "@/data/casos";
+import { compareCasesByDateDesc } from "@/lib/case-sort";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
 function mergeCaseLists(dbList: CaseListItem[], localList: CaseListItem[]): CaseListItem[] {
   const dbSlugs = new Set(dbList.map((c) => c.slug));
   const localOnly = localList.filter((c) => !dbSlugs.has(c.slug));
-  return [...dbList, ...localOnly].sort((a, b) => b.year - a.year);
+  return [...dbList, ...localOnly].sort(compareCasesByDateDesc);
 }
 
 export default async function CasosPage() {

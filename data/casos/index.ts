@@ -6,6 +6,7 @@ import type { CasePageData, CasePageEnvolvido, CasePageObject, CasePageEntity, C
 import type { ManualCaseInput } from "@/types/manual-case";
 import type { HynekScaleType } from "@/types/hynek-scale";
 import type { CasePersonRef } from "@/types/case-data-v1";
+import { compareCasesByDateDesc } from "@/lib/case-sort";
 import { getAllCasesV1, caseDataToCasePageData } from "@/data/cases";
 import { getPersonBySlug } from "@/data/people";
 import { getEnvolvidoBySlug } from "@/data/envolvidos";
@@ -155,7 +156,7 @@ export function getAllCasesForList(): CaseListItem[] {
       beings: c.beings,
       objects: c.objects,
     }))
-    .sort((a, b) => b.year - a.year);
+    .sort(compareCasesByDateDesc);
 }
 
 export interface CaseListFilters {

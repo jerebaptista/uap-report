@@ -3,6 +3,7 @@ import { getCasesForMapFromDb, getCasesFromDb } from "@/lib/cases-db";
 import { getCasesForMap, getAllCasesForList } from "@/data/casos";
 import type { CaseMapMarker } from "@/lib/cases-db";
 import type { CaseListItem } from "@/data/casos";
+import { compareCasesByDateDesc } from "@/lib/case-sort";
 import { MapHomeLazy } from "./MapHomeLazy";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ function mergeMapMarkers(
 function mergeCaseLists(dbList: CaseListItem[], localList: CaseListItem[]): CaseListItem[] {
   const dbSlugs = new Set(dbList.map((c) => c.slug));
   const localOnly = localList.filter((c) => !dbSlugs.has(c.slug));
-  return [...dbList, ...localOnly].sort((a, b) => b.year - a.year);
+  return [...dbList, ...localOnly].sort(compareCasesByDateDesc);
 }
 
 export default async function HomePage() {
