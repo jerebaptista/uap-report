@@ -67,7 +67,7 @@ export const casoMariaCintra: CaseData = {
   caseTitle: "Caso Maria Cintra",
   report: RELATO,
   seo: {
-    metaTitle: "Caso Maria Cintra (1968): a enfermeira que deu água a uma visitante extraterrestre em Lins",
+    metaTitle: "Caso Maria Cintra: a enfermeira que deu água a uma visitante extraterrestre",
     metaDescription:
       "Em 1968, em Lins/SP, a funcionária de hospital Maria Cintra afirmou ter encontrado uma misteriosa visitante ligada a um OVNI e até lhe oferecido água, em um dos casos mais intrigantes da ufologia brasileira.",
     metaTags: [
@@ -78,6 +78,15 @@ export const casoMariaCintra: CaseData = {
       "encontro imediato terceiro grau",
       "extraterrestre no brasil",
       "casos ufo brasil",
+      "Caso Maria Cintra",
+      "Caso Lins",
+      "ufologia",
+      "Lins",
+      "Guaiçara",
+      "SIOANI",
+      "1968",
+      "contato imediato",
+      "Clemente Ferreira",
     ],
   },
   location: {
@@ -179,16 +188,5 @@ export const casoMariaCintra: CaseData = {
   tags: {
     hynekScale: "CE_III_B",
     phenomenonTags: ["pouso", "objeto_voador", "humanoide", "contato"],
-    keywords: [
-      "Caso Maria Cintra",
-      "Caso Lins",
-      "ufologia",
-      "Lins",
-      "Guaiçara",
-      "SIOANI",
-      "1968",
-      "contato imediato",
-      "Clemente Ferreira",
-    ],
   },
 };

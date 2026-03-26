@@ -139,7 +139,7 @@ export function EnvolvidosWithDrawer({ items, occupationLabels, gridClassName }:
                 <ItemTitle className="justify-center text-center">{p.name}</ItemTitle>
                 <ItemDescription className="capitalize text-center">
                   {occupationLabels[p.occupation] ?? p.occupation}
-                  {p.deceased && (
+                  {p.deceased && p.occupation !== "obito" && (
                     <span className="text-muted-foreground font-normal">{getInvolvedDeceasedSuffix()}</span>
                   )}
                 </ItemDescription>

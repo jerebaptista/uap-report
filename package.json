@@ -15,7 +15,8 @@
     "db:push": "npx prisma db push",
     "db:migrate": "npx prisma migrate dev",
     "db:studio": "npx prisma studio",
-    "seed:map-test": "tsx scripts/seed-map-test-cases.ts"
+    "seed:map-test": "tsx scripts/seed-map-test-cases.ts",
+    "seed:map-test:delete": "tsx scripts/delete-map-test-cases.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",

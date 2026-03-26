@@ -143,9 +143,8 @@ Novos valores: adicionar em `types/entity-tags.ts` nas constantes correspondente
 |-----------------|----------|-----------|
 | `relato`        | string   | Texto do relato. Suporta formatação: `h2. Título`, `h3. Subtítulo`, `**negrito**`, listas com `- item`. |
 | `relatoImages`  | array    | Lista de imagens da galeria: `{ src: "/casos/pasta/arquivo.jpg", caption: "Legenda" }`. A ordem define a exibição. A primeira costuma ser a "capa" do caso. |
-| `keywords`      | string[] | Palavras-chave para a busca na listagem (não são as tags de SEO). |
-| `envolvidos`    | array    | Lista de referências: `[{ slug: "maria-jose-cintra" }]`. Cada slug deve ter um arquivo em `app/casos/[slug]/data/envolvidos/<slug>.ts` e, se houver foto, em `public/envolvidos/<slug>.png`. |
-| `seo`           | object   | `title`, `meta_title`, `meta_description`, `tags` (tags para SEO). |
+| `envolvidos`    | array    | Lista de referências: `[{ slug: "maria-jose-cintra" }]`. Cada slug tem registo em `data/people/<slug>.ts`; foto do envolvido em `public/casos/<pasta-do-caso>/` (`profilePic`). |
+| `seo`           | object   | `title`, `meta_title`, `meta_description`, `metaTags` (Google + busca interna). |
 | `youtube_videos`| array    | `[{ url: "https://www.youtube.com/watch?v=...", title: "" }]`. Os vídeos aparecem como thumbnails que abrem no YouTube em nova aba. |
 | `spotify_podcasts` | array | `[{ url: "https://open.spotify.com/episode/...", title: "Nome do episódio" }]`. |
 | `midia_embasamento` | array | Mídia de apoio: `{ url, type: "youtube" \| "spotify" \| "photo", label?, title? }`. |
@@ -162,12 +161,16 @@ Novos valores: adicionar em `types/entity-tags.ts` nas constantes correspondente
 
 ## 7. Imagens
 
-- **Hero (topo da página):** campo `heroImageUrl` (ex.: `"/casos/maria-cintra/caso-maria-cintra-hero.png"`). Arquivo em `public/casos/<photosFolder>/`.
-- **Galeria do relato:** definida em `sections.relatoImages`. Cada item tem `src` (caminho público) e `caption`. Ordem = ordem de exibição.
-- **Taxonomia sugerida** (em `public/casos/<pasta>/README.md`):
-  - `<slug>-hero.{ext}` → hero
-  - `<slug>.{ext}` → primeira da galeria (capa)
-  - `<slug>-<descrição>.{ext}` → demais fotos do relato
+Tudo na **mesma pasta** `public/casos/<pasta-do-caso>/` (nome alinhado ao caso, ex.: `joao-prestes-filho`, `maria-cintra`): capa, galeria do relato e **retrato do envolvido** (avatar usado em `data/people` → `profilePic`).
+
+- **Hero (topo da página):** `heroImage` / `heroImageUrl` (ex.: `"/casos/maria-cintra/caso-maria-cintra-hero.png"`).
+- **Nome do local (`locationName` / `placeName` / `customName`):** opcional. Se estiver **vazio**, a UI mostra **apenas cidade/UF** (`address.city` + `address.state`). Se preenchido, mostra-se **nome + cidade/UF** (função `formatCaseLocationDisplay` em `lib/format-case-location.ts`).
+- **Avatar do envolvido:** `profilePic` em `data/people/<slug>.ts` apontando para o mesmo diretório (ex.: `"/casos/joao-prestes-filho/joao-prestes-filho-avatar.jpg"`).
+- **Galeria do relato:** `content.casePhotos` (V1) → vira `relatoImages` na UI; cada item tem `src` e `caption`. Ordem = ordem de exibição.
+- **Taxonomia sugerida** (opcional `README.md` na pasta): prefixo comum = pasta do caso (ex.: `joao-prestes-filho-…`).
+  - `…-hero.{ext}` ou `caso-<slug>-hero.{ext}` → imagem de capa
+  - `…-avatar.{ext}` → retrato do envolvido (`profilePic`)
+  - `…-<tema>-01.{ext}`, `…-<tema>-02.{ext}` → galeria (ordem + legendas no dados do caso)
 
 ---
 
@@ -180,11 +183,11 @@ Novos valores: adicionar em `types/entity-tags.ts` nas constantes correspondente
 - [ ] Tags: `environmentTags`, `phenomenonTags` (usar apenas valores existentes em `types/environment-tags.ts` e `types/phenomenon-tags.ts`, ou adicionar lá)
 - [ ] Se houver objeto descrito: `object` (formato, tamanho, material, comportamento); adicionar novos valores em `types/object-tags.ts` se necessário
 - [ ] Se houver entidade descrita: `entity` (raça, aparência, altura, comunicação, comportamento); adicionar novos valores em `types/entity-tags.ts` se necessário
-- [ ] `sections`: `relato`, `relatoImages` (ou garantir `photosFolder`), `keywords`, `seo`, `envolvidos` (se houver)
+- [ ] `sections`: `relato`, `relatoImages` (ou garantir `photosFolder`), `seo` (com `metaTags`), `envolvidos` (se houver)
 - [ ] `sources` com pelo menos uma referência
-- [ ] Registrar o caso em `app/casos/[slug]/data/index.ts` (import + `casesBySlug` e opcionalmente `slugAliases`)
-- [ ] Colocar imagens em `public/casos/<photosFolder>/` e, se houver, hero em `heroImageUrl`
-- [ ] Para cada envolvido: arquivo em `data/envolvidos/<slug>.ts` e, se houver foto, `public/envolvidos/<slug>.png`
+- [ ] Registrar o caso em `data/cases/index.ts` (fonte V1 atual)
+- [ ] Colocar imagens em `public/casos/<pasta>/` (hero + galeria + avatar do envolvido na mesma pasta)
+- [ ] Para cada envolvido: registo em `data/people/<slug>.ts`; se houver foto, ficheiro em `public/casos/<pasta-do-caso>/` (ex.: `*-avatar.jpg`) e `profilePic` com esse caminho
 
 ---
 

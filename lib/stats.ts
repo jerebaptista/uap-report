@@ -6,6 +6,7 @@
 import type { CaseListItem } from "@/data/casos";
 import { getAllCasesForList, getCaseBySlug, getAllCaseSlugs } from "@/data/casos";
 import { getEnvolvidoBySlug } from "@/data/envolvidos";
+import type { CasePageEnvolvidoRef } from "@/types/case-page-data";
 import { PHENOMENON_TAG_ORDER } from "@/types/phenomenon-tags";
 import { ENVIRONMENT_TAG_ORDER } from "@/types/environment-tags";
 import {
@@ -70,6 +71,7 @@ const WITNESS_OCCUPATION_ORDER = [
   "testemunha",
   "vitima",
   "abduzido",
+  "obito",
   "funcionario_hospitalar",
   "tratorista",
   "ufologo",
@@ -292,6 +294,53 @@ function toDayKey(date: string, precision: string): string | null {
   return null;
 }
 
+/**
+ * Categoria para os quatro totais (testemunha, vítima, abduzido, óbito). Militar/outro não entram nestes contadores.
+ * Legado: vítima + deceased conta só como óbito.
+ */
+function involvedCategoryFromRef(ref: CasePageEnvolvidoRef): "testemunha" | "vitima" | "abduzido" | "obito" | null {
+  if (ref.role === "obito") return "obito";
+  if (ref.role === "vitima") {
+    if (ref.deceased === true) return "obito";
+    return "vitima";
+  }
+  if (ref.role === "abduzido") return "abduzido";
+  if (ref.role === "testemunha") return "testemunha";
+  return null;
+}
+
+function countInvolvedRolesFromLocalCases(): {
+  testemunhas: number;
+  vitimas: number;
+  abduzidos: number;
+  obitos: number;
+} {
+  let testemunhas = 0;
+  let vitimas = 0;
+  let abduzidos = 0;
+  let obitos = 0;
+  for (const slug of getAllCaseSlugs()) {
+    const caseData = getCaseBySlug(slug);
+    if (!caseData?.sections?.envolvidos?.length) continue;
+    for (const ref of caseData.sections.envolvidos) {
+      const cat = involvedCategoryFromRef(ref);
+      if (cat === "testemunha") testemunhas++;
+      else if (cat === "vitima") vitimas++;
+      else if (cat === "abduzido") abduzidos++;
+      else if (cat === "obito") obitos++;
+    }
+  }
+  return { testemunhas, vitimas, abduzidos, obitos };
+}
+
+/** Chave de ocupação nos gráficos (papel no caso ou profissão). */
+function involvedOccupationKeyForStats(ref: CasePageEnvolvidoRef, fallbackOccupation: string): string {
+  const cat = involvedCategoryFromRef(ref);
+  if (cat === "testemunha" || cat === "vitima" || cat === "abduzido" || cat === "obito") return cat;
+  if (ref.role === "militar" || ref.role === "outro") return ref.role;
+  return fallbackOccupation?.trim() ? fallbackOccupation : "outro";
+}
+
 /** Uma linha de testemunha para agregação (sexo, idade/faixa, ocupação). Compatível com lib/cases-db getWitnessesFromDb(). */
 export interface WitnessForStats {
   sex: string | null;
@@ -319,43 +368,18 @@ export function getStatsSummary(
   const totalBeings = list.reduce((s, c) => s + (c.beings?.length ?? 0), 0);
   const totalObjects = list.reduce((s, c) => s + (c.objects?.length ?? 0), 0);
 
-  const countByRole = (): { testemunhas: number; vitimas: number; abduzidos: number; obitos: number } => {
-    let testemunhas = 0;
-    let vitimas = 0;
-    let abduzidos = 0;
-    let obitos = 0;
-    for (const slug of getAllCaseSlugs()) {
-      const caseData = getCaseBySlug(slug);
-      if (!caseData?.sections?.envolvidos?.length) continue;
-      for (const ref of caseData.sections.envolvidos) {
-        if (ref.role === "testemunha") testemunhas++;
-        else if (ref.role === "vitima") vitimas++;
-        else if (ref.role === "abduzido") abduzidos++;
-        if (ref.deceased === true) obitos++;
-      }
-    }
-    return { testemunhas, vitimas, abduzidos, obitos };
-  };
-
   const fromWitnesses = (): { testemunhas: number; vitimas: number; abduzidos: number; obitos: number } => {
-    if (witnesses === undefined) return countByRole();
-    let obitos = 0;
-    for (const slug of getAllCaseSlugs()) {
-      const caseData = getCaseBySlug(slug);
-      if (!caseData?.sections?.envolvidos?.length) continue;
-      for (const ref of caseData.sections.envolvidos) {
-        if (ref.deceased === true) obitos++;
-      }
-    }
+    const fromRefs = countInvolvedRolesFromLocalCases();
+    if (witnesses === undefined) return fromRefs;
     return {
       testemunhas: witnesses.filter((w) => w.occupation === "testemunha").length,
       vitimas: witnesses.filter((w) => w.occupation === "vitima").length,
       abduzidos: witnesses.filter((w) => w.occupation === "abduzido").length,
-      obitos,
+      obitos: fromRefs.obitos,
     };
   };
 
-  const roleCounts = witnesses !== undefined ? fromWitnesses() : countByRole();
+  const roleCounts = fromWitnesses();
 
   return {
     totalCases,
@@ -426,7 +450,8 @@ export function getStatsForWitnesses(witnesses?: WitnessForStats[]): {
         } else if (env.ageRange?.trim()) {
           faixaMap.set(env.ageRange, (faixaMap.get(env.ageRange) ?? 0) + 1);
         }
-        if (env.occupation?.trim()) occupationMap.set(env.occupation, (occupationMap.get(env.occupation) ?? 0) + 1);
+        const occKey = involvedOccupationKeyForStats(ref, env.occupation ?? "");
+        if (occKey.trim()) occupationMap.set(occKey, (occupationMap.get(occKey) ?? 0) + 1);
       }
     }
   }

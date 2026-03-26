@@ -153,8 +153,8 @@ function buildSectionsFromInput(input: ManualCaseInput): CaseSections {
       title: input.seo.title,
       meta_description: input.seo.meta_description,
       meta_title: input.seo.meta_title ?? input.seo.meta_description,
+      metaTags: input.seo.metaTags ?? [],
     },
-    keywords: input.seo.keywords ?? [],
     links_externos: (input.sources ?? []).map((s) => ({
       title: s.title ?? s.url,
       url: s.url,

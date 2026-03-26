@@ -6,12 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { getHynekScaleItem } from "@/types/hynek-scale";
 import type { CaseListItem } from "@/data/casos";
+import { formatCityUfShort } from "@/lib/format-case-location";
 
-/** "Cidade, UF": usa city/state do Supabase quando existirem, senão extrai de locationName. */
+/** Badge "Cidade/UF": prioriza address; senão tenta extrair de locationName (legado). */
 function formatCityUf(item: { city?: string | null; state?: string | null; locationName?: string | null }): string {
-  if (item.city?.trim() && item.state?.trim()) {
-    return `${item.city.trim()}/${item.state.trim().toUpperCase()}`;
-  }
+  const direct = formatCityUfShort(item.city, item.state);
+  if (direct) return direct;
   const locationName = item.locationName;
   if (!locationName?.trim()) return "";
   const s = locationName.trim();
@@ -135,7 +135,7 @@ export function CaseCard({
         {variant === "vertical" ? (
           <>
             {media}
-            <CardContent className="flex flex-col gap-2.5 p-4 pt-4 flex-1 min-h-0">{meta}</CardContent>
+            <CardContent className="flex flex-col gap-2 p-4 pt-4 flex-1 min-h-0">{meta}</CardContent>
           </>
         ) : (
           <>

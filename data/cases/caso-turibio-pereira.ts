@@ -114,14 +114,27 @@ O episódio ficou marcado como um dos mais detalhados contatos imediatos do terc
 
 O caso apresenta similaridades com o ocorrido no mesmo período e cidade envolvendo Maria Cintra, reforçando a concentração de relatos na região de Lins em 1968.`;
 
+const TURIBIO_META_TAGS = [
+  "Turíbio Pereira",
+  "Lins 1968",
+  "OVNI Brasil",
+  "contato imediato terceiro grau",
+  "SIOANI",
+  "casos ufológicos brasileiros",
+  "humanoides",
+  "coleta de solo OVNI",
+  "feixe paralisante",
+  "ufologia São Paulo",
+];
+
 export const casoTuribioPereira: CaseData = {
   slug: "caso-turibio-pereira",
   caseTitle: "Caso Turíbio Pereira",
   report: RELATO,
   seo: {
-    metaTitle: "Caso Turíbio Pereira (1968): contato imediato do terceiro grau em Lins, SP",
+    metaTitle: "Caso Turíbio Pereira: o tratorista que foi paralisado por alienígenas",
     metaDescription:
-      "Em 2 de outubro de 1968, o tratorista Turíbio Pereira teve um encontro próximo com um objeto ovóide dourado e quatro seres humanoides na Avenida da Saudade, Lins (SP). Paralisado por um feixe, foi socorrido e interrogado pela Aeronáutica. Caso clássico da ufologia brasileira.",
+      "Em 2 de outubro de 1968, o tratorista Turíbio Pereira teve um encontro próximo com um objeto ovóide dourado e quatro seres humanoides em Lins (SP). Paralisado por um feixe, foi socorrido e interrogado pela Aeronáutica. Um caso clássico da ufologia brasileira.",
     schemaMarkup: {
       "@context": "https://schema.org",
       "@type": "Article",
@@ -130,7 +143,7 @@ export const casoTuribioPereira: CaseData = {
         "Em 2 de outubro de 1968, o tratorista Turíbio Pereira teve um encontro próximo com um objeto ovóide dourado e quatro seres humanoides na Avenida da Saudade, Lins (SP). Paralisado por um feixe, foi socorrido e interrogado pela Aeronáutica. Caso clássico da ufologia brasileira.",
       image: "/casos/turibio-pereira/caso-turibio-pereira-hero.png",
       datePublished: "1968-10-02",
-      keywords: "Turíbio Pereira, Lins 1968, OVNI Brasil, contato imediato terceiro grau, SIOANI, casos ufológicos brasileiros, humanoides, coleta de solo OVNI, feixe paralisante, ufologia São Paulo",
+      keywords: TURIBIO_META_TAGS.join(", "),
       publisher: {
         "@type": "Organization",
         name: "UAP Report",
@@ -140,18 +153,7 @@ export const casoTuribioPereira: CaseData = {
         "@id": "/casos/caso-turibio-pereira",
       },
     } as Record<string, unknown>,
-    metaTags: [
-      "Turíbio Pereira",
-      "Lins 1968",
-      "OVNI Brasil",
-      "contato imediato terceiro grau",
-      "SIOANI",
-      "casos ufológicos brasileiros",
-      "humanoides",
-      "coleta de solo OVNI",
-      "feixe paralisante",
-      "ufologia São Paulo",
-    ],
+    metaTags: TURIBIO_META_TAGS,
   },
   location: {
     address: {
@@ -265,17 +267,5 @@ export const casoTuribioPereira: CaseData = {
   tags: {
     hynekScale: "CE_III_B",
     phenomenonTags: ["objeto_voador", "humanoide", "paralisia", "coleta_de_solo"],
-    keywords: [
-      "Turíbio Pereira",
-      "Lins 1968",
-      "OVNI Brasil",
-      "contato imediato terceiro grau",
-      "SIOANI",
-      "casos ufológicos brasileiros",
-      "humanoides",
-      "coleta de solo OVNI",
-      "feixe paralisante",
-      "ufologia São Paulo",
-    ],
   },
 };

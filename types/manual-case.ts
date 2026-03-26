@@ -29,7 +29,8 @@ export interface ManualCaseSEO {
   meta_description: string;
   /** Título para SEO/OG (ex.: meta_title da página do caso). */
   meta_title?: string;
-  keywords: string[];
+  /** Meta tags: Google e busca interna (única fonte). */
+  metaTags: string[];
   slug?: string;
 }
 

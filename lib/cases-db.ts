@@ -14,6 +14,7 @@ import type {
   CasePageAddress,
   CasePageSource,
   CasePageEnvolvidoRef,
+  CasePageSectionSeo,
 } from "@/types/case-page-data";
 
 /** Uma linha de testemunha/envolvido para agregação de stats (sexo, idade, ocupação). */
@@ -28,6 +29,28 @@ function dateToDateString(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+/** Dados antigos: `sections.keywords` ou `seo.tags` → único `seo.metaTags`. */
+function normalizeCasePageSectionsMetaTags(sections: CasePageSections, raw: Record<string, unknown> | null): void {
+  const rawSeo = (raw?.seo as Record<string, unknown> | undefined) ?? {};
+  const existing = (sections.seo ?? {}) as Record<string, unknown>;
+  const pick = (a: unknown): string[] => (Array.isArray(a) ? (a as string[]) : []);
+  const merged = [
+    ...pick(existing.metaTags),
+    ...pick(rawSeo.metaTags),
+    ...pick(rawSeo.tags),
+    ...pick(raw?.keywords),
+  ]
+    .map((s) => String(s).trim())
+    .filter(Boolean);
+  const unique = [...new Set(merged)];
+  const { tags: _dropTags, ...seoWithoutLegacyTags } = { ...rawSeo, ...existing };
+  sections.seo = {
+    ...seoWithoutLegacyTags,
+    ...(unique.length > 0 ? { metaTags: unique } : {}),
+  } as CasePageSectionSeo;
+  delete (sections as Record<string, unknown>).keywords;
 }
 
 /** Converte object (JSON) do Case em objects[] no formato CaseListItem. */
@@ -94,6 +117,14 @@ export async function getCasesFromDb(): Promise<CaseListItem[]> {
     const sections = c.sections as Record<string, unknown> | null;
     const seo = sections?.seo as Record<string, unknown> | undefined;
     const summary = (seo?.meta_description as string) ?? null;
+    const metaTags = [
+      ...(Array.isArray(seo?.metaTags) ? (seo.metaTags as string[]) : []),
+      ...(Array.isArray(seo?.tags) ? (seo.tags as string[]) : []),
+      ...(Array.isArray(sections?.keywords) ? (sections.keywords as string[]) : []),
+    ]
+      .map((s) => String(s).trim())
+      .filter(Boolean);
+    const metaTagsUnique = [...new Set(metaTags)];
     const city = (address?.city as string) ?? null;
     const state = (address?.state as string) ?? null;
     const obj = c.object as Record<string, unknown> | null;
@@ -135,6 +166,7 @@ export async function getCasesFromDb(): Promise<CaseListItem[]> {
       entity: entity && (entity.raca?.length || entity.aparencia?.length || entity.altura?.length || entity.comunicacao?.length || entity.comportamento?.length) ? entity : undefined,
       beings,
       objects,
+      metaTags: metaTagsUnique.length ? metaTagsUnique : undefined,
     };
   });
 }
@@ -236,7 +268,11 @@ export async function getCasesForMapFromDb(): Promise<CaseMapMarker[]> {
 }
 
 /** Resolve slug para o do banco (ex.: maria-cintra → caso-maria-cintra). */
-const SLUG_ALIASES: Record<string, string> = { "maria-cintra": "caso-maria-cintra" };
+const SLUG_ALIASES: Record<string, string> = {
+  "maria-cintra": "caso-maria-cintra",
+  "turibio-pereira": "caso-turibio-pereira",
+  "joao-prestes-filho": "caso-joao-prestes-filho",
+};
 
 /** Busca um caso por slug para a página de detalhe. Apenas Supabase. */
 export async function getCaseBySlugFromDb(slug: string): Promise<CasePageData | null> {
@@ -271,6 +307,7 @@ export async function getCaseBySlugFromDb(slug: string): Promise<CasePageData | 
         }
       : (sectionsRaw?.seo as CasePageSections["seo"] | undefined),
   };
+  normalizeCasePageSectionsMetaTags(sections, sectionsRaw);
 
   const objects = objectJsonToObjects(c.object);
   const object = objectJsonToCasePageObject(c.object);

@@ -20,8 +20,8 @@ export interface Person {
   externalLinks?: { url: string; title?: string }[];
 }
 
-/** Case person role: witness, military, victim, abductee. */
-export type CasePersonRole = "witness" | "military" | "victim" | "abductee";
+/** Case person role: witness, military, victim, abductee, death (óbito no caso — sem contar também como vítima). */
+export type CasePersonRole = "witness" | "military" | "victim" | "abductee" | "death";
 
 /** Faixa etária quando a idade exata não é conhecida. */
 export type CasePersonAgeRange = "crianca" | "jovem" | "adulto" | "idoso";
@@ -32,7 +32,7 @@ export interface CasePersonRef {
   age?: number;
   /** Faixa etária quando não há idade exata (adulto, criança, jovem, idoso). */
   ageRange?: CasePersonAgeRange;
-  /** When role is victim: whether the victim is deceased. */
+  /** Legado: vítima que veio a óbito. Preferir role "death" em vez de victim + deceased. */
   deceased?: boolean;
 }
 
@@ -96,13 +96,13 @@ export interface CaseEntityItem {
 export interface CaseTags {
   hynekScale: string | null;
   phenomenonTags: string[];
-  keywords?: string[];
 }
 
 // ——— SEO ———
 export interface CaseSeo {
   metaTitle: string;
   metaDescription: string;
+  /** Única lista: Google, rich results (schema) e busca interna. */
   metaTags?: string[];
   schemaMarkup?: Record<string, unknown>;
 }

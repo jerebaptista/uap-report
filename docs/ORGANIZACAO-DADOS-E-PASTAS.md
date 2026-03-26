@@ -17,8 +17,7 @@ Este documento analisa a estrutura atual e sugere uma organização melhor antes
 | Índice e funções de caso | `app/casos/[slug]/data/index.ts` | getCaseBySlug, getAllCasesForList, filtros, mapa, envolvidos |
 | Envolvidos | `app/casos/[slug]/data/envolvidos/*.ts` + `index.ts` | Drawer na página do caso; “casos associados” é derivado varrendo todos os casos |
 | Casos “manuais” (Prisma) | `data/cases/*.ts` | Scripts (seed, update) para o banco; formato diferente de CasePageData |
-| Fotos do caso | `public/casos/<pasta>/` | Hero, galeria do relato |
-| Fotos dos envolvidos | `public/envolvidos/<slug>.png` | Avatar no drawer |
+| Fotos do caso e do envolvido | `public/casos/<pasta>/` | Hero, galeria do relato, avatar (`profilePic` em `data/people`) |
 
 ### 1.2 Problemas da organização atual
 
@@ -34,7 +33,7 @@ Este documento analisa a estrutura atual e sugere uma organização melhor antes
    Envolvidos têm `occupation` (ex.: `"testemunha"`, `"ufologo"`). A relação “caso ↔ envolvido” hoje é: no caso, `sections.envolvidos = [{ slug }]`; “casos associados” ao envolvido é calculado no `index.ts` varrendo todos os casos. Para “filtrar casos por ufólogo” no futuro, basta ter essa relação (caso ↔ pessoa) e o campo que identifica ufólogo; não é necessário filtrar por outras ocupações.
 
 4. **Fotos e links espalhados**  
-   - Fotos: paths no caso (`heroImageUrl`, `relatoImages`) + arquivos em `public/casos/` e `public/envolvidos/`.  
+   - Fotos: paths no caso (`heroImageUrl`, `relatoImages`) e em `data/people` (`profilePic`) + ficheiros em `public/casos/<pasta-do-caso>/`.  
    - Links: dentro do caso em `sections` (youtube_videos, spotify_podcasts, midia_embasamento, links_externos) e em `sources`.  
    Conceitualmente está correto (caso = detalhes + fotos + links); a confusão é mais de pastas do que de modelo.
 

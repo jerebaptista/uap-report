@@ -5,10 +5,12 @@
 import type { Person } from "@/types/case-data-v1";
 import { mariaJoseCintra } from "./maria-jose-cintra";
 import { turibioPereira } from "./turibio-pereira";
+import { joaoPrestesFilho } from "./joao-prestes-filho";
 
 const peopleBySlug: Record<string, Person> = {
   "maria-jose-cintra": mariaJoseCintra,
   "turibio-pereira": turibioPereira,
+  "joao-prestes-filho": joaoPrestesFilho,
 };
 
 export function getPersonBySlug(slug: string): Person | null {

@@ -15,6 +15,7 @@ import type { CasePageData } from "@/types/case-page-data";
 import { getSiteUrl, toAbsoluteAssetUrl } from "@/lib/site-url";
 import { buildCaseArticleJsonLd } from "@/lib/seo-jsonld";
 import { buildCaseMetaDescription } from "@/lib/case-meta-description";
+import { formatCaseLocationDisplay } from "@/lib/format-case-location";
 
 export const dynamic = "force-dynamic";
 
@@ -241,13 +242,12 @@ export default async function CasePage({ params }: Props) {
   const sections = caseData.sections ?? {};
   const schemaMarkup = sections.schema_markup;
   const dataFormatada = formatCaseDate(caseData.date, caseData.datePrecision);
-  // Topo: locationName, city/state ∙ Date (título e descrição só no head via generateMetadata)
-  const cityState =
-    caseData.address?.city && caseData.address?.state
-      ? `${caseData.address.city}/${caseData.address.state}`
-      : null;
-  const locationPart = caseData.locationName?.trim() ?? "";
-  const locLine = [locationPart, cityState].filter(Boolean).join(", ");
+  // Topo: com nome do local → "Nome, Cidade/UF"; sem nome → só "Cidade/UF" (ver formatCaseLocationDisplay)
+  const locLine = formatCaseLocationDisplay({
+    locationName: caseData.locationName,
+    city: caseData.address?.city,
+    state: caseData.address?.state,
+  });
   const topLine = locLine ? (dataFormatada ? `${locLine} ∙ ${dataFormatada}` : locLine) : dataFormatada ?? "";
   const pageTitle = sections.seo?.meta_title ?? caseData.title;
   const pageDescription = sections.seo?.meta_description ?? null;
@@ -518,9 +518,12 @@ export async function generateMetadata({ params }: Props) {
     const publishedTime =
       rawDate && /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : `${y}-01-01`;
 
+    const metaTags = caseData.sections?.seo?.metaTags?.filter(Boolean) ?? [];
+
     return {
     title,
     description: metaDescription,
+    ...(metaTags.length > 0 ? { keywords: metaTags } : {}),
     alternates: { canonical: canonicalPath },
     openGraph: {
       type: "article",

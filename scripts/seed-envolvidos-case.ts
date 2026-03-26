@@ -17,7 +17,7 @@ async function main() {
     process.exit(1);
   }
 
-  const refs = (caseData.sections?.envolvidos as Array<{ slug: string; role?: string }>) ?? [];
+  const refs = (caseData.sections?.envolvidos as Array<{ slug: string; role?: string; deceased?: boolean }>) ?? [];
   if (!refs.length) {
     console.log("Nenhum envolvido referenciado neste caso.");
     process.exit(0);
@@ -69,6 +69,9 @@ async function main() {
     });
     console.log("Envolvido no banco:", updated?.name, "| sex:", updated?.sex, "| age:", updated?.age);
 
+    const role = ref.role ?? "testemunha";
+    const obito = role === "obito" ? false : ref.deceased === true;
+
     await prisma.caseEnvolvido.upsert({
       where: {
         caseId_envolvidoId: { caseId: dbCase.id, envolvidoId: envolvido.id },
@@ -76,14 +79,16 @@ async function main() {
       create: {
         caseId: dbCase.id,
         envolvidoId: envolvido.id,
-        role: ref.role ?? "testemunha",
+        role,
+        obito,
       },
       update: {
-        role: ref.role ?? "testemunha",
+        role,
+        obito,
       },
     });
 
-    console.log("Vinculado:", envData.name, "→ caso", caseSlug, "(" + (ref.role ?? "testemunha") + ")");
+    console.log("Vinculado:", envData.name, "→ caso", caseSlug, "(" + role + ")");
   }
 
   console.log("Pronto.");

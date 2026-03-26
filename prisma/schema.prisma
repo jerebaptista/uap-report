@@ -34,7 +34,7 @@ enum HynekScale {
 // Local: address (JSON com cep, placeName, street, neighborhood, city, state, country), latitude, longitude, locationName.
 // Tempo: date, datePrecision, year, month?, day?, timeOfDay (hora 0–23).
 // Tags: phenomenonTags[], environmentTags[], object (JSON), entity (JSON).
-// Conteúdo: relato, seo (JSON), keywords[], relatoImages (JSON), youtube_videos, spotify_podcasts, midia_embasamento, links_externos (JSON).
+// Conteúdo: relato, seo (JSON; metaTags em seo), relatoImages (JSON), youtube_videos, spotify_podcasts, midia_embasamento, links_externos (JSON).
 // Fotos: heroImageUrl, photosFolder; galeria em sections.relatoImages ou CasePhoto.
 model Case {
   id            String   @id @default(cuid())
@@ -64,7 +64,7 @@ model Case {
   entity           Json?     // { raca?, aparencia?, altura?, comunicacao?, comportamento? }
   beings           CaseBeing[]  // Seres avistados (altura, aparência, etc.); quantidade = beings.length
 
-  // Conteúdo e SEO (sections: relato, seo, keywords, relatoImages, youtube_videos, spotify_podcasts, midia_embasamento, links_externos, envolvidos refs)
+  // Conteúdo e SEO (sections: relato, seo.metaTags, relatoImages, youtube_videos, spotify_podcasts, midia_embasamento, links_externos, envolvidos refs)
   sections     Json?
   heroImageUrl String?
   photosFolder String?
@@ -152,9 +152,9 @@ model CaseEnvolvido {
   envolvidoId String
   case        Case      @relation(fields: [caseId], references: [id], onDelete: Cascade)
   envolvido   Envolvido @relation(fields: [envolvidoId], references: [id], onDelete: Cascade)
-  /** Role in this case: testemunha | vitima | militar | ufologo | abduzido | outro */
+  /** Role in this case: testemunha | vitima | obito | militar | ufologo | abduzido | outro */
   role        String?
-  /** When role is victim: true if the victim is deceased. */
+  /** Legado: vítima falecida (vitima + obito true). Preferir role obito. */
   obito       Boolean?  @default(false)
 
   @@id([caseId, envolvidoId])

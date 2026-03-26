@@ -121,12 +121,14 @@ export const pt: Messages = {
   "witness.occupation.testemunha": "Testemunha",
   "witness.occupation.funcionario_hospitalar": "Funcionário hospitalar",
   "witness.occupation.tratorista": "Tratorista",
+  "witness.occupation.lavrador": "Lavrador",
   "witness.occupation.ufologo": "Ufólogo",
   "witness.occupation.militar": "Militar",
   "witness.occupation.jornalista": "Jornalista",
   "witness.occupation.pesquisador": "Pesquisador",
   "witness.occupation.vitima": "Vítima",
   "witness.occupation.abduzido": "Abduzido",
+  "witness.occupation.obito": "Óbito",
   "witness.occupation.outro": "Envolvido",
 
   // UI — involved section (case page)

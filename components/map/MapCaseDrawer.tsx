@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { formatCaseLocationDisplay } from "@/lib/format-case-location";
 import { MapPin, Calendar, X, Gauge, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getHynekLabel } from "@/lib/i18n";
@@ -15,6 +16,12 @@ export type MapCaseDetailContentProps = {
 
 /** Conteúdo do caso (imagem, título, descrição, meta, link). Pode ser usado dentro do painel de busca ou no drawer fixo. */
 export function MapCaseDetailContent({ case: item, onBack, onClose }: MapCaseDetailContentProps) {
+  const locationLine = formatCaseLocationDisplay({
+    locationName: item.locationName,
+    city: item.city,
+    state: item.state,
+  });
+
   return (
     <div className="flex flex-col overflow-hidden min-h-0">
       {item.heroImageUrl ? (
@@ -80,16 +87,12 @@ export function MapCaseDetailContent({ case: item, onBack, onClose }: MapCaseDet
             </span>
           </div>
         )}
-        {(item.locationName || item.city || item.state) && (
+        {locationLine ? (
           <div className="flex gap-3 text-sm text-muted-foreground">
             <MapPin className="h-4 w-4 shrink-0 mt-0.5" aria-hidden />
-            <span>
-              {[item.locationName, item.city && item.state ? `${item.city}/${item.state}` : null]
-                .filter(Boolean)
-                .join(", ")}
-            </span>
+            <span>{locationLine}</span>
           </div>
-        )}
+        ) : null}
       </div>
       <div className="p-4 border-t shrink-0">
         <Button asChild className="w-full" size="lg">

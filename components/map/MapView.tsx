@@ -3,6 +3,7 @@
 import { useEffect, useRef, useCallback, memo, forwardRef, useImperativeHandle, useState } from "react";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { MAP_THEME_EVENT } from "@/components/map/MapThemeSync";
+import { formatCaseLocationDisplay } from "@/lib/format-case-location";
 
 declare global {
   interface Window {
@@ -276,7 +277,7 @@ const MapViewInner = forwardRef<MapViewHandle, MapViewProps>(function MapViewInn
             offset: [0, -64],
           })
             .setHTML(
-              `<div class="map-marker-hover-popup__inner"><strong>${escapeHtml(item.title)}</strong><span>${formatHoverSubtitle(item.year, item.locationName)}</span></div>`
+              `<div class="map-marker-hover-popup__inner"><strong>${escapeHtml(item.title)}</strong><span>${formatHoverSubtitle(item)}</span></div>`
             )
             .setLngLat([item.longitude, item.latitude])
             .addTo(map);
@@ -454,15 +455,15 @@ function escapeHtml(s: string): string {
   return div.innerHTML;
 }
 
-/** Formata "ano - cidade/UF" para o popup de hover (ex.: "1968 - Lins/SP"). */
-function formatHoverSubtitle(year: number, locationName: string | null | undefined): string {
-  if (!locationName || !locationName.trim()) return String(year);
-  const idx = locationName.lastIndexOf(" - ");
-  if (idx === -1) return `${year} - ${locationName.trim()}`;
-  const uf = locationName.slice(idx + 3).trim();
-  const before = locationName.slice(0, idx).trim();
-  const city = before.includes(",") ? before.split(",").pop()?.trim() ?? before : before;
-  return `${year} - ${escapeHtml(city)}/${escapeHtml(uf)}`;
+/** Formata "ano - local" para o hover; sem nome do local → só cidade/UF. */
+function formatHoverSubtitle(item: MapMarker): string {
+  const loc = formatCaseLocationDisplay({
+    locationName: item.locationName,
+    city: item.city,
+    state: item.state,
+  });
+  if (!loc) return String(item.year);
+  return `${item.year} - ${escapeHtml(loc)}`;
 }
 
 const POPUP_ICON_CALENDAR =
@@ -474,7 +475,12 @@ function buildCasePopupHTML(item: MapMarker): string {
   const title = escapeHtml(item.title);
   const desc = item.metaDescription ? escapeHtml(item.metaDescription) : "";
   const date = escapeHtml(item.dateDisplay ?? String(item.year));
-  const location = item.locationName ? escapeHtml(item.locationName) : "";
+  const locationRaw = formatCaseLocationDisplay({
+    locationName: item.locationName,
+    city: item.city,
+    state: item.state,
+  });
+  const location = locationRaw ? escapeHtml(locationRaw) : "";
   const slug = escapeHtml(item.slug);
   const url = `/casos/${slug}`;
   const parts: string[] = [

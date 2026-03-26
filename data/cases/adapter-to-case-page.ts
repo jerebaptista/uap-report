@@ -28,6 +28,7 @@ const ROLE_V1_TO_PAGE: Record<CasePersonRef["role"], CasePageEnvolvidoRef["role"
   military: "militar",
   victim: "vitima",
   abductee: "abduzido",
+  death: "obito",
 };
 
 /** Derive precision from presence of day/month (no stored datePrecision). */
@@ -107,7 +108,7 @@ export function caseDataToCasePageData(c: CaseData): CasePageData {
     role: ROLE_V1_TO_PAGE[ref.role],
     age: ref.age,
     ageRange: ref.ageRange,
-    deceased: ref.deceased,
+    deceased: ref.role === "death" ? undefined : ref.deceased,
   }));
 
   const relatoImages: CasePageRelatoImage[] = (c.content.casePhotos ?? []).map((p) => ({
@@ -135,12 +136,12 @@ export function caseDataToCasePageData(c: CaseData): CasePageData {
     ...(c.content.caseAudios ?? []).map((a) => ({ url: a.url, type: "spotify" as const, title: a.title })),
   ];
 
+  const metaTags = c.seo.metaTags?.length ? c.seo.metaTags : undefined;
   const seo: CasePageSectionSeo = {
     title: c.seo.metaTitle,
     meta_title: c.seo.metaTitle,
     meta_description: c.seo.metaDescription,
-    tags: c.seo.metaTags,
-    keywords: c.tags.keywords,
+    metaTags,
   };
 
   const sections: CasePageSections = {
@@ -148,7 +149,6 @@ export function caseDataToCasePageData(c: CaseData): CasePageData {
     seo,
     envolvidos,
     relatoImages,
-    keywords: c.tags.keywords,
     youtube_videos: youtubeVideos,
     spotify_podcasts: spotifyPodcasts,
     midia_embasamento: midiaEmbasamento.length > 0 ? midiaEmbasamento : undefined,

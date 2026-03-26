@@ -78,19 +78,18 @@ export interface CaseSections {
   midia_embasamento?: MediaEmbasamentoItem[];
   /** Pessoas envolvidas (nome e papel) para exibição; ufólogos também ficam em CaseUfologist */
   pessoas_envolvidas?: { name: string; role: string }[];
-  /** SEO: título, meta description, tags. Slug do caso fica só no Case.slug (não duplicar aqui). */
+  /** SEO: título, meta description, meta tags (Google + busca interna). Slug do caso fica só no Case.slug. */
   seo?: {
     title: string;
     meta_description: string;
     /** Título para meta/OG (ex.: página do caso). */
     meta_title?: string;
-    tags?: string[];
+    /** Meta tags: Google e busca interna (única fonte). */
+    metaTags?: string[];
     alternative_titles?: string[];
   };
   /** Imagens do relato (galeria): src + caption. */
   relatoImages?: Array<{ src: string; caption?: string }>;
-  /** Palavras-chave para o componente de busca (não são para SEO). */
-  keywords?: string[];
   /** Perguntas frequentes */
   faq?: { question: string; answer: string }[];
   /** Schema.org para rich snippets */
@@ -157,7 +156,6 @@ export const SECTION_LABELS: Record<keyof CaseSections, string> = {
   schema_markup: "Schema",
   testemunhas_destaque: "Testemunhas",
   ufologos_destaque: "Ufólogos",
-  keywords: "Palavras-chave",
   relatoImages: "Imagens do relato",
 };
 

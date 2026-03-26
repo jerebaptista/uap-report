@@ -9,10 +9,8 @@ export interface CasePageSectionSeo {
   title?: string;
   meta_title?: string;
   meta_description?: string;
-  /** Tags para SEO. */
-  tags?: string[];
-  /** Palavras-chave (ex.: para ManualCaseSEO). */
-  keywords?: string[];
+  /** Meta tags: Google, metadata da página e busca interna (única fonte). */
+  metaTags?: string[];
 }
 
 // ——— Envolvidos ———
@@ -37,8 +35,8 @@ export interface CasePageEnvolvido {
   fontes?: CasePageEnvolvidoFonte[];
 }
 
-/** Role in this case (abduzido, testemunha, militar, vitima, outro). Display keys for UI labels. */
-export type CasePageEnvolvidoRole = "abduzido" | "testemunha" | "militar" | "vitima" | "outro";
+/** Role in this case (abduzido, testemunha, militar, vitima, obito, outro). Display keys for UI labels. */
+export type CasePageEnvolvidoRole = "abduzido" | "testemunha" | "militar" | "vitima" | "obito" | "outro";
 
 export interface CasePageEnvolvidoRef {
   slug: string;
@@ -47,7 +45,7 @@ export interface CasePageEnvolvidoRef {
   age?: number;
   /** Faixa etária quando não há idade exata (adulto, criança, jovem, idoso). */
   ageRange?: string;
-  /** When role is victim: whether the victim is deceased. */
+  /** Legado: vítima falecida no caso. Preferir role "obito". */
   deceased?: boolean;
 }
 
@@ -179,13 +177,12 @@ export interface CasePageBeing {
   attributes?: Record<string, string>;
 }
 
-// ——— Conteúdo (relato, keywords, envolvidos, mídia) ———
+// ——— Conteúdo (relato, envolvidos, mídia) ———
 export interface CasePageSections {
   relato?: string;
   seo?: CasePageSectionSeo;
   envolvidos?: CasePageEnvolvidoRef[];
   relatoImages?: CasePageRelatoImage[];
-  keywords?: string[];
   youtube_videos?: CasePageYouTubeVideo[];
   spotify_podcasts?: CasePageSpotifyEpisode[];
   midia_embasamento?: CasePageMediaItem[];

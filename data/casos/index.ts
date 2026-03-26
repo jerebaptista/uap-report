@@ -1,6 +1,7 @@
 /**
  * Índice de dados dos casos — lê do banco V1 local (data/cases) e expõe como CasePageData.
  * Para adicionar um novo caso: crie em data/cases/caso-<slug>.ts e registre em data/cases/index.ts.
+ * Imagens: `public/casos/<pasta>/` — hero, galeria e (recomendado) avatar do envolvido com `profilePic` em data/people apontando para a mesma pasta.
  */
 import type { CasePageData, CasePageEnvolvido, CasePageObject, CasePageEntity, CasePageBeing, CasePageObjectItem } from "@/types/case-page-data";
 import type { ManualCaseInput } from "@/types/manual-case";
@@ -25,6 +26,7 @@ const ROLE_V1_TO_OCCUPATION: Record<CasePersonRef["role"], string> = {
   military: "militar",
   victim: "vitima",
   abductee: "abduzido",
+  death: "obito",
 };
 
 const casesBySlug: Record<string, CasePageData> = Object.fromEntries(
@@ -35,6 +37,7 @@ const casesBySlug: Record<string, CasePageData> = Object.fromEntries(
 const slugAliases: Record<string, string> = {
   "maria-cintra": "caso-maria-cintra",
   "turibio-pereira": "caso-turibio-pereira",
+  "joao-prestes-filho": "caso-joao-prestes-filho",
 };
 
 /** Converte CasePageData em ManualCaseInput para scripts que sincronizam com o Supabase. */
@@ -74,7 +77,7 @@ export function toManualCaseInput(c: CasePageData): ManualCaseInput {
       title: (c.sections?.seo?.title as string) ?? c.title,
       meta_description: (c.sections?.seo?.meta_description as string) ?? "",
       meta_title: (c.sections?.seo?.meta_title as string) ?? undefined,
-      keywords: (c.sections?.seo?.keywords as string[]) ?? [],
+      metaTags: (c.sections?.seo?.metaTags as string[]) ?? [],
       slug: c.slug,
     },
     sources: (c.sources ?? []).map((s) => ({ url: s.url, title: s.title ?? s.url })),
@@ -94,6 +97,7 @@ export const manualCasesForDb: Record<string, ManualCaseInput> = Object.fromEntr
     [slug, toManualCaseInput(c)],
     ...(slug === "caso-maria-cintra" ? [["maria-cintra", toManualCaseInput(c)]] as const : []),
     ...(slug === "caso-turibio-pereira" ? [["turibio-pereira", toManualCaseInput(c)]] as const : []),
+    ...(slug === "caso-joao-prestes-filho" ? [["joao-prestes-filho", toManualCaseInput(c)]] as const : []),
   ])
 );
 
@@ -130,6 +134,8 @@ export interface CaseListItem {
   beings?: CasePageBeing[];
   /** Para stats: contagem por objeto (ex.: formato sino: 2 objetos, 1 caso). */
   objects?: CasePageObjectItem[];
+  /** Meta tags (Google + busca interna). */
+  metaTags?: string[];
 }
 
 export function getAllCasesForList(): CaseListItem[] {
@@ -155,6 +161,7 @@ export function getAllCasesForList(): CaseListItem[] {
       entity: c.entity,
       beings: c.beings,
       objects: c.objects,
+      metaTags: c.sections?.seo?.metaTags ?? [],
     }))
     .sort(compareCasesByDateDesc);
 }
@@ -179,8 +186,10 @@ export function getCasesFiltered(filters: CaseListFilters = {}): CaseListItem[] 
     if (phenomenonTag && !c.phenomenonTags.includes(phenomenonTag)) return false;
     if (environmentTag && !c.environmentTags.includes(environmentTag)) return false;
     if (q?.trim()) {
-      const text = `${c.title ?? ""} ${c.summary ?? ""}`.toLowerCase();
-      if (!text.includes(q.trim().toLowerCase())) return false;
+      const qn = q.trim().toLowerCase();
+      const meta = (c.metaTags ?? []).join(" ").toLowerCase();
+      const text = `${c.title ?? ""} ${c.summary ?? ""} ${meta}`;
+      if (!text.includes(qn)) return false;
     }
     return true;
   });
