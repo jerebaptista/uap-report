@@ -9,4 +9,4 @@ export const OBJECT_FORMATO_ORDER: string[] = ["sino_pera", "ovalado"];
 export const OBJECT_TAMANHO_ORDER: string[] = ["5m", "6_8m"];
 export const OBJECT_MATERIAL_ORDER: string[] = ["metalico_brilhante", "dourado"];
 /** Detalhes adicionais do objeto (ex.: cúpula transparente). */
-export const OBJECT_DETALHES_ORDER: string[] = ["cupula_transparente"];
+export const OBJECT_DETALHES_ORDER: string[] = ["cupula_transparente", "cupula_giratoria_luz_vermelha"];

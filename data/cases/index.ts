@@ -6,12 +6,14 @@ import type { CaseData } from "@/types/case-data-v1";
 import { casoMariaCintra } from "./caso-maria-cintra";
 import { casoTuribioPereira } from "./caso-turibio-pereira";
 import { casoJoaoPrestesFilho } from "./caso-joao-prestes-filho";
+import { casoAntonioVillasBoas } from "./caso-antonio-villas-boas";
 import { caseDataToCasePageData } from "./adapter-to-case-page";
 
 const casesBySlug: Record<string, CaseData> = {
   "caso-maria-cintra": casoMariaCintra,
   "caso-turibio-pereira": casoTuribioPereira,
   "caso-joao-prestes-filho": casoJoaoPrestesFilho,
+  "caso-antonio-villas-boas": casoAntonioVillasBoas,
 };
 
 /** Slug alternativo (ex.: maria-cintra -> caso-maria-cintra). */
@@ -19,6 +21,7 @@ const slugAliases: Record<string, string> = {
   "maria-cintra": "caso-maria-cintra",
   "turibio-pereira": "caso-turibio-pereira",
   "joao-prestes-filho": "caso-joao-prestes-filho",
+  "antonio-villas-boas": "caso-antonio-villas-boas",
 };
 
 export function getCaseBySlugV1(slug: string): CaseData | null {

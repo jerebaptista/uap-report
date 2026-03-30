@@ -371,10 +371,10 @@ export default async function CasePage({ params }: Props) {
           </section>
         )}
 
-        {/* Spotify + Vídeos: logo abaixo das imagens, max-w-5xl, 6 colunas (Spotify 3, cada vídeo 2) */}
+        {/* Spotify + Vídeos: mobile/tablet 2 col (Spotify largura total, 2 YouTube/linha); lg+ 4 col (Spotify metade, 4 YouTube/linha) */}
         {(spotifyItems.length > 0 || youtubeVideos.length > 0) && (
           <section className="max-w-5xl mx-auto w-full">
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {spotifyItems.map((item, idx) => (
                 <div
                   key={`spotify-${idx}`}

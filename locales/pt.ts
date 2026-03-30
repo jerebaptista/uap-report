@@ -8,8 +8,10 @@ export const pt: Messages = {
   "phenomenon.pouso": "Marcas de pouso",
   "phenomenon.objeto_voador": "Objeto voador",
   "phenomenon.humanoide": "Humanóide",
+  "phenomenon.abducao": "Abdução",
   "phenomenon.criatura": "Criatura",
   "phenomenon.contato": "Contato",
+  "phenomenon.relacao_sexual": "Relação sexual",
   "phenomenon.óbito": "Óbito",
   "phenomenon.inconclusivo": "Inconclusivo",
   "phenomenon.paralisia": "Paralisia",
@@ -31,6 +33,7 @@ export const pt: Messages = {
   "object.material.metalico_brilhante": "Metálico brilhante",
   "object.material.dourado": "Dourado",
   "object.detalhes.cupula_transparente": "Cúpula transparente",
+  "object.detalhes.cupula_giratoria_luz_vermelha": "Cúpula giratória com luz vermelha",
 
   // Entity tags
   "entity.raca.nordico": "Nórdico",
@@ -49,6 +52,7 @@ export const pt: Messages = {
   "entity.comunicacao.telepatica": "Telepática",
   "entity.comunicacao.sem_comunicacao": "Sem comunicação",
   "entity.comunicacao.inteligivel": "Inteligível",
+  "entity.comunicacao.ininteligivel": "Ininteligível",
   "entity.comportamento.calmo": "Calmo",
   "entity.comportamento.agressivo": "Agressivo",
   "entity.comportamento.defensivo": "Defensivo/Paralisia",

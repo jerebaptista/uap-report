@@ -272,6 +272,7 @@ const SLUG_ALIASES: Record<string, string> = {
   "maria-cintra": "caso-maria-cintra",
   "turibio-pereira": "caso-turibio-pereira",
   "joao-prestes-filho": "caso-joao-prestes-filho",
+  "antonio-villas-boas": "caso-antonio-villas-boas",
 };
 
 /** Busca um caso por slug para a página de detalhe. Apenas Supabase. */

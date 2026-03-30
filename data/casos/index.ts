@@ -38,6 +38,7 @@ const slugAliases: Record<string, string> = {
   "maria-cintra": "caso-maria-cintra",
   "turibio-pereira": "caso-turibio-pereira",
   "joao-prestes-filho": "caso-joao-prestes-filho",
+  "antonio-villas-boas": "caso-antonio-villas-boas",
 };
 
 /** Converte CasePageData em ManualCaseInput para scripts que sincronizam com o Supabase. */
@@ -98,6 +99,7 @@ export const manualCasesForDb: Record<string, ManualCaseInput> = Object.fromEntr
     ...(slug === "caso-maria-cintra" ? [["maria-cintra", toManualCaseInput(c)]] as const : []),
     ...(slug === "caso-turibio-pereira" ? [["turibio-pereira", toManualCaseInput(c)]] as const : []),
     ...(slug === "caso-joao-prestes-filho" ? [["joao-prestes-filho", toManualCaseInput(c)]] as const : []),
+    ...(slug === "caso-antonio-villas-boas" ? [["antonio-villas-boas", toManualCaseInput(c)]] as const : []),
   ])
 );
 

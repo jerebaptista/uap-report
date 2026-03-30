@@ -4,7 +4,7 @@
  * be added to locales/pt.ts without changing this file.
  *
  * Key namespaces:
- * - phenomenon.*, environment.*  — case taxonomy tags
+ * - phenomenon.*, environment.*  — case taxonomy tags (incl. abducao, relacao_sexual)
  * - object.formato|tamanho|material|comportamento.*
  * - entity.raca|aparencia|altura|comunicacao|comportamento.*
  * - hynek.* — Hynek scale badge labels
