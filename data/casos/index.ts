@@ -34,12 +34,7 @@ const casesBySlug: Record<string, CasePageData> = Object.fromEntries(
 );
 
 /** Aliases de slug (ex.: maria-cintra -> caso-maria-cintra) */
-const slugAliases: Record<string, string> = {
-  "maria-cintra": "caso-maria-cintra",
-  "turibio-pereira": "caso-turibio-pereira",
-  "joao-prestes-filho": "caso-joao-prestes-filho",
-  "antonio-villas-boas": "caso-antonio-villas-boas",
-};
+const slugAliases: Record<string, string> = {};
 
 /** Converte CasePageData em ManualCaseInput para scripts que sincronizam com o Supabase. */
 export function toManualCaseInput(c: CasePageData): ManualCaseInput {
@@ -92,15 +87,9 @@ export function toManualCaseInput(c: CasePageData): ManualCaseInput {
   };
 }
 
-/** Casos no formato ManualCaseInput para scripts (update-manual-case, seed-manual-case). Chave: slug ou alias (ex.: maria-cintra). */
+/** Casos no formato ManualCaseInput para scripts (update-manual-case, seed-manual-case). Chave: slug. */
 export const manualCasesForDb: Record<string, ManualCaseInput> = Object.fromEntries(
-  Object.entries(casesBySlug).flatMap(([slug, c]) => [
-    [slug, toManualCaseInput(c)],
-    ...(slug === "caso-maria-cintra" ? [["maria-cintra", toManualCaseInput(c)]] as const : []),
-    ...(slug === "caso-turibio-pereira" ? [["turibio-pereira", toManualCaseInput(c)]] as const : []),
-    ...(slug === "caso-joao-prestes-filho" ? [["joao-prestes-filho", toManualCaseInput(c)]] as const : []),
-    ...(slug === "caso-antonio-villas-boas" ? [["antonio-villas-boas", toManualCaseInput(c)]] as const : []),
-  ])
+  Object.entries(casesBySlug).map(([slug, c]) => [slug, toManualCaseInput(c)])
 );
 
 export function getCaseBySlug(slug: string): CasePageData | null {
