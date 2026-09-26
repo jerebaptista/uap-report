@@ -2,6 +2,10 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getCaseBySlugFromDb, getCasesFromDb } from "@/lib/cases-db";
 import { getCaseBySlug, getAllCasesForList } from "@/data/casos";
+import {
+  getFenomenumLeanCaseBySlug,
+  getFenomenumLeanCaseList,
+} from "@/lib/fenomenum-lean-map";
 import { getResolvedRelatoImages } from "@/data/resolve-relato-images.server";
 import { Footer } from "@/components/layout/Footer";
 import { Item, ItemContent, ItemDescription, ItemHeader, ItemMedia, ItemTitle } from "@/components/ui/item";
@@ -19,7 +23,7 @@ import { formatCaseLocationDisplay } from "@/lib/format-case-location";
 
 export const dynamic = "force-dynamic";
 
-/** DB primeiro; em falha de Prisma/rede, tenta casos locais (evita 500 em produção). */
+/** DB primeiro; depois local; depois inventário lean Fenomenum. */
 async function resolveCaseData(slug: string): Promise<CasePageData | null> {
   try {
     const fromDb = await getCaseBySlugFromDb(slug);
@@ -27,7 +31,7 @@ async function resolveCaseData(slug: string): Promise<CasePageData | null> {
   } catch {
     /* pooler timeout, rede, etc. */
   }
-  return getCaseBySlug(slug) ?? null;
+  return getCaseBySlug(slug) ?? getFenomenumLeanCaseBySlug(slug) ?? null;
 }
 
 type Props = { params: Promise<{ slug: string }> };
@@ -273,7 +277,10 @@ export default async function CasePage({ params }: Props) {
   } catch {
     // Supabase inacessível
   }
-  const allCasesList = mergeCaseLists(dbCases, getAllCasesForList());
+  const allCasesList = mergeCaseLists(
+    mergeCaseLists(dbCases, getAllCasesForList()),
+    getFenomenumLeanCaseList()
+  );
 
   const heroUrl = caseData.heroImageUrl;
   const relatoImages = getResolvedRelatoImages(caseData);

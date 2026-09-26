@@ -52,6 +52,7 @@ export function CaseCard({
   locationName,
   heroImageUrl,
   hynekScale,
+  timeOfDay,
   onNavigate,
   variant = "vertical",
 }: CaseCardProps) {
@@ -83,12 +84,19 @@ export function CaseCard({
   const meta = (
     <>
       <div className="flex flex-wrap gap-1.5 shrink-0">
-        <Badge variant="muted" className="text-xs font-normal">
-          {year}
-        </Badge>
+        {year > 0 && (
+          <Badge variant="muted" className="text-xs font-normal">
+            {year}
+          </Badge>
+        )}
         {cityUf && (
           <Badge variant="muted" className="text-xs font-normal">
             {cityUf}
+          </Badge>
+        )}
+        {timeOfDay != null && timeOfDay >= 0 && timeOfDay <= 23 && (
+          <Badge variant="muted" className="text-xs font-normal">
+            ~{timeOfDay}h
           </Badge>
         )}
         {hynekShort && (

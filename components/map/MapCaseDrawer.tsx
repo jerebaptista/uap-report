@@ -96,9 +96,20 @@ export function MapCaseDetailContent({ case: item, onBack, onClose }: MapCaseDet
       </div>
       <div className="p-4 border-t shrink-0">
         <Button asChild className="w-full" size="lg">
-          <Link href={`/casos/${item.slug}`} className="inline-flex items-center justify-center">
-            Ler relato
-          </Link>
+          {item.externalUrl ? (
+            <a
+              href={item.externalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center"
+            >
+              Ver fonte
+            </a>
+          ) : (
+            <Link href={`/casos/${item.slug}`} className="inline-flex items-center justify-center">
+              Ler relato
+            </Link>
+          )}
         </Button>
       </div>
     </div>

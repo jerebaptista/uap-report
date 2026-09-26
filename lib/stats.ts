@@ -531,7 +531,9 @@ export function getStatsForCharts(cases?: CaseListItem[]): {
   }
 
   list.forEach((c) => {
-    yearMap.set(c.year, (yearMap.get(c.year) ?? 0) + 1);
+    if (c.year > 0) {
+      yearMap.set(c.year, (yearMap.get(c.year) ?? 0) + 1);
+    }
     if (c.month != null && c.month >= 1 && c.month <= 12) {
       monthMap.set(c.month, (monthMap.get(c.month) ?? 0) + 1);
     }

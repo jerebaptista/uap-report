@@ -17,7 +17,16 @@
     "db:studio": "npx prisma studio",
     "seed:map-test": "tsx scripts/seed-map-test-cases.ts",
     "seed:map-test:delete": "tsx scripts/delete-map-test-cases.ts",
-    "wipe:cases": "tsx scripts/wipe-all-cases.ts"
+    "wipe:cases": "tsx scripts/wipe-all-cases.ts",
+    "ingest:fenomenum": "tsx scripts/ingest-fenomenum-sample.ts",
+    "ingest:step": "tsx scripts/ingest-step.ts",
+    "ingest:fenomenum-discover": "tsx scripts/fenomenum-inventory.ts discover",
+    "ingest:fenomenum-batch": "tsx scripts/fenomenum-inventory.ts scrape-batch",
+    "ingest:fenomenum-status": "tsx scripts/fenomenum-inventory.ts status",
+    "ingest:wayback-classify": "tsx scripts/fenomenum-wayback-phase.ts classify",
+    "ingest:wayback-scrape": "tsx scripts/fenomenum-wayback-phase.ts scrape",
+    "ingest:wayback-heuristic": "tsx scripts/fenomenum-wayback-phase.ts heuristic",
+    "ingest:wayback-status": "tsx scripts/fenomenum-wayback-phase.ts status"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",
@@ -35,6 +44,7 @@
     "@radix-ui/react-toggle": "^1.1.10",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@vercel/analytics": "^2.0.1",
+    "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.0",
     "lucide-react": "^0.460.0",
@@ -51,6 +61,7 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
+    "@types/cheerio": "^0.22.35",
     "@types/mapbox-gl": "^3.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",

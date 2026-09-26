@@ -1,12 +1,8 @@
-/**
- * Página de Estatísticas:
- * Dados apenas do banco local (data/cases).
- */
-
 import { getStatsForCharts, getCaseCountByYearMonth, getStatsForWitnesses, getStatsSummary, getStatsForObjectByType, getStatsForEntityByType } from "@/lib/stats";
 import { getAllCasesForList } from "@/data/casos";
 import type { CaseListItem } from "@/data/casos";
 import { getCasesFromDb } from "@/lib/cases-db";
+import { getFenomenumLeanCaseList } from "@/lib/fenomenum-lean-map";
 import { compareCasesByDateDesc } from "@/lib/case-sort";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChartAreaWithSkeleton } from "@/components/stats/ChartAreaWithSkeleton";
@@ -41,7 +37,10 @@ export default async function EstatisticasPage() {
   } catch {
     // Supabase inacessível: usa só casos locais
   }
-  const cases: CaseListItem[] = mergeCaseLists(dbCases, getAllCasesForList());
+  const cases: CaseListItem[] = mergeCaseLists(
+    mergeCaseLists(dbCases, getAllCasesForList()),
+    getFenomenumLeanCaseList()
+  );
   /** undefined para getStatsForWitnesses/getStatsSummary usarem fallback (envolvidos dos casos locais). */
   const witnesses = undefined;
 

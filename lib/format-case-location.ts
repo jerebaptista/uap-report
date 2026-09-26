@@ -4,9 +4,10 @@
  */
 
 export function formatCityUfShort(city?: string | null, state?: string | null): string {
-  if (city?.trim() && state?.trim()) {
-    return `${city.trim()}/${state.trim().toUpperCase()}`;
-  }
+  const c = city?.trim() ?? "";
+  const uf = state?.trim().toUpperCase() ?? "";
+  if (c && uf) return `${c}/${uf}`;
+  if (uf) return uf;
   return "";
 }
 

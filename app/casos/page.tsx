@@ -1,11 +1,12 @@
 /**
  * Listagem de casos.
- * Dados: Supabase + casos locais (data/casos).
+ * Dados: Supabase + casos locais + inventário lean Fenomenum.
  */
 
 import type { Metadata } from "next";
 import { getCasesFromDb } from "@/lib/cases-db";
 import { getAllCasesForList } from "@/data/casos";
+import { getFenomenumLeanCaseList } from "@/lib/fenomenum-lean-map";
 import { CaseCard } from "@/components/casos/CaseCard";
 import { Footer } from "@/components/layout/Footer";
 import type { CaseListItem } from "@/data/casos";
@@ -46,7 +47,10 @@ export default async function CasosPage() {
   } catch {
     // Supabase inacessível: só casos locais
   }
-  const cases = mergeCaseLists(dbCases, getAllCasesForList());
+  const cases = mergeCaseLists(
+    mergeCaseLists(dbCases, getAllCasesForList()),
+    getFenomenumLeanCaseList()
+  );
 
   return (
     <div className="min-h-screen bg-muted/30 flex flex-col">
@@ -54,7 +58,8 @@ export default async function CasosPage() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Casos</h1>
           <p className="text-muted-foreground mt-1">
-            Estamos apenas começando. Em breve, você terá acesso aos casos mais intrigantes já documentados.
+            Inventário preliminar: nome, data, horário e local. Relatos completos entram conforme formos
+            enriquecendo cada ficha.
           </p>
         </div>
 

@@ -234,6 +234,8 @@ export interface CaseMapMarker {
   metaDescription?: string | null;
   heroImageUrl?: string | null;
   hynekScale?: string | null;
+  /** Link externo (ex.: inventário lean Fenomenum) — drawer usa em vez de /casos/[slug]. */
+  externalUrl?: string | null;
 }
 
 /** Busca casos com coordenadas para o mapa (home). Apenas Supabase. */

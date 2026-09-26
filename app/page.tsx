@@ -4,6 +4,10 @@ import { getCasesForMap, getAllCasesForList } from "@/data/casos";
 import type { CaseMapMarker } from "@/lib/cases-db";
 import type { CaseListItem } from "@/data/casos";
 import { compareCasesByDateDesc } from "@/lib/case-sort";
+import {
+  getFenomenumLeanCaseList,
+  getFenomenumLeanMapMarkers,
+} from "@/lib/fenomenum-lean-map";
 import { MapHomeLazy } from "./MapHomeLazy";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +54,15 @@ export default async function HomePage() {
   } catch {
     // Supabase inacessível: só casos locais
   }
-  const markers = mergeMapMarkers(dbMarkers, getCasesForMap());
-  const caseList = mergeCaseLists(dbCases, getAllCasesForList());
+  const leanMarkers = getFenomenumLeanMapMarkers();
+  const leanList = getFenomenumLeanCaseList();
+  const markers = mergeMapMarkers(
+    mergeMapMarkers(dbMarkers, getCasesForMap()),
+    leanMarkers
+  );
+  const caseList = mergeCaseLists(
+    mergeCaseLists(dbCases, getAllCasesForList()),
+    leanList
+  );
   return <MapHomeLazy markers={markers} caseList={caseList} />;
 }

@@ -36,6 +36,8 @@ export type MapMarker = {
   metaDescription?: string | null;
   heroImageUrl?: string | null;
   hynekScale?: string | null;
+  /** Fonte externa quando ainda não há página /casos/[slug]. */
+  externalUrl?: string | null;
 };
 
 /** Opções de estilo no seletor do mapa. "minimalista" segue o tema claro/escuro da interface. */
