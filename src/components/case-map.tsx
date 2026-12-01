@@ -208,9 +208,11 @@ export function CaseMap({ points, showEmptyState = points.length === 0 }: CaseMa
     import("maplibre-gl").then(({ Map: MapConstructor, NavigationControl }) => {
       if (cancelled) return;
 
+      const initialTheme = latest.current.theme;
+      appliedTheme.current = initialTheme;
       const created = new MapConstructor({
         container,
-        style: STYLE_URLS[latest.current.theme],
+        style: STYLE_URLS[initialTheme],
         center: INITIAL_CENTER,
         zoom: INITIAL_ZOOM,
         locale: {
