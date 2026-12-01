@@ -48,10 +48,16 @@ export const ptBR = {
     },
     selection: {
       close: "Fechar detalhes do caso",
+      preview: "Prévia do caso",
       sameLocation: "Casos neste mesmo local",
+      date: "Data",
+      place: "Local",
+      noPlace: "não informado",
       precision: "Precisão do local",
       uncertainty: "Raio de incerteza",
       noRadius: "não informado",
+      decade: "Década de {year}",
+      approximate: "Por volta de {year}",
     },
     precision: {
       EXACT_SITE: "Local exato",
@@ -61,6 +67,19 @@ export const ptBR = {
       REGION_APPROX: "Região aproximada",
       COUNTRY_CENTROID: "Centro do país",
       UNKNOWN: "Desconhecida",
+    },
+    datePrecision: {
+      EXACT: "Data exata",
+      MONTH: "Mês",
+      YEAR: "Ano",
+      DECADE: "Década",
+      APPROXIMATE: "Aproximada",
+    },
+    noResults: {
+      title: "Nenhum caso encontrado",
+      description:
+        "Nenhum caso corresponde à busca e aos filtros escolhidos. Tente outra cidade ou limpe os filtros.",
+      clear: "Limpar busca e filtros",
     },
     controls: {
       zoomIn: "Aproximar",
@@ -77,6 +96,18 @@ export const ptBR = {
     range: "{from} a {to}",
     summary: "{visible} de {total} casos no período",
     reset: "Mostrar todos os anos",
+  },
+  search: {
+    label: "Buscar casos por cidade",
+    placeholder: "Buscar por cidade",
+  },
+  filters: {
+    label: "Filtros do mapa",
+    state: "Estado",
+    allStates: "Todos os estados",
+    datePrecision: "Precisão da data",
+    locationPrecision: "Precisão do local",
+    clear: "Limpar busca e filtros",
   },
   pages: {
     home: {

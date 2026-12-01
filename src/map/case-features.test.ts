@@ -68,6 +68,10 @@ describe("feature collections", () => {
       occurredYear: FIXTURE_FAR.occurredYear,
       locationPrecision: "STATE_CENTROID",
       uncertaintyRadiusM: 250_000,
+      adminLevel1: "MG",
+      adminLevel2: null,
+      ibgeMunicipalityCode: null,
+      placeName: "Minas Gerais",
     });
   });
 

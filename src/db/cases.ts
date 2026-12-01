@@ -158,7 +158,11 @@ export function createCaseRepository(db: Database) {
                ST_Y(coordinates::geometry) AS latitude,
                ST_X(coordinates::geometry) AS longitude,
                UPPER(location_precision::text) AS "locationPrecision",
-               uncertainty_radius_m AS "uncertaintyRadiusM"
+               uncertainty_radius_m AS "uncertaintyRadiusM",
+               admin_level_1 AS "adminLevel1",
+               admin_level_2 AS "adminLevel2",
+               ibge_municipality_code AS "ibgeMunicipalityCode",
+               place_name AS "placeName"
         FROM cases
         WHERE status = 'published' AND coordinates IS NOT NULL
         ORDER BY occurred_on ASC, slug ASC`;

@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -188,40 +188,71 @@ describe("CaseMap layers", () => {
   });
 });
 
+const clickCase = (map: FakeMapInstance, slug: string) =>
+  act(() => map.fire("click", "case-points", { features: [{ properties: { slug } }] }));
+
 describe("CaseMap selection", () => {
   const copy = getDictionary("pt-BR").map;
 
-  it("shows precision and radius for a clicked case and closes on request", async () => {
+  it("opens a drawer with the case preview and closes on request", async () => {
     const { map } = await renderMap();
 
-    act(() =>
-      map.fire("click", "case-points", {
-        features: [{ properties: { slug: FIXTURE_FAR.slug } }],
-      }),
-    );
+    clickCase(map, FIXTURE_FAR.slug);
 
-    expect(screen.getByText(FIXTURE_FAR.title, { exact: false })).toBeInTheDocument();
-    expect(
-      screen.getByText(`${copy.selection.precision}: ${copy.precision.STATE_CENTROID}`),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/250 km/)).toBeInTheDocument();
+    const drawer = await screen.findByRole("dialog", { name: FIXTURE_FAR.title });
+    expect(within(drawer).getByText(copy.selection.preview)).toBeInTheDocument();
+    expect(within(drawer).getByText(copy.precision.STATE_CENTROID)).toBeInTheDocument();
+    expect(within(drawer).getByText("250 km")).toBeInTheDocument();
+    expect(within(drawer).getByText("Minas Gerais")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: copy.selection.close }));
-    expect(screen.queryByText(FIXTURE_FAR.title, { exact: false })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("says when a case has no radius", async () => {
+  it("stays open when interacting with the map outside the drawer", async () => {
     const { map } = await renderMap();
 
-    act(() =>
-      map.fire("click", "case-points", {
-        features: [{ properties: { slug: FIXTURE_NO_RADIUS.slug } }],
-      }),
-    );
+    clickCase(map, FIXTURE_FAR.slug);
+    expect(await screen.findByRole("dialog", { name: FIXTURE_FAR.title })).toBeInTheDocument();
 
-    expect(
-      screen.getByText(`${copy.selection.uncertainty}: ${copy.selection.noRadius}`),
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("region", { name: copy.label }));
+    expect(screen.getByRole("dialog", { name: FIXTURE_FAR.title })).toBeInTheDocument();
+  });
+
+  it("shows a year-only case as the year, never as January", async () => {
+    const { map } = await renderMap();
+
+    clickCase(map, FIXTURE_FAR.slug);
+
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getByText("2000")).toBeInTheDocument();
+    expect(within(drawer).getByText(copy.datePrecision.YEAR)).toBeInTheDocument();
+    expect(drawer).not.toHaveTextContent(/janeiro/i);
+  });
+
+  it("shows the full date of an exact-date case", async () => {
+    const exact = {
+      ...FIXTURE_FAR,
+      occurredOn: "2005-07-14",
+      datePrecision: "EXACT",
+      occurredYear: 2005,
+    } as const;
+    const { map } = await renderMap([exact]);
+
+    clickCase(map, exact.slug);
+
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getByText("14 de julho de 2005")).toBeInTheDocument();
+    expect(within(drawer).getByText(copy.datePrecision.EXACT)).toBeInTheDocument();
+  });
+
+  it("says when a case has no radius or place", async () => {
+    const { map } = await renderMap();
+
+    clickCase(map, FIXTURE_NO_RADIUS.slug);
+
+    const drawer = await screen.findByRole("dialog");
+    expect(within(drawer).getAllByText(copy.selection.noRadius)).toHaveLength(2);
   });
 
   it("lists the cases of a cluster that cannot split instead of zooming", async () => {
@@ -245,8 +276,8 @@ describe("CaseMap selection", () => {
     await waitFor(() =>
       expect(screen.getByText(copy.selection.sameLocation)).toBeInTheDocument(),
     );
-    expect(screen.getByText(FIXTURE_SHARED_A.title, { exact: false })).toBeInTheDocument();
-    expect(screen.getByText(FIXTURE_SHARED_B.title, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(FIXTURE_SHARED_A.title)).toBeInTheDocument();
+    expect(screen.getByText(FIXTURE_SHARED_B.title)).toBeInTheDocument();
     expect(map.easeTo).not.toHaveBeenCalled();
   });
 

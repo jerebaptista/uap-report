@@ -8,6 +8,10 @@ const base = {
   occurredYear: 2000,
   uncertaintyRadiusM: null,
   locationPrecision: "EXACT_SITE",
+  adminLevel1: null,
+  adminLevel2: null,
+  ibgeMunicipalityCode: null,
+  placeName: null,
 } as const;
 
 export const FIXTURE_NEARBY_A: MapPoint = {
@@ -18,6 +22,10 @@ export const FIXTURE_NEARBY_A: MapPoint = {
   latitude: 0.001,
   longitude: 0.001,
   uncertaintyRadiusM: 150,
+  adminLevel1: "MG",
+  adminLevel2: "Cidade Teste Gama",
+  ibgeMunicipalityCode: "0000003",
+  placeName: "Cidade Teste Gama",
 };
 
 export const FIXTURE_NEARBY_B: MapPoint = {
@@ -29,6 +37,10 @@ export const FIXTURE_NEARBY_B: MapPoint = {
   longitude: 0.002,
   locationPrecision: "NEIGHBORHOOD",
   uncertaintyRadiusM: 5_000,
+  adminLevel1: "SP",
+  adminLevel2: "Cidade Teste Beta",
+  ibgeMunicipalityCode: "0000002",
+  placeName: "Cidade Teste Beta",
 };
 
 export const FIXTURE_FAR: MapPoint = {
@@ -40,6 +52,8 @@ export const FIXTURE_FAR: MapPoint = {
   longitude: 5,
   locationPrecision: "STATE_CENTROID",
   uncertaintyRadiusM: 250_000,
+  adminLevel1: "MG",
+  placeName: "Minas Gerais",
 };
 
 export const FIXTURE_SHARED_A: MapPoint = {
@@ -51,6 +65,10 @@ export const FIXTURE_SHARED_A: MapPoint = {
   longitude: -5,
   locationPrecision: "CITY_CENTROID",
   uncertaintyRadiusM: 25_000,
+  adminLevel1: "MG",
+  adminLevel2: "Cidade Teste Alfa",
+  ibgeMunicipalityCode: "0000001",
+  placeName: "Cidade Teste Alfa",
 };
 
 export const FIXTURE_SHARED_B: MapPoint = {

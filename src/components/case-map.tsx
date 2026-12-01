@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { MapPinIcon, XIcon } from "lucide-react";
+import { MapPinIcon, SearchXIcon, XIcon } from "lucide-react";
 import type {
   GeoJSONSource,
   Map as MapLibreMap,
@@ -14,6 +14,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import type { MapPoint } from "@/domain";
 import { useI18n } from "@/i18n/provider";
 import {
@@ -24,6 +32,7 @@ import {
   toCaseFeatureCollection,
   toUncertaintyFeatureCollection,
 } from "@/map/case-features";
+import { formatCaseDate, formatCasePlace } from "@/map/case-preview";
 
 type MapTheme = "light" | "dark";
 
@@ -171,14 +180,59 @@ function toMapTheme(resolvedTheme: string | undefined): MapTheme {
   return resolvedTheme === "dark" ? "dark" : "light";
 }
 
+function CasePreview({ point, showTitle }: { point: MapPoint; showTitle: boolean }) {
+  const { dictionary, locale } = useI18n();
+  const copy = dictionary.map;
+  const place = formatCasePlace(point);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {showTitle && <p className="font-heading text-base font-medium">{point.title}</p>}
+      <dl className="flex flex-col gap-3 text-sm">
+        <div className="flex flex-col gap-1">
+          <dt className="text-muted-foreground">{copy.selection.date}</dt>
+          <dd className="flex flex-wrap items-center gap-2">
+            <span>{formatCaseDate(point, locale, copy.selection)}</span>
+            <Badge variant="secondary">{copy.datePrecision[point.datePrecision]}</Badge>
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-muted-foreground">{copy.selection.place}</dt>
+          <dd>{place ?? copy.selection.noPlace}</dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-muted-foreground">{copy.selection.precision}</dt>
+          <dd>
+            <Badge variant="secondary">{copy.precision[point.locationPrecision]}</Badge>
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-muted-foreground">{copy.selection.uncertainty}</dt>
+          <dd>
+            {point.uncertaintyRadiusM === null
+              ? copy.selection.noRadius
+              : formatUncertaintyRadius(point.uncertaintyRadiusM, locale)}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
 type CaseMapProps = {
   points: MapPoint[];
   // Hidden when the points are only filtered out, since the archive itself is not empty.
   showEmptyState?: boolean;
+  // Shown when a search or filter leaves no case, with a way back to the full archive.
+  noResults?: { onClear: () => void };
 };
 
-export function CaseMap({ points, showEmptyState = points.length === 0 }: CaseMapProps) {
-  const { dictionary, locale } = useI18n();
+export function CaseMap({
+  points,
+  showEmptyState = points.length === 0,
+  noResults,
+}: CaseMapProps) {
+  const { dictionary } = useI18n();
   const { resolvedTheme } = useTheme();
   const theme = toMapTheme(resolvedTheme);
 
@@ -322,62 +376,80 @@ export function CaseMap({ points, showEmptyState = points.length === 0 }: CaseMa
     >
       <div ref={containerRef} className="absolute inset-0" />
 
-      {showEmptyState && (
+      {noResults ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
-          <Card className="pointer-events-auto max-w-sm bg-card/95 shadow-lg">
+          <Card
+            role="status"
+            className="pointer-events-auto max-w-sm bg-card/95 shadow-lg"
+          >
             <CardContent className="flex flex-col items-center gap-3 text-center">
               <span className="flex size-12 items-center justify-center rounded-2xl bg-sage/25 text-primary">
-                <MapPinIcon className="size-6" />
+                <SearchXIcon className="size-6" />
               </span>
-              <p className="font-heading text-base font-medium">{copy.empty.title}</p>
-              <p className="text-sm text-muted-foreground">{copy.empty.description}</p>
+              <p className="font-heading text-base font-medium">{copy.noResults.title}</p>
+              <p className="text-sm text-muted-foreground">{copy.noResults.description}</p>
+              <Button variant="outline" size="sm" onClick={noResults.onClear}>
+                {copy.noResults.clear}
+              </Button>
             </CardContent>
           </Card>
         </div>
+      ) : (
+        showEmptyState && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+            <Card className="pointer-events-auto max-w-sm bg-card/95 shadow-lg">
+              <CardContent className="flex flex-col items-center gap-3 text-center">
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-sage/25 text-primary">
+                  <MapPinIcon className="size-6" />
+                </span>
+                <p className="font-heading text-base font-medium">{copy.empty.title}</p>
+                <p className="text-sm text-muted-foreground">{copy.empty.description}</p>
+              </CardContent>
+            </Card>
+          </div>
+        )
       )}
 
-      {selected.length > 0 && (
-        <Card
-          size="sm"
-          className="absolute bottom-4 left-4 max-h-[60%] w-[min(22rem,calc(100%-2rem))] overflow-y-auto bg-card/95 shadow-lg"
+      <Sheet
+        open={selected.length > 0}
+        modal={false}
+        onOpenChange={(open) => {
+          if (!open) setChosen([]);
+        }}
+      >
+        <SheetContent
+          side="left"
+          showCloseButton={false}
+          showOverlay={false}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onPointerDownOutside={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
         >
-          <CardContent className="flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-2">
-              {selected.length > 1 ? (
-                <p className="font-heading text-sm font-medium">{copy.selection.sameLocation}</p>
-              ) : (
-                <span />
-              )}
+          <SheetHeader className="pr-14">
+            <SheetTitle>
+              {selected.length > 1 ? copy.selection.sameLocation : selected[0]?.title}
+            </SheetTitle>
+            <SheetDescription>{copy.selection.preview}</SheetDescription>
+            <SheetClose asChild>
               <Button
                 variant="ghost"
                 size="icon-sm"
+                className="absolute top-4 right-4"
                 aria-label={copy.selection.close}
-                onClick={() => setChosen([])}
               >
                 <XIcon />
               </Button>
-            </div>
-            <ul className="flex flex-col gap-3">
-              {selected.map((point) => (
-                <li key={point.slug} className="flex flex-col gap-1.5">
-                  <p className="font-heading text-base font-medium">
-                    {point.title} <span className="text-muted-foreground">({point.occurredYear})</span>
-                  </p>
-                  <Badge variant="secondary" className="w-fit">
-                    {copy.selection.precision}: {copy.precision[point.locationPrecision]}
-                  </Badge>
-                  <p className="text-sm text-muted-foreground">
-                    {copy.selection.uncertainty}:{" "}
-                    {point.uncertaintyRadiusM === null
-                      ? copy.selection.noRadius
-                      : formatUncertaintyRadius(point.uncertaintyRadiusM, locale)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
+            </SheetClose>
+          </SheetHeader>
+          <ul className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 pb-6">
+            {selected.map((point) => (
+              <li key={point.slug}>
+                <CasePreview point={point} showTitle={selected.length > 1} />
+              </li>
+            ))}
+          </ul>
+        </SheetContent>
+      </Sheet>
     </Card>
   );
 }
