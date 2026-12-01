@@ -422,6 +422,8 @@ export function CaseMap({
           showCloseButton={false}
           showOverlay={false}
           onOpenAutoFocus={(event) => event.preventDefault()}
+          onPointerDownOutside={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
         >
           <SheetHeader className="pr-14">
             <SheetTitle>

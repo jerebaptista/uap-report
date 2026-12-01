@@ -209,6 +209,16 @@ describe("CaseMap selection", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("stays open when interacting with the map outside the drawer", async () => {
+    const { map } = await renderMap();
+
+    clickCase(map, FIXTURE_FAR.slug);
+    expect(await screen.findByRole("dialog", { name: FIXTURE_FAR.title })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("region", { name: copy.label }));
+    expect(screen.getByRole("dialog", { name: FIXTURE_FAR.title })).toBeInTheDocument();
+  });
+
   it("shows a year-only case as the year, never as January", async () => {
     const { map } = await renderMap();
 

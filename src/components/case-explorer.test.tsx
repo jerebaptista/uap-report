@@ -173,6 +173,32 @@ describe("CaseExplorer search and filters", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("does not show the search empty state on a timeline-only gap and keeps the period on clear", async () => {
+    const user = userEvent.setup();
+    const map = await renderExplorer("pt-BR");
+
+    const start = screen.getByRole("slider", { name: copy.timeline.startYear });
+    const end = screen.getByRole("slider", { name: copy.timeline.endYear });
+    start.focus();
+    await user.keyboard("{ArrowRight>2/}");
+    end.focus();
+    await user.keyboard("{ArrowLeft>15/}");
+
+    expect(screen.getByText("1992 a 1995")).toBeInTheDocument();
+    expect(mapSlugs(map)).toEqual([]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+    await user.type(search(), "alfa");
+    expect(screen.getByRole("status")).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole("search")).getByRole("button", { name: copy.filters.clear }),
+    );
+    expect(search()).toHaveValue("");
+    expect(screen.getByText("1992 a 1995")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
   it("filters by state, and offers only states that have cases", async () => {
     const user = userEvent.setup();
     const map = await renderExplorer("pt-BR");

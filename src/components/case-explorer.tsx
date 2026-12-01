@@ -94,14 +94,11 @@ export function CaseExplorer({ points }: { points: MapPoint[] }) {
 
   const update = (change: Partial<CaseFilterState>) =>
     setFilters((current) => ({ ...current, ...change }));
-  const clear = () => {
-    setFilters(EMPTY_FILTERS);
-    setSelection(null);
-  };
+  const clear = () => setFilters(EMPTY_FILTERS);
 
   const copy = dictionary.filters;
   const searchCopy = dictionary.search;
-  const noResults = points.length > 0 && visible.length === 0;
+  const noResults = points.length > 0 && filtered.length === 0;
 
   return (
     <>
