@@ -9,7 +9,7 @@ import type {
   MapLayerMouseEvent,
 } from "maplibre-gl";
 import { useTheme } from "next-themes";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -171,7 +171,13 @@ function toMapTheme(resolvedTheme: string | undefined): MapTheme {
   return resolvedTheme === "dark" ? "dark" : "light";
 }
 
-export function CaseMap({ points }: { points: MapPoint[] }) {
+type CaseMapProps = {
+  points: MapPoint[];
+  // Hidden when the points are only filtered out, since the archive itself is not empty.
+  showEmptyState?: boolean;
+};
+
+export function CaseMap({ points, showEmptyState = points.length === 0 }: CaseMapProps) {
   const { dictionary, locale } = useI18n();
   const { resolvedTheme } = useTheme();
   const theme = toMapTheme(resolvedTheme);
@@ -179,7 +185,12 @@ export function CaseMap({ points }: { points: MapPoint[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const appliedTheme = useRef<MapTheme>(theme);
-  const [selected, setSelected] = useState<MapPoint[]>([]);
+  const [chosen, setChosen] = useState<MapPoint[]>([]);
+  // A case the timeline filtered out can no longer stay selected.
+  const selected = useMemo(() => {
+    const slugs = new Set(points.map((point) => point.slug));
+    return chosen.filter((point) => slugs.has(point.slug));
+  }, [chosen, points]);
 
   const latest = useRef({ points, selected, theme });
   useEffect(() => {
@@ -218,8 +229,8 @@ export function CaseMap({ points }: { points: MapPoint[] }) {
 
       // setStyle drops custom sources and layers, so they are rebuilt on every style load.
       created.on("style.load", () => {
-        const { points: current, selected: chosen, theme: active } = latest.current;
-        installCaseLayers(created, current, chosen, active);
+        const { points: current, selected: currentSelected, theme: active } = latest.current;
+        installCaseLayers(created, current, currentSelected, active);
       });
 
       const pointsBySlug = () =>
@@ -233,7 +244,7 @@ export function CaseMap({ points }: { points: MapPoint[] }) {
         const clicked = [...slugs]
           .map((slug) => lookup.get(slug))
           .filter((point): point is MapPoint => point !== undefined);
-        if (clicked.length > 0) setSelected(clicked);
+        if (clicked.length > 0) setChosen(clicked);
       });
 
       created.on("click", "clusters", async (event: MapLayerMouseEvent) => {
@@ -249,7 +260,7 @@ export function CaseMap({ points }: { points: MapPoint[] }) {
           .filter((point): point is MapPoint => point !== undefined);
 
         if (shareExactPosition(leaves)) {
-          setSelected(leaves);
+          setChosen(leaves);
           return;
         }
         const zoom = await source.getClusterExpansionZoom(clusterId);
@@ -311,7 +322,7 @@ export function CaseMap({ points }: { points: MapPoint[] }) {
     >
       <div ref={containerRef} className="absolute inset-0" />
 
-      {points.length === 0 && (
+      {showEmptyState && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
           <Card className="pointer-events-auto max-w-sm bg-card/95 shadow-lg">
             <CardContent className="flex flex-col items-center gap-3 text-center">
@@ -341,7 +352,7 @@ export function CaseMap({ points }: { points: MapPoint[] }) {
                 variant="ghost"
                 size="icon-sm"
                 aria-label={copy.selection.close}
-                onClick={() => setSelected([])}
+                onClick={() => setChosen([])}
               >
                 <XIcon />
               </Button>

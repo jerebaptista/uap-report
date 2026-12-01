@@ -60,8 +60,11 @@ describe("feature collections", () => {
     const [feature] = toCaseFeatureCollection([FIXTURE_FAR]).features;
     expect(feature.geometry.coordinates).toEqual([FIXTURE_FAR.longitude, FIXTURE_FAR.latitude]);
     expect(feature.properties).toEqual({
+      id: FIXTURE_FAR.id,
       slug: FIXTURE_FAR.slug,
       title: FIXTURE_FAR.title,
+      occurredOn: "2000-01-01",
+      datePrecision: "YEAR",
       occurredYear: FIXTURE_FAR.occurredYear,
       locationPrecision: "STATE_CENTROID",
       uncertaintyRadiusM: 250_000,

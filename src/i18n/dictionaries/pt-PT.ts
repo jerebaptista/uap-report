@@ -72,6 +72,14 @@ export const ptPT: Dictionary = {
       mapFeedback: "Enviar comentário sobre o mapa",
     },
   },
+  timeline: {
+    label: "Cronologia dos casos",
+    startYear: "Ano inicial",
+    endYear: "Ano final",
+    range: "{from} a {to}",
+    summary: "{visible} de {total} casos no período",
+    reset: "Mostrar todos os anos",
+  },
   pages: {
     home: {
       title: "Mapa de casos",
