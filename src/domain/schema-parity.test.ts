@@ -39,6 +39,9 @@ const zodEnums: Record<string, z.ZodEnum> = {
   LicenseType: enums.licenseTypeSchema,
   PersonSex: enums.personSexSchema,
   WitnessRole: enums.witnessRoleSchema,
+  TagStatus: enums.tagStatusSchema,
+  TagProposalStatus: enums.tagProposalStatusSchema,
+  IngestionBatchStatus: enums.ingestionBatchStatusSchema,
 };
 
 describe("domain enums mirror prisma/schema.prisma", () => {

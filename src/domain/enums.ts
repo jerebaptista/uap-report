@@ -135,6 +135,23 @@ export const witnessRoleSchema = z.enum([
   "OTHER",
 ]);
 
+export const tagStatusSchema = z.enum(["ACTIVE", "DEPRECATED", "MERGED"]);
+
+export const tagProposalStatusSchema = z.enum([
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+  "MERGED",
+]);
+
+export const ingestionBatchStatusSchema = z.enum([
+  "PENDING",
+  "RUNNING",
+  "COMPLETED",
+  "FAILED",
+  "CANCELLED",
+]);
+
 export type CaseStatus = z.infer<typeof caseStatusSchema>;
 export type HynekScale = z.infer<typeof hynekScaleSchema>;
 export type ValleeClassification = z.infer<typeof valleeClassificationSchema>;
@@ -151,3 +168,6 @@ export type MediaKind = z.infer<typeof mediaKindSchema>;
 export type LicenseType = z.infer<typeof licenseTypeSchema>;
 export type PersonSex = z.infer<typeof personSexSchema>;
 export type WitnessRole = z.infer<typeof witnessRoleSchema>;
+export type TagStatus = z.infer<typeof tagStatusSchema>;
+export type TagProposalStatus = z.infer<typeof tagProposalStatusSchema>;
+export type IngestionBatchStatus = z.infer<typeof ingestionBatchStatusSchema>;
