@@ -25,6 +25,10 @@ const published = {
   coordinates: { latitude: 0.5, longitude: 0.25 },
   locationPrecision: "CITY_CENTROID",
   uncertaintyRadiusM: 25_000,
+  adminLevel1: "MG",
+  adminLevel2: "Cidade Teste Alfa",
+  ibgeMunicipalityCode: "0000001",
+  placeName: "Cidade Teste Alfa",
 } as const;
 
 describeWithDatabase("map points on PostgreSQL with PostGIS", () => {
@@ -66,6 +70,10 @@ describeWithDatabase("map points on PostgreSQL with PostGIS", () => {
         longitude: 0.25,
         locationPrecision: "CITY_CENTROID",
         uncertaintyRadiusM: 25_000,
+        adminLevel1: "MG",
+        adminLevel2: "Cidade Teste Alfa",
+        ibgeMunicipalityCode: "0000001",
+        placeName: "Cidade Teste Alfa",
       },
     ]);
   });

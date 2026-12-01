@@ -41,6 +41,10 @@ describe("GET /api/cases/geojson", () => {
         occurredYear: 2000,
         locationPrecision: "STATE_CENTROID",
         uncertaintyRadiusM: 250_000,
+        adminLevel1: "MG",
+        adminLevel2: null,
+        ibgeMunicipalityCode: null,
+        placeName: "Minas Gerais",
       },
     });
   });

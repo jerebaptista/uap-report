@@ -145,6 +145,10 @@ export const mapPointSchema = z.object({
   longitude: coordinatesSchema.shape.longitude,
   locationPrecision: locationPrecisionSchema,
   uncertaintyRadiusM: z.number().int().min(0).nullable(),
+  adminLevel1: z.string().min(1).nullable(),
+  adminLevel2: z.string().min(1).nullable(),
+  ibgeMunicipalityCode: z.string().regex(/^\d{7}$/).nullable(),
+  placeName: z.string().min(1).nullable(),
 });
 
 export type MapPoint = z.infer<typeof mapPointSchema>;
