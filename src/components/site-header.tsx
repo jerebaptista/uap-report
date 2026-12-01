@@ -42,7 +42,7 @@ export function SiteHeader() {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "rounded-xl px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                  active && "bg-secondary text-secondary-foreground",
+                  active && "bg-accent text-accent-foreground",
                 )}
               >
                 {translate(dictionary, item.labelKey)}
