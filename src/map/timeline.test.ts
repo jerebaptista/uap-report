@@ -32,6 +32,10 @@ describe("getYearBounds", () => {
   it("spans the earliest to the latest occurred year", () => {
     expect(getYearBounds(points)).toEqual([1970, 2005]);
   });
+
+  it("extends the upper bound through the end of a trailing decade case", () => {
+    expect(getYearBounds([decade1970s])).toEqual([1970, 1979]);
+  });
 });
 
 describe("filterByYearRange", () => {
