@@ -11,6 +11,10 @@ export const navigationItems: NavigationItem[] = [
   { href: "/people", labelKey: "navigation.people" },
   { href: "/analytics", labelKey: "navigation.analytics" },
   { href: "/about", labelKey: "navigation.about" },
+];
+
+export const footerNavigationItems: NavigationItem[] = [
+  { href: "/about", labelKey: "navigation.about" },
   { href: "/privacy", labelKey: "navigation.privacy" },
 ];
 

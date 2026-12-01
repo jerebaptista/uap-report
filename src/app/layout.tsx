@@ -3,10 +3,13 @@ import { Figtree, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
 
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { ThemeProvider } from "@/components/theme-provider";
 import { I18nProvider } from "@/i18n/provider";
 import { getRequestDictionary } from "@/i18n/server";
+import { toOpenGraphLocale } from "@/lib/page-metadata";
+import { getSiteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-sans" });
@@ -17,13 +20,20 @@ const geistMono = Geist_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { dictionary } = await getRequestDictionary();
+  const { locale, dictionary } = await getRequestDictionary();
   return {
+    metadataBase: getSiteUrl(),
+    applicationName: dictionary.site.name,
     title: {
       default: dictionary.site.name,
       template: `%s | ${dictionary.site.name}`,
     },
     description: dictionary.site.description,
+    openGraph: {
+      type: "website",
+      siteName: dictionary.site.name,
+      locale: toOpenGraphLocale(locale),
+    },
   };
 }
 
@@ -46,6 +56,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <I18nProvider locale={locale} dictionary={dictionary}>
             <SiteHeader />
             <main className="flex flex-1 flex-col">{children}</main>
+            <SiteFooter />
           </I18nProvider>
         </ThemeProvider>
       </body>
