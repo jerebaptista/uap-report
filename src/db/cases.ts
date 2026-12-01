@@ -4,10 +4,12 @@ import {
   caseInputSchema,
   caseRecordSchema,
   coordinatesSchema,
+  mapPointSchema,
   type CaseRecord,
   type CaseStatus,
   type DatePrecision,
   type LocationPrecision,
+  type MapPoint,
 } from "@/domain";
 import type { Case, Prisma } from "@/generated/prisma/client";
 
@@ -141,6 +143,23 @@ export function createCaseRepository(db: Database) {
 
       const [record] = await toRecords([await db.case.findUniqueOrThrow({ where: { id } })]);
       return record;
+    },
+
+    // Only published cases with a point reach the public map. The enum comes back as its
+    // database label, so UPPER() turns it into the domain value.
+    async listMapPoints(): Promise<MapPoint[]> {
+      const rows = await db.$queryRaw<unknown[]>`
+        SELECT slug,
+               title,
+               occurred_year AS "occurredYear",
+               ST_Y(coordinates::geometry) AS latitude,
+               ST_X(coordinates::geometry) AS longitude,
+               UPPER(location_precision::text) AS "locationPrecision",
+               uncertainty_radius_m AS "uncertaintyRadiusM"
+        FROM cases
+        WHERE status = 'published' AND coordinates IS NOT NULL
+        ORDER BY occurred_on ASC, slug ASC`;
+      return rows.map((row) => mapPointSchema.parse(row));
     },
 
     async findBySlug(slug: string): Promise<CaseRecord | null> {

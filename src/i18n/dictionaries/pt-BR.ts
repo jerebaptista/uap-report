@@ -39,12 +39,42 @@ export const ptBR = {
   common: {
     comingSoon: "Em breve",
   },
+  map: {
+    label: "Mapa interativo de casos",
+    empty: {
+      title: "Nenhum caso publicado ainda",
+      description:
+        "Quando houver casos publicados com localização, eles aparecerão aqui, agrupados no mapa.",
+    },
+    selection: {
+      close: "Fechar detalhes do caso",
+      sameLocation: "Casos neste mesmo local",
+      precision: "Precisão do local",
+      uncertainty: "Raio de incerteza",
+      noRadius: "não informado",
+    },
+    precision: {
+      EXACT_SITE: "Local exato",
+      NEIGHBORHOOD: "Bairro",
+      CITY_CENTROID: "Centro do município",
+      STATE_CENTROID: "Centro do estado",
+      REGION_APPROX: "Região aproximada",
+      COUNTRY_CENTROID: "Centro do país",
+      UNKNOWN: "Desconhecida",
+    },
+    controls: {
+      zoomIn: "Aproximar",
+      zoomOut: "Afastar",
+      resetBearing: "Orientar o mapa para o norte",
+      toggleAttribution: "Mostrar ou ocultar os créditos do mapa",
+      mapFeedback: "Enviar comentário sobre o mapa",
+    },
+  },
   pages: {
     home: {
       title: "Mapa de casos",
       description:
         "Explore os casos registrados no mapa, com localização, data e fontes de cada relato.",
-      mapPlaceholder: "O mapa interativo de casos será exibido aqui.",
     },
     cases: {
       title: "Casos",
