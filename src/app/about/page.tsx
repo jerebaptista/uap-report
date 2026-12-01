@@ -1,4 +1,4 @@
-import { SectionPage } from "@/components/section-page";
+import { InstitutionalPage } from "@/components/institutional-page";
 import { getPageMetadata } from "@/lib/page-metadata";
 
 export function generateMetadata() {
@@ -6,5 +6,5 @@ export function generateMetadata() {
 }
 
 export default function AboutPage() {
-  return <SectionPage pageKey="about" />;
+  return <InstitutionalPage pageKey="about" />;
 }

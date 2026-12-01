@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import HomePage from "@/app/page";
+import { InstitutionalPage } from "@/components/institutional-page";
 import { SectionPage } from "@/components/section-page";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
@@ -16,17 +17,14 @@ vi.mock("@/i18n/server", () => ({
   }),
 }));
 
-const sectionKeys: PageKey[] = [
-  "cases",
-  "people",
-  "analytics",
-  "about",
-  "privacy",
-];
+const sectionKeys: PageKey[] = ["cases", "people", "analytics"];
+const institutionalKeys = ["about", "privacy"] as const;
 
 beforeEach(() => {
   currentLocale = defaultLocale;
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe.each(locales)("route shells in %s", (locale) => {
   beforeEach(() => {
@@ -54,5 +52,50 @@ describe.each(locales)("route shells in %s", (locale) => {
     ).toBeInTheDocument();
     expect(screen.getByText(page.description)).toBeInTheDocument();
     expect(screen.getByText(dictionary.common.comingSoon)).toBeInTheDocument();
+  });
+
+  it.each(institutionalKeys)(
+    "renders the %s page with every translated section",
+    async (key) => {
+      render(await InstitutionalPage({ pageKey: key }));
+      const dictionary = getDictionary(locale);
+      const page = dictionary.pages[key];
+
+      expect(
+        screen.getByRole("heading", { level: 1, name: page.title }),
+      ).toBeInTheDocument();
+      for (const section of Object.values(page.sections)) {
+        expect(
+          screen.getByRole("heading", { level: 2, name: section.title }),
+        ).toBeInTheDocument();
+        expect(screen.getByText(section.body)).toBeInTheDocument();
+      }
+      expect(
+        screen.getByRole("heading", {
+          level: 2,
+          name: dictionary.institutional.contact.title,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(dictionary.common.comingSoon),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows the contact email only when it is configured", async () => {
+    const { container, unmount } = render(
+      await InstitutionalPage({ pageKey: "privacy" }),
+    );
+    const contact = getDictionary(locale).institutional.contact;
+    expect(screen.getByText(contact.unavailable)).toBeInTheDocument();
+    expect(container.querySelector("a[href^='mailto:']")).toBeNull();
+    unmount();
+
+    vi.stubEnv("CONTACT_EMAIL", "contact@example.org");
+    render(await InstitutionalPage({ pageKey: "privacy" }));
+    expect(
+      screen.getByRole("link", { name: "contact@example.org" }),
+    ).toHaveAttribute("href", "mailto:contact@example.org");
+    expect(screen.queryByText(contact.unavailable)).not.toBeInTheDocument();
   });
 });

@@ -14,6 +14,19 @@ export const ptPT: Dictionary = {
     analytics: "Análises",
     about: "Sobre",
     privacy: "Privacidade",
+    footerLabel: "Ligações institucionais",
+  },
+  footer: {
+    note: "Casos documentados a partir de fontes públicas citadas em cada registo.",
+    rights: "Todos os direitos reservados.",
+  },
+  institutional: {
+    contact: {
+      title: "Correções e contacto",
+      body: "Para corrigir uma informação ou pedir a remoção de um registo do acervo, escreva para o endereço abaixo e indique a página e a fonte em causa.",
+      action: "Enviar correio eletrónico",
+      unavailable: "O endereço de contacto será divulgado brevemente.",
+    },
   },
   theme: {
     toggle: "Alternar entre tema claro e escuro",
@@ -54,11 +67,55 @@ export const ptPT: Dictionary = {
       title: "Sobre",
       description:
         "O que é o UAP Report, como os casos são investigados e como as fontes são citadas.",
+      sections: {
+        mission: {
+          title: "O que é o UAP Report",
+          body: "Um arquivo aberto e orientado para o mapa que documenta ocorrências ufológicas, começando pelo Brasil e preparado para casos de outros países. O objetivo é reunir, num só lugar, o que as fontes públicas registam sobre cada caso.",
+        },
+        sources: {
+          title: "Como as fontes são citadas",
+          body: "Cada caso remete para as fontes públicas em que se baseia, como notícias, livros, documentos oficiais e arquivos. Afirmações sem fonte não entram. Quando a fonte não indica um dado, o campo fica em branco e surge como não especificado.",
+        },
+        facts: {
+          title: "Facto documentado e hipótese",
+          body: "O texto separa o que a fonte documenta das explicações propostas por investigadores ou pelo público. Uma hipótese nunca é apresentada como facto, e o site não atribui classificação de veracidade aos relatos.",
+        },
+        people: {
+          title: "Pessoas citadas nas fontes",
+          body: "Testemunhas e envolvidos surgem tal como as fontes públicas citadas os descrevem, sempre com atribuição. Não completamos biografias nem deduzimos idade, sexo ou profissão. Telefone, documento, morada, correio eletrónico e redes sociais não são publicados.",
+        },
+        uncertainty: {
+          title: "Local e data com incerteza",
+          body: "Muitos relatos antigos não trazem coordenadas exatas nem hora. O mapa mostra o grau de precisão de cada local e de cada data, sem inventar exatidão e sem deslocar pontos artificialmente.",
+        },
+      },
     },
     privacy: {
       title: "Privacidade",
       description:
         "Como tratamos os dados apresentados no site e os dados de navegação dos visitantes.",
+      sections: {
+        archive: {
+          title: "O acervo segue fontes públicas",
+          body: "As informações publicadas provêm de fontes públicas citadas em cada caso. O site reproduz o que essas fontes documentam e indica de onde cada dado foi retirado.",
+        },
+        people: {
+          title: "Pessoas e dados que não publicamos",
+          body: "Nome, papel e descrição de testemunhas e envolvidos são publicados quando a fonte citada os apresenta. Mesmo que uma fonte os mencione de passagem, não publicamos telefone, documento, morada completa, correio eletrónico nem redes sociais.",
+        },
+        submissions: {
+          title: "Relatos enviados por visitantes",
+          body: "Quando o envio de relatos estiver disponível, quem enviar o próprio relato poderá pedir que seja publicado sem nome. Esta opção aplica-se apenas ao relato enviado por quem o escreveu e não apaga nomes que já constam de notícias, livros ou documentos oficiais.",
+        },
+        requests: {
+          title: "Retificação ou remoção",
+          body: "Quem encontrar um dado incorreto ou quiser a retirada de informações sobre si pode pedir a retificação ou a remoção através do canal de contacto desta página. Cada pedido é analisado com base na fonte citada.",
+        },
+        browsing: {
+          title: "Dados de navegação",
+          body: "O site guarda no seu navegador apenas as preferências de idioma, num cookie chamado locale, e de tema claro ou escuro. Não usamos cookies de publicidade nem ferramentas de análise de comportamento. O fornecedor de alojamento pode registar dados técnicos de acesso, como o endereço IP, para operar e proteger o serviço.",
+        },
+      },
     },
   },
 };
