@@ -1,0 +1,370 @@
+"use client";
+
+import "maplibre-gl/dist/maplibre-gl.css";
+
+import { MapPinIcon, XIcon } from "lucide-react";
+import type {
+  GeoJSONSource,
+  Map as MapLibreMap,
+  MapLayerMouseEvent,
+} from "maplibre-gl";
+import { useTheme } from "next-themes";
+import { useEffect, useRef, useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import type { MapPoint } from "@/domain";
+import { useI18n } from "@/i18n/provider";
+import {
+  CLUSTER_MAX_ZOOM,
+  CLUSTER_RADIUS_PX,
+  formatUncertaintyRadius,
+  shareExactPosition,
+  toCaseFeatureCollection,
+  toUncertaintyFeatureCollection,
+} from "@/map/case-features";
+
+type MapTheme = "light" | "dark";
+
+const STYLE_URLS: Record<MapTheme, string> = {
+  light: "https://tiles.openfreemap.org/styles/positron",
+  dark: "https://tiles.openfreemap.org/styles/dark",
+};
+
+// Initial frame over Brazil; the base map itself is global.
+const INITIAL_CENTER: [number, number] = [-52, -14.5];
+const INITIAL_ZOOM = 4;
+const UNCERTAINTY_MIN_ZOOM = 5;
+
+const CASES_SOURCE = "cases";
+const UNCERTAINTY_SOURCE = "uncertainty";
+const SELECTED_SOURCE = "selected-uncertainty";
+
+// MapLibre paints on a canvas and cannot read CSS variables, so the zen palette is
+// repeated here as plain hex values for each theme.
+const COLORS: Record<
+  MapTheme,
+  { primary: string; surface: string; text: string; halo: string; uncertainty: string }
+> = {
+  light: {
+    primary: "#3e7960",
+    surface: "#ffffff",
+    text: "#ffffff",
+    halo: "#ffffff",
+    uncertainty: "#b98731",
+  },
+  dark: {
+    primary: "#80c6aa",
+    surface: "#171e26",
+    text: "#0f1419",
+    halo: "#171e26",
+    uncertainty: "#e0b95c",
+  },
+};
+
+const PRECISE_LOCATIONS = ["EXACT_SITE", "NEIGHBORHOOD"];
+
+function installCaseLayers(
+  map: MapLibreMap,
+  points: MapPoint[],
+  selected: MapPoint[],
+  theme: MapTheme,
+) {
+  const colors = COLORS[theme];
+
+  map.addSource(CASES_SOURCE, {
+    type: "geojson",
+    data: toCaseFeatureCollection(points),
+    cluster: true,
+    clusterRadius: CLUSTER_RADIUS_PX,
+    clusterMaxZoom: CLUSTER_MAX_ZOOM,
+  });
+  map.addSource(UNCERTAINTY_SOURCE, {
+    type: "geojson",
+    data: toUncertaintyFeatureCollection(points),
+  });
+  map.addSource(SELECTED_SOURCE, {
+    type: "geojson",
+    data: toUncertaintyFeatureCollection(selected),
+  });
+
+  map.addLayer({
+    id: "uncertainty-fill",
+    type: "fill",
+    source: UNCERTAINTY_SOURCE,
+    minzoom: UNCERTAINTY_MIN_ZOOM,
+    paint: { "fill-color": colors.uncertainty, "fill-opacity": 0.14 },
+  });
+  map.addLayer({
+    id: "uncertainty-outline",
+    type: "line",
+    source: UNCERTAINTY_SOURCE,
+    minzoom: UNCERTAINTY_MIN_ZOOM,
+    paint: {
+      "line-color": colors.uncertainty,
+      "line-width": 1,
+      "line-opacity": 0.7,
+      "line-dasharray": [2, 2],
+    },
+  });
+  map.addLayer({
+    id: "selected-fill",
+    type: "fill",
+    source: SELECTED_SOURCE,
+    paint: { "fill-color": colors.uncertainty, "fill-opacity": 0.28 },
+  });
+  map.addLayer({
+    id: "selected-outline",
+    type: "line",
+    source: SELECTED_SOURCE,
+    paint: { "line-color": colors.uncertainty, "line-width": 2 },
+  });
+  map.addLayer({
+    id: "clusters",
+    type: "circle",
+    source: CASES_SOURCE,
+    filter: ["has", "point_count"],
+    paint: {
+      "circle-color": colors.primary,
+      "circle-opacity": 0.9,
+      "circle-radius": ["step", ["get", "point_count"], 16, 10, 20, 50, 26],
+      "circle-stroke-width": 3,
+      "circle-stroke-color": colors.halo,
+    },
+  });
+  map.addLayer({
+    id: "cluster-count",
+    type: "symbol",
+    source: CASES_SOURCE,
+    filter: ["has", "point_count"],
+    layout: {
+      "text-field": ["get", "point_count_abbreviated"],
+      "text-font": ["Noto Sans Regular"],
+      "text-size": 13,
+      "text-allow-overlap": true,
+    },
+    paint: { "text-color": colors.text },
+  });
+  // Exact and neighborhood locations are solid dots. Anything coarser is a hollow ring,
+  // so a municipality or state centroid never reads as a precise spot.
+  map.addLayer({
+    id: "case-points",
+    type: "circle",
+    source: CASES_SOURCE,
+    filter: ["!", ["has", "point_count"]],
+    paint: {
+      "circle-radius": 7,
+      "circle-color": [
+        "case",
+        ["in", ["get", "locationPrecision"], ["literal", PRECISE_LOCATIONS]],
+        colors.primary,
+        colors.surface,
+      ],
+      "circle-stroke-width": 2.5,
+      "circle-stroke-color": colors.primary,
+    },
+  });
+}
+
+function toMapTheme(resolvedTheme: string | undefined): MapTheme {
+  return resolvedTheme === "dark" ? "dark" : "light";
+}
+
+export function CaseMap({ points }: { points: MapPoint[] }) {
+  const { dictionary, locale } = useI18n();
+  const { resolvedTheme } = useTheme();
+  const theme = toMapTheme(resolvedTheme);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
+  const appliedTheme = useRef<MapTheme>(theme);
+  const [selected, setSelected] = useState<MapPoint[]>([]);
+
+  const latest = useRef({ points, selected, theme });
+  useEffect(() => {
+    latest.current = { points, selected, theme };
+  });
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let cancelled = false;
+    let map: MapLibreMap | undefined;
+    const controls = dictionary.map.controls;
+
+    import("maplibre-gl").then(({ Map: MapConstructor, NavigationControl }) => {
+      if (cancelled) return;
+
+      const created = new MapConstructor({
+        container,
+        style: STYLE_URLS[latest.current.theme],
+        center: INITIAL_CENTER,
+        zoom: INITIAL_ZOOM,
+        locale: {
+          "NavigationControl.ZoomIn": controls.zoomIn,
+          "NavigationControl.ZoomOut": controls.zoomOut,
+          "NavigationControl.ResetBearing": controls.resetBearing,
+          "AttributionControl.ToggleAttribution": controls.toggleAttribution,
+          "AttributionControl.MapFeedback": controls.mapFeedback,
+        },
+      });
+      map = created;
+      mapRef.current = created;
+      created.addControl(new NavigationControl({ showCompass: false }), "top-right");
+
+      // setStyle drops custom sources and layers, so they are rebuilt on every style load.
+      created.on("style.load", () => {
+        const { points: current, selected: chosen, theme: active } = latest.current;
+        installCaseLayers(created, current, chosen, active);
+      });
+
+      const pointsBySlug = () =>
+        new Map<string, MapPoint>(latest.current.points.map((point) => [point.slug, point]));
+
+      // Features stacked on one pixel (same centroid, past the clustering zoom) are all
+      // returned by the click, so none of them is hidden behind the top one.
+      created.on("click", "case-points", (event: MapLayerMouseEvent) => {
+        const lookup = pointsBySlug();
+        const slugs = new Set((event.features ?? []).map((feature) => feature.properties?.slug as string));
+        const clicked = [...slugs]
+          .map((slug) => lookup.get(slug))
+          .filter((point): point is MapPoint => point !== undefined);
+        if (clicked.length > 0) setSelected(clicked);
+      });
+
+      created.on("click", "clusters", async (event: MapLayerMouseEvent) => {
+        const feature = event.features?.[0];
+        if (!feature || feature.geometry.type !== "Point") return;
+        const clusterId = feature.properties.cluster_id as number;
+        const pointCount = feature.properties.point_count as number;
+        const source = created.getSource(CASES_SOURCE) as GeoJSONSource;
+
+        const lookup = pointsBySlug();
+        const leaves = (await source.getClusterLeaves(clusterId, pointCount, 0))
+          .map((leaf) => lookup.get(leaf.properties?.slug as string))
+          .filter((point): point is MapPoint => point !== undefined);
+
+        if (shareExactPosition(leaves)) {
+          setSelected(leaves);
+          return;
+        }
+        const zoom = await source.getClusterExpansionZoom(clusterId);
+        created.easeTo({
+          center: feature.geometry.coordinates as [number, number],
+          zoom,
+        });
+      });
+
+      for (const layer of ["clusters", "case-points"]) {
+        created.on("mouseenter", layer, () => {
+          created.getCanvas().style.cursor = "pointer";
+        });
+        created.on("mouseleave", layer, () => {
+          created.getCanvas().style.cursor = "";
+        });
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      mapRef.current = null;
+      map?.remove();
+    };
+    // The map is created once; later prop and theme changes are applied by the effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || appliedTheme.current === theme) return;
+    appliedTheme.current = theme;
+    map.setStyle(STYLE_URLS[theme]);
+  }, [theme]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map?.isStyleLoaded()) return;
+    const casesSource = map.getSource(CASES_SOURCE) as GeoJSONSource | undefined;
+    casesSource?.setData(toCaseFeatureCollection(points));
+    const uncertaintySource = map.getSource(UNCERTAINTY_SOURCE) as GeoJSONSource | undefined;
+    uncertaintySource?.setData(toUncertaintyFeatureCollection(points));
+  }, [points]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map?.isStyleLoaded()) return;
+    const selectedSource = map.getSource(SELECTED_SOURCE) as GeoJSONSource | undefined;
+    selectedSource?.setData(toUncertaintyFeatureCollection(selected));
+  }, [selected]);
+
+  const copy = dictionary.map;
+
+  return (
+    <Card
+      className="relative min-h-[28rem] flex-1 gap-0 py-0"
+      role="region"
+      aria-label={copy.label}
+    >
+      <div ref={containerRef} className="absolute inset-0" />
+
+      {points.length === 0 && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
+          <Card className="pointer-events-auto max-w-sm bg-card/95 shadow-lg">
+            <CardContent className="flex flex-col items-center gap-3 text-center">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-sage/25 text-primary">
+                <MapPinIcon className="size-6" />
+              </span>
+              <p className="font-heading text-base font-medium">{copy.empty.title}</p>
+              <p className="text-sm text-muted-foreground">{copy.empty.description}</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {selected.length > 0 && (
+        <Card
+          size="sm"
+          className="absolute bottom-4 left-4 max-h-[60%] w-[min(22rem,calc(100%-2rem))] overflow-y-auto bg-card/95 shadow-lg"
+        >
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              {selected.length > 1 ? (
+                <p className="font-heading text-sm font-medium">{copy.selection.sameLocation}</p>
+              ) : (
+                <span />
+              )}
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={copy.selection.close}
+                onClick={() => setSelected([])}
+              >
+                <XIcon />
+              </Button>
+            </div>
+            <ul className="flex flex-col gap-3">
+              {selected.map((point) => (
+                <li key={point.slug} className="flex flex-col gap-1.5">
+                  <p className="font-heading text-base font-medium">
+                    {point.title} <span className="text-muted-foreground">({point.occurredYear})</span>
+                  </p>
+                  <Badge variant="secondary" className="w-fit">
+                    {copy.selection.precision}: {copy.precision[point.locationPrecision]}
+                  </Badge>
+                  <p className="text-sm text-muted-foreground">
+                    {copy.selection.uncertainty}:{" "}
+                    {point.uncertaintyRadiusM === null
+                      ? copy.selection.noRadius
+                      : formatUncertaintyRadius(point.uncertaintyRadiusM, locale)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+    </Card>
+  );
+}

@@ -7,8 +7,19 @@ import { SectionPage } from "@/components/section-page";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { PageKey } from "@/lib/page-metadata";
+import { renderWithProviders } from "@/test-utils";
 
 let currentLocale: Locale = defaultLocale;
+
+vi.mock("@/db/map-points", () => ({ loadMapPoints: async () => [] }));
+vi.mock("maplibre-gl", () => ({
+  Map: class {
+    on() {}
+    addControl() {}
+    remove() {}
+  },
+  NavigationControl: class {},
+}));
 
 vi.mock("@/i18n/server", () => ({
   getRequestDictionary: async () => ({
@@ -31,15 +42,17 @@ describe.each(locales)("route shells in %s", (locale) => {
     currentLocale = locale;
   });
 
-  it("renders the home map shell with translated copy", async () => {
-    render(await HomePage());
+  it("renders the home map with its empty state when there are no cases", async () => {
+    renderWithProviders(await HomePage(), locale);
     const page = getDictionary(locale).pages.home;
 
     expect(
       screen.getByRole("heading", { level: 1, name: page.title }),
     ).toBeInTheDocument();
     expect(screen.getByText(page.description)).toBeInTheDocument();
-    expect(screen.getByText(page.mapPlaceholder)).toBeInTheDocument();
+    const { map } = getDictionary(locale);
+    expect(screen.getByRole("region", { name: map.label })).toBeInTheDocument();
+    expect(screen.getByText(map.empty.title)).toBeInTheDocument();
   });
 
   it.each(sectionKeys)("renders the %s shell with translated copy", async (key) => {
