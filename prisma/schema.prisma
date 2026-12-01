@@ -268,9 +268,9 @@ model Case {
 
   hynekScale           HynekScale?           @map("hynek_scale")
   valleeClassification ValleeClassification? @map("vallee_classification")
-  physicalEffects      PhysicalEffect[]      @map("physical_effects")
-  environmentTags      EnvironmentTag[]      @map("environment_tags")
-  evidenceKinds        EvidenceKind[]        @map("evidence_kinds")
+  physicalEffects      PhysicalEffect[]      @default([]) @map("physical_effects")
+  environmentTags      EnvironmentTag[]      @default([]) @map("environment_tags")
+  evidenceKinds        EvidenceKind[]        @default([]) @map("evidence_kinds")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -311,6 +311,7 @@ model CaseSource {
   sourceDocument SourceDocument? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
   witnesses      CaseWitness[]
 
+  @@unique([caseId, id])
   @@index([caseId])
   @@index([sourceDocumentId])
   @@map("case_sources")
@@ -409,7 +410,7 @@ model CaseWitness {
 
   case   Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
   person Person     @relation(fields: [personId], references: [id], onDelete: Cascade)
-  source CaseSource @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  source CaseSource @relation(fields: [caseId, sourceId], references: [caseId, id], onDelete: NoAction)
 
   @@unique([caseId, personId])
   @@index([personId])

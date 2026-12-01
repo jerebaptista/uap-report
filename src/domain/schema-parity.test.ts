@@ -87,4 +87,18 @@ describe("prisma/schema.prisma", () => {
       /"date_precision" IN \('year', 'decade'\) AND "occurred_month" IS NULL/,
     );
   });
+
+  it("keeps a witness source on the same case with a composite foreign key", () => {
+    expect(migration).toMatch(
+      /FOREIGN KEY \("case_id", "source_id"\) REFERENCES "case_sources"\("case_id", "id"\) ON DELETE NO ACTION/,
+    );
+  });
+
+  it("creates required list columns as NOT NULL with an empty default", () => {
+    for (const column of ["physical_effects", "environment_tags", "evidence_kinds"]) {
+      expect(migration).toMatch(
+        new RegExp(`"${column}" "\\w+"\\[\\] NOT NULL DEFAULT ARRAY\\[\\]`),
+      );
+    }
+  });
 });

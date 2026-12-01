@@ -95,9 +95,9 @@ CREATE TABLE "cases" (
     "geocode_source" "geocode_source",
     "hynek_scale" "hynek_scale",
     "vallee_classification" "vallee_classification",
-    "physical_effects" "physical_effect"[],
-    "environment_tags" "environment_tag"[],
-    "evidence_kinds" "evidence_kind"[],
+    "physical_effects" "physical_effect"[] NOT NULL DEFAULT ARRAY[]::"physical_effect"[],
+    "environment_tags" "environment_tag"[] NOT NULL DEFAULT ARRAY[]::"environment_tag"[],
+    "evidence_kinds" "evidence_kind"[] NOT NULL DEFAULT ARRAY[]::"evidence_kind"[],
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -317,6 +317,9 @@ CREATE INDEX "case_sources_case_id_idx" ON "case_sources"("case_id");
 CREATE INDEX "case_sources_source_document_id_idx" ON "case_sources"("source_document_id");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "case_sources_case_id_id_key" ON "case_sources"("case_id", "id");
+
+-- CreateIndex
 CREATE INDEX "media_assets_case_id_idx" ON "media_assets"("case_id");
 
 -- CreateIndex
@@ -386,7 +389,7 @@ ALTER TABLE "case_witnesses" ADD CONSTRAINT "case_witnesses_case_id_fkey" FOREIG
 ALTER TABLE "case_witnesses" ADD CONSTRAINT "case_witnesses_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "people"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "case_witnesses" ADD CONSTRAINT "case_witnesses_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "case_sources"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "case_witnesses" ADD CONSTRAINT "case_witnesses_case_id_source_id_fkey" FOREIGN KEY ("case_id", "source_id") REFERENCES "case_sources"("case_id", "id") ON DELETE NO ACTION ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "tags" ADD CONSTRAINT "tags_merged_into_tag_id_fkey" FOREIGN KEY ("merged_into_tag_id") REFERENCES "tags"("id") ON DELETE SET NULL ON UPDATE CASCADE;
