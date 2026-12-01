@@ -1,0 +1,535 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Enums. Values are UPPER_SNAKE in code and lower_snake in the database.
+
+enum CaseStatus {
+  DRAFT          @map("draft")
+  PENDING_REVIEW @map("pending_review")
+  APPROVED       @map("approved")
+  PUBLISHED      @map("published")
+
+  @@map("case_status")
+}
+
+enum HynekScale {
+  NL       @map("nl")
+  DD       @map("dd")
+  RV       @map("rv")
+  CE_I     @map("ce_i")
+  CE_II    @map("ce_ii")
+  CE_III   @map("ce_iii")
+  CE_III_A @map("ce_iii_a")
+  CE_III_B @map("ce_iii_b")
+  CE_III_C @map("ce_iii_c")
+  CE_III_D @map("ce_iii_d")
+  CE_III_E @map("ce_iii_e")
+  CE_III_F @map("ce_iii_f")
+  CE_IV    @map("ce_iv")
+  CE_V     @map("ce_v")
+
+  @@map("hynek_scale")
+}
+
+enum ValleeClassification {
+  AN @map("an")
+  MA @map("ma")
+  FB @map("fb")
+  CE @map("ce")
+
+  @@map("vallee_classification")
+}
+
+enum LocationPrecision {
+  EXACT_SITE       @map("exact_site")
+  NEIGHBORHOOD     @map("neighborhood")
+  CITY_CENTROID    @map("city_centroid")
+  STATE_CENTROID   @map("state_centroid")
+  REGION_APPROX    @map("region_approx")
+  COUNTRY_CENTROID @map("country_centroid")
+  UNKNOWN          @map("unknown")
+
+  @@map("location_precision")
+}
+
+enum GeocodeSource {
+  MANUAL         @map("manual")
+  IBGE_CENTROID  @map("ibge_centroid")
+  OSM_NOMINATIM  @map("osm_nominatim")
+  SOURCE_ARTICLE @map("source_article")
+
+  @@map("geocode_source")
+}
+
+enum DatePrecision {
+  EXACT       @map("exact")
+  MONTH       @map("month")
+  YEAR        @map("year")
+  DECADE      @map("decade")
+  APPROXIMATE @map("approximate")
+
+  @@map("date_precision")
+}
+
+enum TimePrecision {
+  EXACT       @map("exact")
+  APPROXIMATE @map("approximate")
+  PERIOD_ONLY @map("period_only")
+  UNKNOWN     @map("unknown")
+
+  @@map("time_precision")
+}
+
+enum DayPeriod {
+  DAWN      @map("dawn")
+  MORNING   @map("morning")
+  AFTERNOON @map("afternoon")
+  EVENING   @map("evening")
+  NIGHT     @map("night")
+  UNKNOWN   @map("unknown")
+
+  @@map("day_period")
+}
+
+enum PhysicalEffect {
+  VEHICLE_FAILURE          @map("vehicle_failure")
+  ELECTRICAL_FAILURE       @map("electrical_failure")
+  RADIO_RADAR_INTERFERENCE @map("radio_radar_interference")
+  GROUND_MARKS             @map("ground_marks")
+  VEGETATION_CHANGE        @map("vegetation_change")
+  ANIMAL_REACTION          @map("animal_reaction")
+  PHYSIOLOGICAL_EFFECT     @map("physiological_effect")
+
+  @@map("physical_effect")
+}
+
+enum EnvironmentTag {
+  RURAL             @map("rural")
+  URBAN             @map("urban")
+  COASTAL           @map("coastal")
+  MOUNTAIN          @map("mountain")
+  HIGHWAY           @map("highway")
+  MILITARY_FACILITY @map("military_facility")
+  HOSPITAL          @map("hospital")
+  AERIAL            @map("aerial")
+
+  @@map("environment_tag")
+}
+
+enum EvidenceKind {
+  ARCHIVE_PHOTO  @map("archive_photo")
+  ARCHIVE_VIDEO  @map("archive_video")
+  RADAR_RECORD   @map("radar_record")
+  PHYSICAL_TRACE @map("physical_trace")
+
+  @@map("evidence_kind")
+}
+
+enum SourceKind {
+  ARTICLE         @map("article")
+  BOOK            @map("book")
+  OFFICIAL_RECORD @map("official_record")
+  VIDEO           @map("video")
+  PODCAST         @map("podcast")
+  WEB_ARCHIVE     @map("web_archive")
+  OTHER           @map("other")
+
+  @@map("source_kind")
+}
+
+enum MediaKind {
+  PHOTO             @map("photo")
+  SKETCH            @map("sketch")
+  OFFICIAL_DOCUMENT @map("official_document")
+  MAP_ARCHIVE       @map("map_archive")
+  ILLUSTRATION      @map("illustration")
+
+  @@map("media_kind")
+}
+
+enum LicenseType {
+  PUBLIC_DOMAIN      @map("public_domain")
+  GOV_BR_OPEN        @map("gov_br_open")
+  CREATIVE_COMMONS   @map("creative_commons")
+  EDITORIAL_CITATION @map("editorial_citation")
+  AI_ILLUSTRATIVE    @map("ai_illustrative")
+  RESTRICTED_PENDING @map("restricted_pending")
+
+  @@map("license_type")
+}
+
+enum PersonSex {
+  FEMALE  @map("female")
+  MALE    @map("male")
+  UNKNOWN @map("unknown")
+
+  @@map("person_sex")
+}
+
+enum WitnessRole {
+  WITNESS    @map("witness")
+  VICTIM     @map("victim")
+  MILITARY   @map("military")
+  PILOT      @map("pilot")
+  RESEARCHER @map("researcher")
+  ABDUCTEE   @map("abductee")
+  DECEASED   @map("deceased")
+  OTHER      @map("other")
+
+  @@map("witness_role")
+}
+
+enum TagStatus {
+  ACTIVE     @map("active")
+  DEPRECATED @map("deprecated")
+  MERGED     @map("merged")
+
+  @@map("tag_status")
+}
+
+enum TagProposalStatus {
+  PENDING  @map("pending")
+  APPROVED @map("approved")
+  REJECTED @map("rejected")
+  MERGED   @map("merged")
+
+  @@map("tag_proposal_status")
+}
+
+enum PrivacyRequestKind {
+  RECTIFICATION @map("rectification")
+  REMOVAL       @map("removal")
+
+  @@map("privacy_request_kind")
+}
+
+enum PrivacyRequestStatus {
+  RECEIVED  @map("received")
+  IN_REVIEW @map("in_review")
+  RESOLVED  @map("resolved")
+  REJECTED  @map("rejected")
+
+  @@map("privacy_request_status")
+}
+
+enum IngestionBatchStatus {
+  PENDING   @map("pending")
+  RUNNING   @map("running")
+  COMPLETED @map("completed")
+  FAILED    @map("failed")
+  CANCELLED @map("cancelled")
+
+  @@map("ingestion_batch_status")
+}
+
+// Cases
+
+// `coordinates` is a PostGIS geography(Point, 4326). Prisma cannot read or write it,
+// so reads and writes go through raw SQL (ST_MakePoint, ST_X, ST_Y). There is no
+// jitter and no duplicated latitude/longitude columns.
+//
+// Date columns keep uncertainty as data. `occurred_on` is an orderable anchor
+// (day 01 when the day is unknown, 01-01 when the month is unknown) and must always
+// be read together with `date_precision`. `occurred_month` is NULL for YEAR and
+// DECADE so cases without a known month never fall into January.
+model Case {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String     @unique
+  title       String
+  summary     String?
+  status      CaseStatus @default(DRAFT)
+  publishedAt DateTime?  @map("published_at") @db.Timestamptz(6)
+
+  occurredOn      DateTime      @map("occurred_on") @db.Date
+  datePrecision   DatePrecision @map("date_precision")
+  occurredYear    Int           @map("occurred_year") @db.SmallInt
+  occurredMonth   Int?          @map("occurred_month") @db.SmallInt
+  occurredDay     Int?          @map("occurred_day") @db.SmallInt
+  timeOfDayHour   Int?          @map("time_of_day_hour") @db.SmallInt
+  timePrecision   TimePrecision @default(UNKNOWN) @map("time_precision")
+  dayPeriod       DayPeriod     @default(UNKNOWN) @map("day_period")
+  durationMinutes Int?          @map("duration_minutes")
+
+  coordinates          Unsupported("geography(Point, 4326)")?
+  locationPrecision    LocationPrecision                      @default(UNKNOWN) @map("location_precision")
+  uncertaintyRadiusM   Int?                                   @map("uncertainty_radius_m")
+  countryCode          String                                 @default("BR") @map("country_code") @db.Char(2)
+  adminLevel1          String?                                @map("admin_level_1")
+  adminLevel2          String?                                @map("admin_level_2")
+  ibgeMunicipalityCode String?                                @map("ibge_municipality_code") @db.Char(7)
+  placeName            String?                                @map("place_name")
+  geocodeSource        GeocodeSource?                         @map("geocode_source")
+
+  hynekScale           HynekScale?           @map("hynek_scale")
+  valleeClassification ValleeClassification? @map("vallee_classification")
+  physicalEffects      PhysicalEffect[]      @map("physical_effects")
+  environmentTags      EnvironmentTag[]      @map("environment_tags")
+  evidenceKinds        EvidenceKind[]        @map("evidence_kinds")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sources         CaseSource[]
+  mediaAssets     MediaAsset[]
+  objects         CaseObject[]
+  beings          CaseBeing[]
+  witnesses       CaseWitness[]
+  tags            CaseTag[]
+  tagProposals    TagProposal[]
+  privacyRequests PrivacyRequest[]
+
+  @@index([coordinates], type: Gist)
+  @@index([occurredYear])
+  @@index([countryCode, adminLevel1])
+  @@index([status])
+  @@index([hynekScale])
+  @@map("cases")
+}
+
+model CaseSource {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId           String     @map("case_id") @db.Uuid
+  sourceDocumentId String?    @map("source_document_id") @db.Uuid
+  kind             SourceKind
+  title            String
+  url              String?
+  archiveUrl       String?    @map("archive_url")
+  publisher        String?
+  author           String?
+  referenceCode    String?    @map("reference_code")
+  publishedOn      DateTime?  @map("published_on") @db.Date
+  position         Int        @default(0)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  case           Case            @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  sourceDocument SourceDocument? @relation(fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+  witnesses      CaseWitness[]
+
+  @@index([caseId])
+  @@index([sourceDocumentId])
+  @@map("case_sources")
+}
+
+model MediaAsset {
+  id                 String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId             String      @map("case_id") @db.Uuid
+  kind               MediaKind
+  storageUrl         String      @map("storage_url")
+  sourceUrl          String?     @map("source_url")
+  archiveUrl         String?     @map("archive_url")
+  authorOrCollection String?     @map("author_or_collection")
+  licenseType        LicenseType @default(RESTRICTED_PENDING) @map("license_type")
+  attributionText    String?     @map("attribution_text")
+  caption            String?
+  reviewedBy         String?     @map("reviewed_by")
+  isApproved         Boolean     @default(false) @map("is_approved")
+  position           Int         @default(0)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+  @@map("media_assets")
+}
+
+model CaseObject {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId             String   @map("case_id") @db.Uuid
+  shape              String?
+  sizeCategory       String?  @map("size_category")
+  materialAppearance String?  @map("material_appearance")
+  luminosity         String?
+  soundProfile       String?  @map("sound_profile")
+  flightBehavior     String?  @map("flight_behavior")
+  position           Int      @default(0)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+  @@map("case_objects")
+}
+
+model CaseBeing {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId            String   @map("case_id") @db.Uuid
+  archetype         String?
+  apparentHeightCm  Int?     @map("apparent_height_cm") @db.SmallInt
+  morphology        String?
+  clothing          String?
+  communicationMode String?  @map("communication_mode")
+  behavior          String?
+  position          Int      @default(0)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId])
+  @@map("case_beings")
+}
+
+// People
+
+// People are published as the cited public sources document them. Attribution lives
+// on `case_witnesses.source_id`, which is required.
+model Person {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String    @unique
+  displayName String    @map("display_name")
+  description String?
+  sex         PersonSex @default(UNKNOWN)
+  birthYear   Int?      @map("birth_year") @db.SmallInt
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  witnesses       CaseWitness[]
+  privacyRequests PrivacyRequest[]
+
+  @@map("people")
+}
+
+model CaseWitness {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId     String      @map("case_id") @db.Uuid
+  personId   String      @map("person_id") @db.Uuid
+  sourceId   String      @map("source_id") @db.Uuid
+  role       WitnessRole
+  occupation String?
+  ageYears   Int?        @map("age_years") @db.SmallInt
+  ageBracket String?     @map("age_bracket")
+  sex        PersonSex?
+  account    String?
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  case   Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  person Person     @relation(fields: [personId], references: [id], onDelete: Cascade)
+  source CaseSource @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+
+  @@unique([caseId, personId])
+  @@index([personId])
+  @@index([sourceId])
+  @@map("case_witnesses")
+}
+
+// Taxonomy
+
+model Tag {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  namespace       String
+  slug            String
+  labelPtBr       String    @map("label_pt_br")
+  labelPtPt       String?   @map("label_pt_pt")
+  description     String?
+  isCore          Boolean   @default(false) @map("is_core")
+  status          TagStatus @default(ACTIVE)
+  mergedIntoTagId String?   @map("merged_into_tag_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  mergedInto        Tag?          @relation("TagMerge", fields: [mergedIntoTagId], references: [id], onDelete: SetNull)
+  mergedFrom        Tag[]         @relation("TagMerge")
+  cases             CaseTag[]
+  resolvedProposals TagProposal[]
+
+  @@unique([namespace, slug])
+  @@index([status])
+  @@map("tags")
+}
+
+model CaseTag {
+  caseId String @map("case_id") @db.Uuid
+  tagId  String @map("tag_id") @db.Uuid
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([caseId, tagId])
+  @@index([tagId])
+  @@map("case_tags")
+}
+
+model TagProposal {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId          String?           @map("case_id") @db.Uuid
+  batchId         String?           @map("batch_id") @db.Uuid
+  namespace       String
+  proposedSlug    String            @map("proposed_slug")
+  exampleExcerpt  String?           @map("example_excerpt")
+  occurrenceCount Int               @default(1) @map("occurrence_count")
+  status          TagProposalStatus @default(PENDING)
+  resolvedTagId   String?           @map("resolved_tag_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt      DateTime?         @map("resolved_at") @db.Timestamptz(6)
+
+  case        Case?           @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  batch       IngestionBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  resolvedTag Tag?            @relation(fields: [resolvedTagId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([namespace, proposedSlug])
+  @@map("tag_proposals")
+}
+
+// Ingestion
+
+model IngestionBatch {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label          String?
+  status         IngestionBatchStatus @default(PENDING)
+  targetCount    Int                  @map("target_count")
+  budgetLimitUsd Decimal              @map("budget_limit_usd") @db.Decimal(10, 2)
+  tokensUsed     BigInt               @default(0) @map("tokens_used")
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  startedAt      DateTime?            @map("started_at") @db.Timestamptz(6)
+  finishedAt     DateTime?            @map("finished_at") @db.Timestamptz(6)
+
+  sourceDocuments SourceDocument[]
+  tagProposals    TagProposal[]
+
+  @@index([status])
+  @@map("ingestion_batches")
+}
+
+// `content_hash` is unique so the same text is never fetched or paid for twice.
+model SourceDocument {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batchId     String?    @map("batch_id") @db.Uuid
+  kind        SourceKind
+  url         String
+  archiveUrl  String?    @map("archive_url")
+  contentHash String     @unique @map("content_hash")
+  cleanText   String?    @map("clean_text")
+  fetchedAt   DateTime   @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  batch       IngestionBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  caseSources CaseSource[]
+
+  @@index([batchId])
+  @@map("source_documents")
+}
+
+// Privacy
+
+model PrivacyRequest {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind           PrivacyRequestKind
+  status         PrivacyRequestStatus @default(RECEIVED)
+  requesterEmail String               @map("requester_email")
+  message        String
+  caseId         String?              @map("case_id") @db.Uuid
+  personId       String?              @map("person_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt     DateTime?            @map("resolved_at") @db.Timestamptz(6)
+
+  case   Case?   @relation(fields: [caseId], references: [id], onDelete: SetNull)
+  person Person? @relation(fields: [personId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("privacy_requests")
+}
