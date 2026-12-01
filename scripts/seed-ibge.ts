@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 import { Client } from "pg";
 
 import { fetchIbgeGazetteer } from "../src/geo/ibge-source";
