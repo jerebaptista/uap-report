@@ -15,8 +15,11 @@ function yearSpan({ occurredYear, datePrecision }: TimelinePoint): YearRange {
 
 export function getYearBounds(points: readonly TimelinePoint[]): YearRange | null {
   if (points.length === 0) return null;
-  const years = points.map((point) => point.occurredYear);
-  return [Math.min(...years), Math.max(...years)];
+  const spans = points.map(yearSpan);
+  return [
+    Math.min(...spans.map(([start]) => start)),
+    Math.max(...spans.map(([, end]) => end)),
+  ];
 }
 
 export function filterByYearRange<T extends TimelinePoint>(

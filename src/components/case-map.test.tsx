@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CaseMap } from "@/components/case-map";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { locales } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import {
@@ -106,6 +107,7 @@ async function renderMap(points = FIXTURE_POINTS, locale: (typeof locales)[numbe
 
 beforeEach(() => {
   maps.instances.length = 0;
+  localStorage.clear();
 });
 
 describe.each(locales)("CaseMap in %s", (locale) => {
@@ -165,6 +167,24 @@ describe("CaseMap layers", () => {
     const { map, unmount } = await renderMap();
     unmount();
     expect(map.removed).toBe(true);
+  });
+
+  it("restyles the map to light when mounted in dark theme and toggled", async () => {
+    localStorage.setItem("theme", "dark");
+    renderWithProviders(
+      <>
+        <ThemeToggle />
+        <CaseMap points={FIXTURE_POINTS} />
+      </>,
+      "pt-BR",
+    );
+    await waitFor(() => expect(maps.instances).toHaveLength(1));
+    const map = maps.instances[0] as FakeMapInstance & { setStyle: ReturnType<typeof vi.fn> };
+    expect(map.options.style).toBe("https://tiles.openfreemap.org/styles/dark");
+
+    await userEvent.click(screen.getByRole("button", { name: getDictionary("pt-BR").theme.toggle }));
+
+    expect(map.setStyle).toHaveBeenCalledWith("https://tiles.openfreemap.org/styles/positron");
   });
 });
 
