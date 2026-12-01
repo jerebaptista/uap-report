@@ -13,4 +13,13 @@ export const caseSourceInputSchema = z.object({
   publishedOn: z.iso.date().nullable().default(null),
 });
 
+export const caseSourceRecordSchema = caseSourceInputSchema.extend({
+  id: z.uuid(),
+  caseId: z.uuid(),
+  sourceDocumentId: z.uuid().nullable(),
+  position: z.number().int(),
+  createdAt: z.date(),
+});
+
 export type CaseSourceInput = z.infer<typeof caseSourceInputSchema>;
+export type CaseSourceRecord = z.infer<typeof caseSourceRecordSchema>;

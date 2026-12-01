@@ -61,7 +61,11 @@ const baseCaseInputSchema = z.object({
 });
 
 // Issue messages are stable codes, ready to be looked up in the i18n dictionaries.
-export const caseInputSchema = baseCaseInputSchema.superRefine((input, ctx) => {
+// The same checks run on writes (caseInputSchema) and on reads (caseRecordSchema).
+function checkCaseInvariants(
+  input: z.infer<typeof baseCaseInputSchema>,
+  ctx: z.RefinementCtx,
+) {
   const issue = (path: string, message: string) =>
     ctx.addIssue({ code: "custom", path: [path], message });
 
@@ -113,6 +117,18 @@ export const caseInputSchema = baseCaseInputSchema.superRefine((input, ctx) => {
   ) {
     issue("coordinates", "case.coordinates.requiredForPrecision");
   }
-});
+}
+
+export const caseInputSchema = baseCaseInputSchema.superRefine(checkCaseInvariants);
+
+export const caseRecordSchema = baseCaseInputSchema
+  .extend({
+    id: z.uuid(),
+    publishedAt: z.date().nullable(),
+    createdAt: z.date(),
+    updatedAt: z.date(),
+  })
+  .superRefine(checkCaseInvariants);
 
 export type CaseInput = z.infer<typeof caseInputSchema>;
+export type CaseRecord = z.infer<typeof caseRecordSchema>;

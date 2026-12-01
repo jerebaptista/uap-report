@@ -379,6 +379,10 @@ model CaseBeing {
 
 // People are published as the cited public sources document them. Attribution lives
 // on `case_witnesses.source_id`, which is required.
+//
+// `redacted_at` records an accepted removal request (privacy_requests). A redacted
+// person, or a redacted witness link, is kept for audit but never returned by
+// public reads.
 model Person {
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   slug        String    @unique
@@ -386,6 +390,7 @@ model Person {
   description String?
   sex         PersonSex @default(UNKNOWN)
   birthYear   Int?      @map("birth_year") @db.SmallInt
+  redactedAt  DateTime? @map("redacted_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -406,6 +411,7 @@ model CaseWitness {
   ageBracket String?     @map("age_bracket")
   sex        PersonSex?
   account    String?
+  redactedAt DateTime?   @map("redacted_at") @db.Timestamptz(6)
   createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
 
   case   Case       @relation(fields: [caseId], references: [id], onDelete: Cascade)
