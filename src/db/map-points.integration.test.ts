@@ -56,14 +56,39 @@ describeWithDatabase("map points on PostgreSQL with PostGIS", () => {
 
     expect(points).toEqual([
       {
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         slug: "fixture-published",
         title: "FIXTURE published (not a real case)",
+        occurredOn: "2000-01-01",
+        datePrecision: "YEAR",
         occurredYear: 2000,
         latitude: 0.5,
         longitude: 0.25,
         locationPrecision: "CITY_CENTROID",
         uncertaintyRadiusM: 25_000,
       },
+    ]);
+  });
+
+  it("keeps the date anchor and its precision, so year-only cases are not read as January", async () => {
+    const cases = createCaseRepository(db);
+    await cases.create(published);
+    await cases.create({
+      ...published,
+      slug: "fixture-exact",
+      title: "FIXTURE exact date (not a real case)",
+      occurredOn: "2005-07-14",
+      datePrecision: "EXACT",
+      occurredYear: 2005,
+      occurredMonth: 7,
+      occurredDay: 14,
+    });
+
+    const points = await cases.listMapPoints();
+
+    expect(points.map(({ slug, occurredOn, datePrecision }) => [slug, occurredOn, datePrecision])).toEqual([
+      ["fixture-published", "2000-01-01", "YEAR"],
+      ["fixture-exact", "2005-07-14", "EXACT"],
     ]);
   });
 

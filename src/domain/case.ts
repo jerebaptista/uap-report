@@ -135,8 +135,11 @@ export type CaseRecord = z.infer<typeof caseRecordSchema>;
 
 // Lean projection for the map: just enough to place, label and size one case.
 export const mapPointSchema = z.object({
+  id: z.uuid(),
   slug: slugSchema,
   title: z.string().min(1),
+  occurredOn: z.iso.date(),
+  datePrecision: datePrecisionSchema,
   occurredYear: z.number().int(),
   latitude: coordinatesSchema.shape.latitude,
   longitude: coordinatesSchema.shape.longitude,

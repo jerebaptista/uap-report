@@ -1,4 +1,4 @@
-import { CaseMap } from "@/components/case-map";
+import { CaseExplorer } from "@/components/case-explorer";
 import { PageShell } from "@/components/page-shell";
 import { loadMapPoints } from "@/db/map-points";
 import { getRequestDictionary } from "@/i18n/server";
@@ -15,7 +15,7 @@ export default async function HomePage() {
 
   return (
     <PageShell title={page.title} description={page.description}>
-      <CaseMap points={points} />
+      <CaseExplorer points={points} />
     </PageShell>
   );
 }

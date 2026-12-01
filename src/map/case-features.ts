@@ -2,10 +2,7 @@ import type { Feature, FeatureCollection, Point, Polygon } from "geojson";
 
 import type { MapPoint } from "@/domain";
 
-export type CasePointProperties = Pick<
-  MapPoint,
-  "slug" | "title" | "occurredYear" | "locationPrecision" | "uncertaintyRadiusM"
->;
+export type CasePointProperties = Omit<MapPoint, "latitude" | "longitude">;
 
 export type UncertaintyProperties = Pick<MapPoint, "slug" | "locationPrecision"> & {
   uncertaintyRadiusM: number;

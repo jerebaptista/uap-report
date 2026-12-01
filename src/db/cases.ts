@@ -149,8 +149,11 @@ export function createCaseRepository(db: Database) {
     // database label, so UPPER() turns it into the domain value.
     async listMapPoints(): Promise<MapPoint[]> {
       const rows = await db.$queryRaw<unknown[]>`
-        SELECT slug,
+        SELECT id::text AS id,
+               slug,
                title,
+               TO_CHAR(occurred_on, 'YYYY-MM-DD') AS "occurredOn",
+               UPPER(date_precision::text) AS "datePrecision",
                occurred_year AS "occurredYear",
                ST_Y(coordinates::geometry) AS latitude,
                ST_X(coordinates::geometry) AS longitude,

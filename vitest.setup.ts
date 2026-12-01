@@ -18,3 +18,12 @@ if (typeof window !== "undefined") {
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
 }
+
+// Radix sizing hooks (the slider) observe resizes, which jsdom does not implement.
+if (typeof window !== "undefined") {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
