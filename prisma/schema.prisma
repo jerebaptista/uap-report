@@ -534,3 +534,37 @@ model PrivacyRequest {
   @@index([status])
   @@map("privacy_requests")
 }
+
+// Official IBGE gazetteer (Brazil)
+
+// Seeded by `npm run db:seed:ibge` from the IBGE localities and meshes APIs.
+// `name_normalized` is lowercase without diacritics and is computed by the same
+// function the geocoder uses (src/geo/normalize.ts). `centroid` is a PostGIS
+// geography(Point, 4326), read and written with raw SQL like cases.coordinates.
+model GeoState {
+  ibgeCode       String                                @id @map("ibge_code") @db.Char(2)
+  abbreviation   String                                @unique @db.Char(2)
+  name           String
+  nameNormalized String                                @unique @map("name_normalized")
+  centroid       Unsupported("geography(Point, 4326)")
+
+  municipalities GeoMunicipality[]
+
+  @@index([centroid], type: Gist)
+  @@map("geo_states_br")
+}
+
+model GeoMunicipality {
+  ibgeCode       String                                @id @map("ibge_code") @db.Char(7)
+  name           String
+  nameNormalized String                                @map("name_normalized")
+  uf             String                                @db.Char(2)
+  centroid       Unsupported("geography(Point, 4326)")
+
+  state GeoState @relation(fields: [uf], references: [abbreviation])
+
+  @@index([nameNormalized, uf])
+  @@index([nameNormalized(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([centroid], type: Gist)
+  @@map("geo_municipalities_br")
+}
