@@ -10,10 +10,10 @@ const shared = {
 };
 
 const testOptions = {
-  environment: "jsdom",
+  environment: "jsdom" as const,
   setupFiles: ["./vitest.setup.ts"],
   css: false,
-} as const;
+};
 
 // Integration files truncate the same TEST_DATABASE_URL tables, so they run one file at
 // a time. Everything else keeps running in parallel.
