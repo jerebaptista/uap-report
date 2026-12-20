@@ -12,6 +12,8 @@
     "test:watch": "vitest",
     "db:validate": "prisma validate",
     "db:seed:ibge": "tsx scripts/seed-ibge.ts",
+    "db:seed:case-index": "tsx scripts/seed-case-index.ts",
+    "db:build:case-index": "tsx scripts/build-case-index-data.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

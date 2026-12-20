@@ -228,6 +228,42 @@ enum IngestionBatchStatus {
   @@map("ingestion_batch_status")
 }
 
+enum CaseIndexKind {
+  INDIVIDUAL   @map("individual")
+  MULTI_PLACE  @map("multi_place")
+  SERIES_EVENT @map("series_event")
+
+  @@map("case_index_kind")
+}
+
+// Same values as DatePrecision plus UNKNOWN: the index keeps cases whose event date was never found.
+enum CaseIndexDatePrecision {
+  EXACT       @map("exact")
+  MONTH       @map("month")
+  YEAR        @map("year")
+  DECADE      @map("decade")
+  APPROXIMATE @map("approximate")
+  UNKNOWN     @map("unknown")
+
+  @@map("case_index_date_precision")
+}
+
+enum CaseIndexLocationPrecision {
+  NEIGHBORHOOD @map("neighborhood")
+  CITY         @map("city")
+  REGION       @map("region")
+  COUNTRY      @map("country")
+
+  @@map("case_index_location_precision")
+}
+
+enum CaseIndexPinStatus {
+  PINNED        @map("pinned")
+  NO_CITY_CITED @map("no_city_cited")
+
+  @@map("case_index_pin_status")
+}
+
 // Cases
 
 // `coordinates` is a PostGIS geography(Point, 4326). Prisma cannot read or write it,
@@ -573,4 +609,61 @@ model GeoMunicipality {
   @@index([nameNormalized(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([centroid], type: Gist)
   @@map("geo_municipalities_br")
+}
+
+// Index of cases
+
+// One row per case of the Fenomenum index (docs/data/fenomenum-cases.json), opened in the
+// Supabase Table Editor. It is a staging index, not the published `cases` table: no
+// coordinates, no pins and no geocoding. `id` is the stable index id (fnm-<post id>, with a place suffix when a post is split by place), so the
+// seed (`npm run db:seed:case-index`) upserts by it. Nothing is inferred: a city or date the
+// source never gave stays NULL, and `date_precision` says how much of the date is known.
+// `publication_date_fallback` is the post publication date, kept only when the event date is
+// unknown; it is never the event date.
+model CaseIndex {
+  id   String        @id
+  name String
+  kind CaseIndexKind
+
+  countryCode       String                     @map("country_code") @db.Char(2)
+  countryName       String                     @map("country_name")
+  continent         String?
+  adminLevel1       String?                    @map("admin_level_1")
+  city              String?
+  neighborhood      String?
+  locationPrecision CaseIndexLocationPrecision @map("location_precision")
+  locationReviewed  Boolean                    @map("location_reviewed")
+
+  occurredYear            Int?                   @map("occurred_year") @db.SmallInt
+  occurredMonth           Int?                   @map("occurred_month") @db.SmallInt
+  occurredDay             Int?                   @map("occurred_day") @db.SmallInt
+  occurredDecade          Int?                   @map("occurred_decade") @db.SmallInt
+  datePrecision           CaseIndexDatePrecision @map("date_precision")
+  dateNote                String?                @map("date_note")
+  dateRangeStart          String?                @map("date_range_start")
+  dateRangeEnd            String?                @map("date_range_end")
+  publicationDateFallback DateTime?              @map("publication_date_fallback") @db.Date
+
+  pinStatus      CaseIndexPinStatus @map("pin_status")
+  pinIds         String[]           @default([]) @map("pin_ids")
+  pinNeedsReview Boolean?           @map("pin_needs_review")
+
+  sourcePostId      Int      @map("source_post_id")
+  sourceUrl         String   @map("source_url")
+  sourceTitle       String   @map("source_title")
+  sourcePublishedOn DateTime @map("source_published_on") @db.Date
+  mergedPostIds     Int[]    @default([]) @map("merged_post_ids")
+  externalLinks     String[] @default([]) @map("external_links")
+
+  seriesId String?  @map("series_id")
+  doubt    String?
+  flags    String[] @default([])
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([countryCode, adminLevel1, city])
+  @@index([occurredYear])
+  @@index([sourcePostId])
+  @@map("case_index")
 }
