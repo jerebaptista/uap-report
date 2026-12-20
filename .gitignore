@@ -46,3 +46,7 @@ next-env.d.ts
 
 # local agent rules (never versioned)
 .cursor/rules-local/
+
+# codegraph
+.codegraph/
+
