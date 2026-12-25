@@ -1,24 +1,25 @@
+import { Suspense } from "react";
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import AnalyticsPage from "@/app/analytics/page";
 import HomePage from "@/app/page";
 import { InstitutionalPage } from "@/components/institutional-page";
+import { MetricsLoading } from "@/components/metrics-loading";
+import { MetricsPage } from "@/components/metrics-page";
 import { SectionPage } from "@/components/section-page";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { PageKey } from "@/lib/page-metadata";
 import { renderWithProviders } from "@/test-utils";
 
 let currentLocale: Locale = defaultLocale;
+const loadMetricsCases = vi.fn();
+const redirect = vi.fn();
 
-vi.mock("@/db/map-points", () => ({ loadMapPoints: async () => [] }));
-vi.mock("maplibre-gl", () => ({
-  Map: class {
-    on() {}
-    addControl() {}
-    remove() {}
-  },
-  NavigationControl: class {},
+vi.mock("@/db/metrics-cases", () => ({
+  loadMetricsCases: () => loadMetricsCases(),
 }));
 
 vi.mock("@/i18n/server", () => ({
@@ -28,11 +29,18 @@ vi.mock("@/i18n/server", () => ({
   }),
 }));
 
-const sectionKeys: PageKey[] = ["cases", "people", "analytics"];
+vi.mock("next/navigation", () => ({
+  redirect: (...args: unknown[]) => redirect(...args),
+}));
+
+const sectionKeys: PageKey[] = ["cases", "people"];
 const institutionalKeys = ["about", "privacy"] as const;
 
 beforeEach(() => {
   currentLocale = defaultLocale;
+  loadMetricsCases.mockReset();
+  loadMetricsCases.mockResolvedValue({ cases: [], failures: [] });
+  redirect.mockReset();
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -42,17 +50,25 @@ describe.each(locales)("route shells in %s", (locale) => {
     currentLocale = locale;
   });
 
-  it("renders the home map with its empty state when there are no cases", async () => {
-    renderWithProviders(await HomePage(), locale);
-    const page = getDictionary(locale).pages.home;
+  it("renders the metrics landing page with its empty state", async () => {
+    const home = HomePage();
+    expect(home.type).toBe(Suspense);
+    expect(home.props.fallback.type).toBe(MetricsLoading);
+
+    renderWithProviders(
+      <TooltipProvider>{await MetricsPage()}</TooltipProvider>,
+      locale,
+    );
+    const dictionary = getDictionary(locale);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: page.title }),
+      screen.getByRole("heading", {
+        level: 1,
+        name: dictionary.pages.home.title,
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByText(page.description)).toBeInTheDocument();
-    const { map } = getDictionary(locale);
-    expect(screen.getByRole("region", { name: map.label })).toBeInTheDocument();
-    expect(screen.getByText(map.empty.title)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.pages.home.description)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.emptyTitle)).toBeInTheDocument();
   });
 
   it.each(sectionKeys)("renders the %s shell with translated copy", async (key) => {
@@ -110,5 +126,13 @@ describe.each(locales)("route shells in %s", (locale) => {
       screen.getByRole("link", { name: "contact@example.org" }),
     ).toHaveAttribute("href", "mailto:contact@example.org");
     expect(screen.queryByText(contact.unavailable)).not.toBeInTheDocument();
+  });
+});
+
+describe("analytics redirect", () => {
+  it("redirects /analytics to /", () => {
+    AnalyticsPage();
+
+    expect(redirect).toHaveBeenCalledWith("/");
   });
 });

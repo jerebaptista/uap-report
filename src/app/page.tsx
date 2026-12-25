@@ -1,21 +1,17 @@
-import { CaseExplorer } from "@/components/case-explorer";
-import { PageShell } from "@/components/page-shell";
-import { loadMapPoints } from "@/db/map-points";
-import { getRequestDictionary } from "@/i18n/server";
+import { Suspense } from "react";
+
+import { MetricsLoading } from "@/components/metrics-loading";
+import { MetricsPage } from "@/components/metrics-page";
 import { getPageMetadata } from "@/lib/page-metadata";
 
 export function generateMetadata() {
   return getPageMetadata("home");
 }
 
-export default async function HomePage() {
-  const { dictionary } = await getRequestDictionary();
-  const page = dictionary.pages.home;
-  const points = await loadMapPoints();
-
+export default function HomePage() {
   return (
-    <PageShell title={page.title} description={page.description}>
-      <CaseExplorer points={points} />
-    </PageShell>
+    <Suspense fallback={<MetricsLoading />}>
+      <MetricsPage />
+    </Suspense>
   );
 }

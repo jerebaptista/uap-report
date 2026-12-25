@@ -8,9 +8,6 @@ export type NavigationItem = {
 export const navigationItems: NavigationItem[] = [
   { href: "/", labelKey: "navigation.home" },
   { href: "/cases", labelKey: "navigation.cases" },
-  { href: "/people", labelKey: "navigation.people" },
-  { href: "/analytics", labelKey: "navigation.analytics" },
-  { href: "/about", labelKey: "navigation.about" },
 ];
 
 export const footerNavigationItems: NavigationItem[] = [

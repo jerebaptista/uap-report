@@ -8,7 +8,7 @@ export const ptPT: Dictionary = {
   },
   navigation: {
     label: "Navegação principal",
-    home: "Mapa",
+    home: "Métricas",
     cases: "Casos",
     people: "Pessoas",
     analytics: "Análises",
@@ -111,11 +111,34 @@ export const ptPT: Dictionary = {
     locationPrecision: "Precisão do local",
     clear: "Limpar pesquisa e filtros",
   },
+  metrics: {
+    coverageLabel: "Casos na base",
+    coverage: "{count} casos lidos, sem filtro de estado.",
+    emptyTitle: "Nenhum caso para mostrar",
+    emptyDescription:
+      "Quando a base estiver disponível, a contagem aparece aqui.",
+    errorTitle: "Não foi possível ler os casos",
+    errorDescription:
+      "A leitura da base falhou. Tente novamente dentro de instantes.",
+    retry: "Tentar novamente",
+    failuresTitle: "Casos fora da métrica",
+    failuresDescription:
+      "Estes registos falharam na validação e não entram na contagem.",
+    failureItem: "{caseCode}: {field}",
+    unknownCaseCode: "sem código",
+    gridLabel: "Grelha de métricas",
+    chartView: "Gráfico",
+    tableView: "Tabela",
+    viewToggle: "Alternar entre gráfico e tabela",
+    excluded: "{count} fora da métrica",
+    tableItem: "Item",
+    tableValue: "Valor",
+  },
   pages: {
     home: {
-      title: "Mapa de casos",
+      title: "Métricas",
       description:
-        "Explore os casos registados no mapa, com localização, data e fontes de cada relato.",
+        "Números de todos os casos da base, sem filtro de estado.",
     },
     cases: {
       title: "Casos",

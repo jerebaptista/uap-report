@@ -10,13 +10,7 @@ import {
 
 describe("navigation", () => {
   it("exposes the English header routes without a language prefix", () => {
-    expect(navigationItems.map((item) => item.href)).toEqual([
-      "/",
-      "/cases",
-      "/people",
-      "/analytics",
-      "/about",
-    ]);
+    expect(navigationItems.map((item) => item.href)).toEqual(["/", "/cases"]);
   });
 
   it("exposes the institutional routes in the footer", () => {
