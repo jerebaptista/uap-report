@@ -151,6 +151,29 @@ describe("HynekReport", () => {
     expect(replace).toHaveBeenCalledWith("/?hynekView=matrix", { scroll: false });
   });
 
+  it("does not mark a matrix cell pressed when hynek or vallee has more than one value", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    renderReport(
+      cases,
+      defaultLocale,
+      { ...EMPTY_FILTERS, hynek: ["NL", "CE_III"], vallee: ["AN"] },
+      "matrix",
+    );
+
+    const cell = screen.getByRole("button", {
+      name: copy.hynekMatrixCell
+        .replace("{hynek}", copy.hynekScales.NL)
+        .replace("{vallee}", copy.valleeClasses.AN)
+        .replace("{count}", "1"),
+    });
+    expect(cell).toHaveAttribute("aria-pressed", "false");
+    await user.click(cell);
+    expect(replace).toHaveBeenCalledWith("/?hynek=NL&vallee=AN&hynekView=matrix", {
+      scroll: false,
+    });
+  });
+
   it("keeps the compact matrix badge and exposes the missing Vallée reason", async () => {
     const user = userEvent.setup();
     const copy = getDictionary(defaultLocale).metrics;

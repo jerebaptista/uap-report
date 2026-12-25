@@ -59,6 +59,19 @@ function cellId(hynek: string, vallee: string) {
   return `hynek-${hynek}-${vallee}`;
 }
 
+function isExactHynekValleePair(
+  filters: FilterState,
+  hynek: string,
+  vallee: string,
+) {
+  return (
+    filters.hynek.length === 1 &&
+    filters.hynek[0] === hynek &&
+    filters.vallee.length === 1 &&
+    filters.vallee[0] === vallee
+  );
+}
+
 function resolveMatrixFocus(
   rows: HynekValleeGridRow[],
   focus: { hynek: string; vallee: string },
@@ -122,13 +135,8 @@ export function HynekReport({
   }
 
   function selectCell(hynek: string, vallee: string) {
-    const selected =
-      filters.hynek.length === 1 &&
-      filters.hynek[0] === hynek &&
-      filters.vallee.length === 1 &&
-      filters.vallee[0] === vallee;
     go(
-      selected
+      isExactHynekValleePair(filters, hynek, vallee)
         ? { ...filters, hynek: [], vallee: [] }
         : { ...filters, hynek: [hynek], vallee: [vallee] },
     );
@@ -276,9 +284,11 @@ export function HynekReport({
                       {hynekLabel(row.hynek)}
                     </div>
                     {row.cells.map((cell) => {
-                      const selected =
-                        filters.hynek.includes(row.hynek) &&
-                        filters.vallee.includes(cell.vallee);
+                      const selected = isExactHynekValleePair(
+                        filters,
+                        row.hynek,
+                        cell.vallee,
+                      );
                       const focused =
                         activeFocus.hynek === row.hynek &&
                         activeFocus.vallee === cell.vallee;

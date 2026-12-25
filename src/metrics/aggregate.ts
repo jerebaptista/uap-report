@@ -327,7 +327,7 @@ const HYNEK_REPORT_SCALE_SET = new Set<string>(HYNEK_REPORT_SCALES);
 const HYNEK_SCALE_SET = new Set<string>(HYNEK_SCALE_ORDER);
 
 function hynekKeys(present: Iterable<string>): string[] {
-  const extras = [...present].filter(
+  const extras = [...new Set(present)].filter(
     (key) => HYNEK_SCALE_SET.has(key) && !HYNEK_REPORT_SCALE_SET.has(key),
   );
   extras.sort(

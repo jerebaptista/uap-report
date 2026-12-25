@@ -617,4 +617,28 @@ describe("hynekValleeMatrix", () => {
         ?.count,
     ).toBe(1);
   });
+
+  it("keeps a CE III subtype on one matrix row when it appears in two Vallée columns", () => {
+    const grid = hynekValleeGrid(
+      hynekValleeMatrix([
+        metricsCase({
+          slug: "subtype-an",
+          hynekScale: "CE_III_A",
+          valleeClassification: "AN",
+        }),
+        metricsCase({
+          slug: "subtype-ce",
+          hynekScale: "CE_III_A",
+          valleeClassification: "CE",
+        }),
+      ]),
+    );
+    expect(grid.filter((row) => row.hynek === "CE_III_A")).toHaveLength(1);
+    expect(grid.find((row) => row.hynek === "CE_III_A")?.cells).toEqual([
+      { vallee: "AN", count: 1 },
+      { vallee: "MA", count: 0 },
+      { vallee: "FB", count: 0 },
+      { vallee: "CE", count: 1 },
+    ]);
+  });
 });
