@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { loadMetricsCases } from "@/db/metrics-cases";
+import { loadMunicipalityLabels } from "@/db/municipality-labels";
 import type { MetricsCaseFailure } from "@/domain";
 import { getRequestDictionary } from "@/i18n/server";
 import {
@@ -109,7 +110,12 @@ export async function MetricsPage({
   const rankingCases = applyMetricsFilters(cases, parsed.filters, {
     ignoreDimension: ORIGIN_DIMENSIONS.citySeries,
   });
-  const ranking = cityRanking(rankingCases);
+  const municipalityLabels = await loadMunicipalityLabels(
+    rankingCases.flatMap((record) =>
+      record.ibgeMunicipalityCode !== null ? [record.ibgeMunicipalityCode] : [],
+    ),
+  );
+  const ranking = cityRanking(rankingCases, municipalityLabels);
   const hynekCases = applyMetricsFilters(cases, parsed.filters, {
     ignoreDimension:
       parsed.view.hynekView === "matrix"

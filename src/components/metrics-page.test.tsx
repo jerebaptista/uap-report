@@ -44,6 +44,10 @@ vi.mock("@/db/metrics-cases", () => ({
   loadMetricsCases: () => loadMetricsCases(),
 }));
 
+vi.mock("@/db/municipality-labels", () => ({
+  loadMunicipalityLabels: async () => new Map(),
+}));
+
 vi.mock("@/i18n/server", () => ({
   getRequestDictionary: async () => ({
     locale: currentLocale,

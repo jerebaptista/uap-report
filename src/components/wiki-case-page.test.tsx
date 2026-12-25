@@ -206,6 +206,67 @@ describe.each(locales)("WikiCasePage in %s", (locale) => {
     expect(screen.getByText(copy.shareLabel)).toBeInTheDocument();
   });
 
+  it("renders a .mp3 stored as photo with an audio player, never as an image", async () => {
+    loadWikiCasePage.mockResolvedValue(
+      detail({
+        media: [
+          {
+            id: "eeeeeeee-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            kind: "PHOTO",
+            storageUrl: "https://storage.example.org/case-media/8351/entrevista.mp3?token=1",
+            sourceUrl: null,
+            archiveUrl: null,
+            authorOrCollection: null,
+            licenseType: "RESTRICTED_PENDING",
+            attributionText: null,
+            caption: "Áudio do caso 8351",
+            isApproved: false,
+            reviewedBy: null,
+            position: 0,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+          {
+            id: "ffffffff-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            kind: "OFFICIAL_DOCUMENT",
+            storageUrl: "https://storage.example.org/case-media/audio/depoimento.mp3",
+            sourceUrl: null,
+            archiveUrl: null,
+            authorOrCollection: null,
+            licenseType: "RESTRICTED_PENDING",
+            attributionText: null,
+            caption: "Depoimento em áudio",
+            isApproved: false,
+            reviewedBy: null,
+            position: 1,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+        ],
+      }),
+    );
+
+    renderWithProviders(await WikiCasePage({ caseRef: "caso-itupeva" }), locale);
+    const copy = getDictionary(locale).wiki;
+
+    expect(screen.getByText(copy.mediaTitle)).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Áudio do caso 8351" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Depoimento em áudio" })).not.toBeInTheDocument();
+
+    const players = document.querySelectorAll("audio");
+    expect(players).toHaveLength(2);
+    expect(players[0]).toHaveAttribute(
+      "src",
+      "https://storage.example.org/case-media/8351/entrevista.mp3?token=1",
+    );
+    expect(players[1]).toHaveAttribute(
+      "src",
+      "https://storage.example.org/case-media/audio/depoimento.mp3",
+    );
+    expect(screen.getAllByText("Áudio do caso 8351").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Depoimento em áudio").length).toBeGreaterThan(0);
+  });
+
   it("does not render javascript or data URLs as source links or images", async () => {
     loadWikiCasePage.mockResolvedValue(
       detail({
