@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AnalyticsPage from "@/app/analytics/page";
 import HomePage from "@/app/page";
+import CasesPage from "@/app/cases/page";
 import { InstitutionalPage } from "@/components/institutional-page";
 import { MetricsLoading } from "@/components/metrics-loading";
 import { MetricsPage } from "@/components/metrics-page";
@@ -16,10 +17,16 @@ import { renderWithProviders } from "@/test-utils";
 
 let currentLocale: Locale = defaultLocale;
 const loadMetricsCases = vi.fn();
+const loadWikiList = vi.fn();
+const replace = vi.fn();
 const redirect = vi.fn();
 
 vi.mock("@/db/metrics-cases", () => ({
   loadMetricsCases: () => loadMetricsCases(),
+}));
+
+vi.mock("@/db/wiki-cases", () => ({
+  loadWikiList: () => loadWikiList(),
 }));
 
 vi.mock("@/i18n/server", () => ({
@@ -30,16 +37,25 @@ vi.mock("@/i18n/server", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace }),
   redirect: (...args: unknown[]) => redirect(...args),
 }));
 
-const sectionKeys: PageKey[] = ["cases", "people"];
+const sectionKeys: PageKey[] = ["people"];
 const institutionalKeys = ["about", "privacy"] as const;
 
 beforeEach(() => {
   currentLocale = defaultLocale;
   loadMetricsCases.mockReset();
   loadMetricsCases.mockResolvedValue({ cases: [], failures: [] });
+  loadWikiList.mockReset();
+  loadWikiList.mockResolvedValue({
+    cases: [],
+    failures: [],
+    tags: { tags: [], tagsBySlug: {} },
+    articleSlugs: [],
+  });
+  replace.mockReset();
   redirect.mockReset();
 });
 
@@ -69,6 +85,21 @@ describe.each(locales)("route shells in %s", (locale) => {
     ).toBeInTheDocument();
     expect(screen.getByText(dictionary.pages.home.description)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.emptyTitle)).toBeInTheDocument();
+  });
+
+  it("renders the case list with translated copy", async () => {
+    renderWithProviders(await CasesPage(), locale);
+    const dictionary = getDictionary(locale);
+
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: dictionary.pages.cases.title,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(dictionary.pages.cases.description)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.wiki.emptyTitle)).toBeInTheDocument();
+    expect(screen.queryByText(dictionary.common.comingSoon)).not.toBeInTheDocument();
   });
 
   it.each(sectionKeys)("renders the %s shell with translated copy", async (key) => {

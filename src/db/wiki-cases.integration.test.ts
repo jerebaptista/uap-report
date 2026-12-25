@@ -1,0 +1,129 @@
+// @vitest-environment node
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+
+import { createCaseRepository } from "./cases";
+import type { Database } from "./client";
+import { createMediaRepository } from "./media";
+import { createSourceRepository } from "./sources";
+import { createTagRepository } from "./tags";
+import {
+  createTestDatabase,
+  describeWithDatabase,
+  truncateDomainTables,
+} from "./testing";
+import { loadWikiCasePage, loadWikiList } from "./wiki-cases";
+
+describeWithDatabase("wiki reads on PostgreSQL with PostGIS", () => {
+  let db: Database;
+
+  beforeAll(() => {
+    db = createTestDatabase();
+  });
+
+  afterAll(async () => {
+    await db.$disconnect();
+  });
+
+  beforeEach(async () => {
+    await truncateDomainTables(db);
+  });
+
+  it("loads a draft article, sources, pending media, and a Drive document", async () => {
+    const cases = createCaseRepository(db);
+    const created = await cases.create({
+      slug: "fixture-wiki-case",
+      title: "FIXTURE wiki case (not a real case)",
+      caseCode: "2001",
+      occurredOn: "2001-04-01",
+      datePrecision: "MONTH",
+      occurredYear: 2001,
+      occurredMonth: 4,
+      status: "DRAFT",
+      obsidianMarkdown: "# fixture\nSee [[2001]].",
+    });
+    await createSourceRepository(db).add(created.id, {
+      kind: "ARTICLE",
+      title: "Fonte fixture",
+      url: "https://example.org/fonte",
+    });
+    await createMediaRepository(db).add(created.id, {
+      kind: "PHOTO",
+      storageUrl: "https://storage.example.org/pending.jpg",
+      isApproved: false,
+    });
+    await createMediaRepository(db).add(created.id, {
+      kind: "OFFICIAL_DOCUMENT",
+      storageUrl: "https://drive.google.com/file/d/fixture/view",
+      isApproved: false,
+    });
+    await db.editorialArticle.create({
+      data: {
+        caseId: created.id,
+        linearIssueIdentifier: "HEN-0",
+        title: "Artigo fixture",
+        slug: "artigo-fixture",
+        bodyMarkdown: "Corpo do artigo fixture.",
+        editorialStatus: "draft",
+      },
+    });
+
+    const previous = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+    try {
+      const page = await loadWikiCasePage("2001");
+      expect(page).toMatchObject({
+        slug: "fixture-wiki-case",
+        caseCode: "2001",
+        obsidianMarkdown: "# fixture\nSee [[2001]].",
+      });
+      expect(page?.article).toMatchObject({
+        title: "Artigo fixture",
+        editorialStatus: "draft",
+      });
+      expect(page?.sources.map((source) => source.title)).toEqual(["Fonte fixture"]);
+      expect(page?.media.map((asset) => asset.storageUrl)).toEqual([
+        "https://storage.example.org/pending.jpg",
+        "https://drive.google.com/file/d/fixture/view",
+      ]);
+
+      const listed = await loadWikiList();
+      expect(listed.articleSlugs).toEqual(["fixture-wiki-case"]);
+      expect(listed.tags).toEqual({ tags: [], tagsBySlug: {} });
+    } finally {
+      process.env.DATABASE_URL = previous;
+    }
+  });
+
+  it("lists tags only after a case is tagged", async () => {
+    const cases = createCaseRepository(db);
+    const tags = createTagRepository(db);
+    const created = await cases.create({
+      slug: "fixture-tagged-case",
+      title: "FIXTURE tagged case (not a real case)",
+      caseCode: "2002",
+      occurredOn: "2002-01-01",
+      datePrecision: "YEAR",
+      occurredYear: 2002,
+      status: "DRAFT",
+    });
+    const tag = await tags.create({
+      namespace: "tema",
+      slug: "noite",
+      labelPtBr: "Noite",
+    });
+    await tags.attachToCase(created.id, tag.id);
+
+    const previous = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+    try {
+      await expect(loadWikiList()).resolves.toMatchObject({
+        tags: {
+          tags: [{ slug: "tema:noite", labelPtBr: "Noite", labelPtPt: null }],
+          tagsBySlug: { "fixture-tagged-case": ["tema:noite"] },
+        },
+      });
+    } finally {
+      process.env.DATABASE_URL = previous;
+    }
+  });
+});
