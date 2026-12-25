@@ -9,6 +9,8 @@ import {
   citySeries,
   daySeries,
   LEAP_YEAR_MONTH_DAYS,
+  documentaryBackingGrid,
+  documentaryBackingMatrix,
   hynekSeries,
   hynekValleeGrid,
   hynekValleeMatrix,
@@ -640,5 +642,98 @@ describe("hynekValleeMatrix", () => {
       { vallee: "FB", count: 0 },
       { vallee: "CE", count: 1 },
     ]);
+  });
+});
+
+describe("documentaryBackingMatrix", () => {
+  it("counts cases with a source and cases with media per decade from sourceCount and mediaCount", () => {
+    const result = documentaryBackingMatrix([
+      metricsCase({
+        slug: "sourced-media",
+        occurredYear: 1954,
+        sourceCount: 2,
+        mediaCount: 3,
+      }),
+      metricsCase({
+        slug: "sourced-only",
+        occurredYear: 1957,
+        sourceCount: 1,
+        mediaCount: 0,
+      }),
+      metricsCase({
+        slug: "later-media",
+        occurredYear: 1977,
+        sourceCount: 0,
+        mediaCount: 1,
+      }),
+      metricsCase({
+        slug: "empty",
+        occurredYear: 1978,
+        sourceCount: 0,
+        mediaCount: 0,
+      }),
+    ]);
+
+    expect(result.cells).toEqual([
+      { row: "1950", column: "cases", count: 2 },
+      { row: "1950", column: "withSource", count: 2 },
+      { row: "1950", column: "withMedia", count: 1 },
+      { row: "1970", column: "cases", count: 2 },
+      { row: "1970", column: "withSource", count: 0 },
+      { row: "1970", column: "withMedia", count: 1 },
+    ]);
+    expect(result.total).toBe(4);
+    expect(result.denominator).toBe(4);
+    expect(result.unknownCount).toBe(0);
+    expectInvariant(result);
+  });
+
+  it("keeps a case without source or media in the decade total and fills empty decades", () => {
+    const grid = documentaryBackingGrid(
+      documentaryBackingMatrix([
+        metricsCase({
+          slug: "fifties",
+          occurredYear: 1954,
+          sourceCount: 1,
+          mediaCount: 1,
+        }),
+        metricsCase({
+          slug: "seventies-empty",
+          occurredYear: 1977,
+          sourceCount: 0,
+          mediaCount: 0,
+        }),
+      ]),
+    );
+
+    expect(grid.map((row) => row.decade)).toEqual(["1950", "1960", "1970"]);
+    expect(grid[0]).toEqual({
+      decade: "1950",
+      cases: 1,
+      withSource: 1,
+      withMedia: 1,
+    });
+    expect(grid[1]).toEqual({
+      decade: "1960",
+      cases: 0,
+      withSource: 0,
+      withMedia: 0,
+    });
+    expect(grid[2]).toEqual({
+      decade: "1970",
+      cases: 1,
+      withSource: 0,
+      withMedia: 0,
+    });
+  });
+
+  it("records a missing year and still holds the series invariant", () => {
+    const result = documentaryBackingMatrix([
+      metricsCase({ slug: "dated", occurredYear: 1996, sourceCount: 1, mediaCount: 1 }),
+      missingYear,
+    ]);
+    expect(result.excluded).toEqual([{ reason: "missingYear", count: 1 }]);
+    expect(result.denominator).toBe(1);
+    expectInvariant(result);
   });
 });
