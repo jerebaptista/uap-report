@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { WikiFilters } from "@/components/wiki-filters";
 import { getDictionary } from "@/i18n/dictionaries";
 import { renderWithProviders } from "@/test-utils";
-import { wikiCase } from "@/wiki/test-fixture";
 import { EMPTY_WIKI_FILTERS } from "@/wiki/url";
 
 const replace = vi.fn();
@@ -18,15 +17,7 @@ beforeEach(() => {
   replace.mockReset();
 });
 
-const cases = [
-  wikiCase({
-    slug: "caso-itupeva",
-    caseCode: "0905",
-    title: "Caso Itupeva",
-    occurredYear: 1997,
-    occurredMonth: 4,
-  }),
-];
+const years = ["1997"];
 
 describe("WikiFilters", () => {
   it("keeps the typed query when a year chip is removed", async () => {
@@ -34,7 +25,7 @@ describe("WikiFilters", () => {
     const copy = getDictionary("pt-BR").wiki;
     renderWithProviders(
       <WikiFilters
-        cases={cases}
+        years={years}
         filters={{ ...EMPTY_WIKI_FILTERS, year: [1997] }}
         tags={{ tags: [], tagsBySlug: {} }}
       />,
@@ -51,7 +42,7 @@ describe("WikiFilters", () => {
     const user = userEvent.setup();
     const copy = getDictionary("pt-BR").wiki;
     renderWithProviders(
-      <WikiFilters cases={cases} filters={EMPTY_WIKI_FILTERS} tags={{ tags: [], tagsBySlug: {} }} />,
+      <WikiFilters years={years} filters={EMPTY_WIKI_FILTERS} tags={{ tags: [], tagsBySlug: {} }} />,
       "pt-BR",
     );
 

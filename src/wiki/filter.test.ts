@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyWikiFilters, buildWikiTagIndex, wikiHasTagData } from "./filter";
+import { applyWikiFilters, buildWikiTagIndex, wikiFilterYears, wikiHasTagData } from "./filter";
 import { wikiCase } from "./test-fixture";
 import { EMPTY_WIKI_FILTERS } from "./url";
 
@@ -21,6 +21,20 @@ const january = wikiCase({
   occurredYear: 1996,
   occurredMonth: 1,
   occurredDay: 20,
+});
+
+describe("wikiFilterYears", () => {
+  it("lists unique years and skips decade-only cases", () => {
+    const decade = wikiCase({
+      slug: "decade-1970",
+      title: "Relato da década",
+      datePrecision: "DECADE",
+      occurredYear: 1970,
+      occurredMonth: null,
+      occurredDay: null,
+    });
+    expect(wikiFilterYears([yearOnly, january, decade, january])).toEqual(["1954", "1996"]);
+  });
 });
 
 describe("applyWikiFilters", () => {

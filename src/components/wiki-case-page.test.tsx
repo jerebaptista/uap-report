@@ -10,9 +10,16 @@ import { wikiCase } from "@/wiki/test-fixture";
 
 let currentLocale: Locale = defaultLocale;
 const loadWikiCasePage = vi.fn<(caseRef: string) => Promise<WikiCasePageData | null>>();
+const notFound = vi.fn(() => {
+  throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+});
 
 vi.mock("@/db/wiki-cases", () => ({
   loadWikiCasePage: (caseRef: string) => loadWikiCasePage(caseRef),
+}));
+
+vi.mock("next/navigation", () => ({
+  notFound: () => notFound(),
 }));
 
 vi.mock("@/i18n/server", () => ({
@@ -25,6 +32,7 @@ vi.mock("@/i18n/server", () => ({
 beforeEach(() => {
   currentLocale = defaultLocale;
   loadWikiCasePage.mockReset();
+  notFound.mockClear();
 });
 
 const listed = [
@@ -316,13 +324,26 @@ describe.each(locales)("WikiCasePage in %s", (locale) => {
     );
   });
 
-  it("warns and returns to the list when the case does not exist", async () => {
+  it("returns a not-found response when the case does not exist", async () => {
     loadWikiCasePage.mockResolvedValue(null);
 
-    renderWithProviders(await WikiCasePage({ caseRef: "caso-inexistente" }), locale);
+    await expect(WikiCasePage({ caseRef: "caso-inexistente" })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+    expect(notFound).toHaveBeenCalledOnce();
+  });
+
+  it("shows a friendly error when the case read fails", async () => {
+    loadWikiCasePage.mockRejectedValue(new Error("database unavailable"));
+
+    renderWithProviders(await WikiCasePage({ caseRef: "caso-itupeva" }), locale);
     const copy = getDictionary(locale).wiki;
 
-    expect(screen.getByRole("heading", { level: 1, name: copy.missingTitle })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: copy.backToList })).toHaveAttribute("href", "/cases");
+    expect(screen.getByRole("heading", { level: 1, name: copy.errorTitle })).toBeInTheDocument();
+    expect(screen.getAllByText(copy.errorDescription).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: copy.retry })).toHaveAttribute(
+      "href",
+      "/cases/caso-itupeva",
+    );
   });
 });

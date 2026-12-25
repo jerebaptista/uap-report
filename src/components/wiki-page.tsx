@@ -17,6 +17,7 @@ import { getRequestDictionary } from "@/i18n/server";
 import {
   applyWikiFilters,
   EMPTY_WIKI_TAGS,
+  wikiFilterYears,
   wikiHasTagData,
   type WikiTagIndex,
 } from "@/wiki/filter";
@@ -61,11 +62,8 @@ export async function WikiPage({
     readFailed = true;
   }
 
-  const visible = applyWikiFilters(
-    cases,
-    wikiHasTagData(tags) ? filters : { ...filters, tag: [] },
-    tags,
-  );
+  const activeFilters = wikiHasTagData(tags) ? filters : { ...filters, tag: [] };
+  const visible = applyWikiFilters(cases, activeFilters, tags);
   const articles = new Set(articleSlugs);
 
   return (
@@ -96,7 +94,7 @@ export async function WikiPage({
               <CardHeader>
                 <CardTitle>{copy.filtersLabel}</CardTitle>
                 <CardDescription>
-                  {hasActiveWikiFilters(filters)
+                  {hasActiveWikiFilters(activeFilters)
                     ? fill(copy.filtered, {
                         visible: String(visible.length),
                         total: String(cases.length),
@@ -107,7 +105,7 @@ export async function WikiPage({
               <CardContent>
                 <WikiFilters
                   key={`${filters.q}:${filters.year.join(",")}:${filters.month.join(",")}:${filters.tag.join(",")}`}
-                  cases={cases}
+                  years={wikiFilterYears(cases)}
                   filters={filters}
                   tags={tags}
                 />
@@ -115,14 +113,7 @@ export async function WikiPage({
             </Card>
           ) : null}
 
-          {visible.length === 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>{copy.noResultsTitle}</CardTitle>
-                <CardDescription>{copy.noResultsDescription}</CardDescription>
-              </CardHeader>
-            </Card>
-          ) : (
+          {visible.length > 0 ? (
             <ul className="flex flex-col gap-3" aria-label={copy.listLabel}>
               {visible.map((record) => (
                 <li key={record.slug}>
@@ -146,7 +137,14 @@ export async function WikiPage({
                 </li>
               ))}
             </ul>
-          )}
+          ) : cases.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{copy.noResultsTitle}</CardTitle>
+                <CardDescription>{copy.noResultsDescription}</CardDescription>
+              </CardHeader>
+            </Card>
+          ) : null}
 
           {failures.length > 0 ? (
             <Card>

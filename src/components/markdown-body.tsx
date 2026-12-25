@@ -1,12 +1,18 @@
 import Link from "next/link";
 
-import { caseHref } from "@/wiki/url";
 import {
   parseMarkdown,
   type CaseLinkIndex,
   type MarkdownBlock,
   type MarkdownInline,
 } from "@/wiki/markdown";
+import { isDriveUrl } from "@/wiki/media";
+import { isSafeHttpUrl } from "@/wiki/safe-url";
+import { caseHref } from "@/wiki/url";
+
+function isInlineImageSrc(src: string): boolean {
+  return isSafeHttpUrl(src) || (src.startsWith("/") && !src.startsWith("//"));
+}
 
 function Inline({ nodes }: { nodes: MarkdownInline[] }) {
   return nodes.map((node, index) => {
@@ -56,6 +62,34 @@ function Inline({ nodes }: { nodes: MarkdownInline[] }) {
             <Inline nodes={node.children} />
           </Link>
         );
+      case "image": {
+        if (isDriveUrl(node.src) && isSafeHttpUrl(node.src)) {
+          return (
+            <a
+              key={key}
+              href={node.src}
+              className="text-primary underline-offset-4 hover:underline"
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {node.alt || node.src}
+            </a>
+          );
+        }
+        if (!isInlineImageSrc(node.src)) {
+          return node.alt === "" ? null : <span key={key}>{node.alt}</span>;
+        }
+        return (
+          // Markdown images stay as plain img tags, matching case media.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={key}
+            src={node.src}
+            alt={node.alt}
+            className="h-auto max-w-full rounded-xl"
+          />
+        );
+      }
     }
   });
 }

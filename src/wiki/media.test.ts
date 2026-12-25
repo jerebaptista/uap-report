@@ -13,6 +13,14 @@ describe("wiki media", () => {
     expect(isImageMedia(media)).toBe(false);
   });
 
+  it("matches Drive by hostname, not by a substring in the URL", () => {
+    expect(isDriveUrl("https://docs.google.com/document/d/abc")).toBe(true);
+    expect(isDriveUrl("https://DRIVE.GOOGLE.COM/file/d/abc/view")).toBe(true);
+    expect(isDriveUrl("https://evil.example/?next=https://drive.google.com/file")).toBe(false);
+    expect(isDriveUrl("https://drive.google.com.evil.example/file")).toBe(false);
+    expect(isDriveUrl("not-a-url")).toBe(false);
+  });
+
   it("shows a pending storage photo as an image", () => {
     const media = {
       kind: "PHOTO" as const,

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
 import { MarkdownBody } from "@/components/markdown-body";
 import { PageShell } from "@/components/page-shell";
@@ -10,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { loadWikiCasePage } from "@/db/wiki-cases";
+import { loadWikiCasePage, type WikiCasePageData } from "@/db/wiki-cases";
 import { getRequestDictionary } from "@/i18n/server";
 import { getSiteUrl } from "@/lib/site";
 import { buildCaseLinkIndex } from "@/wiki/markdown";
@@ -40,25 +41,34 @@ function sourceHref(source: { url: string | null; archiveUrl: string | null }): 
 export async function WikiCasePage({ caseRef }: { caseRef: string }) {
   const { dictionary } = await getRequestDictionary();
   const copy = dictionary.wiki;
-  const data = await loadWikiCasePage(caseRef);
 
-  if (data === null) {
+  let data: WikiCasePageData | null = null;
+  let readFailed = false;
+  try {
+    data = await loadWikiCasePage(caseRef);
+  } catch {
+    readFailed = true;
+  }
+
+  if (readFailed) {
     return (
-      <PageShell title={copy.missingTitle} description={copy.missingDescription}>
+      <PageShell title={copy.errorTitle} description={copy.errorDescription}>
         <Card>
           <CardHeader>
-            <CardTitle>{copy.missingTitle}</CardTitle>
-            <CardDescription>{copy.missingDescription}</CardDescription>
+            <CardTitle>{copy.errorTitle}</CardTitle>
+            <CardDescription>{copy.errorDescription}</CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild>
-              <Link href="/cases">{copy.backToList}</Link>
+              <Link href={caseHref(caseRef)}>{copy.retry}</Link>
             </Button>
           </CardContent>
         </Card>
       </PageShell>
     );
   }
+
+  if (data === null) notFound();
 
   const index = buildCaseLinkIndex(data.cases);
   const article = data.article;

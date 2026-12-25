@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import type { MetricsCase } from "@/domain";
 import { useI18n } from "@/i18n/provider";
 import { toggleWikiValue, wikiHasTagData, type WikiTagIndex } from "@/wiki/filter";
 import {
@@ -21,12 +20,6 @@ import {
   wikiHref,
   type WikiFilterState,
 } from "@/wiki/url";
-
-function uniqueSorted(values: Array<string | null | undefined>): string[] {
-  return [...new Set(values.filter((value): value is string => Boolean(value)))].sort((a, b) =>
-    a.localeCompare(b),
-  );
-}
 
 type FilterMenuProps = {
   label: string;
@@ -68,11 +61,11 @@ function FilterMenu({
 }
 
 export function WikiFilters({
-  cases,
+  years,
   filters,
   tags,
 }: {
-  cases: MetricsCase[];
+  years: readonly string[];
   filters: WikiFilterState;
   tags: WikiTagIndex;
 }) {
@@ -81,16 +74,6 @@ export function WikiFilters({
   const copy = dictionary.wiki;
   const [query, setQuery] = useState(filters.q);
   const showTags = wikiHasTagData(tags);
-
-  const years = useMemo(
-    () =>
-      uniqueSorted(
-        cases
-          .filter((record) => record.datePrecision !== "DECADE")
-          .map((record) => String(record.occurredYear)),
-      ),
-    [cases],
-  );
   const months = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"];
 
   function go(next: WikiFilterState) {
@@ -207,7 +190,7 @@ export function WikiFilters({
               </button>
             </Badge>
           ))}
-          {hasActiveWikiFilters(filters) ? (
+          {hasActiveWikiFilters(showTags ? filters : { ...filters, tag: [] }) ? (
             <Button type="button" variant="ghost" size="sm" onClick={() => go(EMPTY_WIKI_FILTERS)}>
               {copy.clear}
             </Button>

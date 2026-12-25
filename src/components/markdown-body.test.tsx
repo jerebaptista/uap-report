@@ -24,4 +24,31 @@ describe("MarkdownBody", () => {
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
+
+  it("renders a Markdown image from a safe URL", () => {
+    renderWithProviders(
+      <MarkdownBody markdown="![Mapa do caso](https://storage.example.org/mapa.jpg)" index={index} />,
+      "pt-BR",
+    );
+    expect(screen.getByRole("img", { name: "Mapa do caso" })).toHaveAttribute(
+      "src",
+      "https://storage.example.org/mapa.jpg",
+    );
+  });
+
+  it("does not render a Drive image or an unsafe image URL", () => {
+    renderWithProviders(
+      <MarkdownBody
+        markdown="![PDF](https://drive.google.com/file/d/abc/view) ![x](javascript:alert(1))"
+        index={index}
+      />,
+      "pt-BR",
+    );
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "PDF" })).toHaveAttribute(
+      "href",
+      "https://drive.google.com/file/d/abc/view",
+    );
+    expect(screen.getByText("x")).toBeInTheDocument();
+  });
 });
