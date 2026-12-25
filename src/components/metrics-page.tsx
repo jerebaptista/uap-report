@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ChartCard } from "@/components/chart-card";
 import { HistoricalSeries } from "@/components/historical-series";
 import { MetricsFilters } from "@/components/metrics-filters";
+import { SeasonalSeries } from "@/components/seasonal-series";
 import { PageShell } from "@/components/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,11 @@ import {
 import { loadMetricsCases } from "@/db/metrics-cases";
 import type { MetricsCaseFailure } from "@/domain";
 import { getRequestDictionary } from "@/i18n/server";
-import { aggregateByYearOrDecade, type HistoryGrain } from "@/metrics/aggregate";
+import {
+  aggregateByYearOrDecade,
+  aggregateSeasonality,
+  type HistoryGrain,
+} from "@/metrics/aggregate";
 import { applyMetricsFilters, ORIGIN_DIMENSIONS } from "@/metrics/filter";
 import { parseMetricsSearch } from "@/metrics/url";
 
@@ -71,6 +76,10 @@ export async function MetricsPage({
         : ORIGIN_DIMENSIONS.yearSeries,
   });
   const history = aggregateByYearOrDecade(originCases, grain);
+  const seasonalityCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.monthSeries,
+  });
+  const seasonality = aggregateSeasonality(seasonalityCases);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -175,6 +184,13 @@ export async function MetricsPage({
               <HistoricalSeries
                 grain={grain}
                 result={history}
+                filters={parsed.filters}
+                view={parsed.view}
+              />
+            ) : null}
+            {casesCount > 0 ? (
+              <SeasonalSeries
+                result={seasonality}
                 filters={parsed.filters}
                 view={parsed.view}
               />
