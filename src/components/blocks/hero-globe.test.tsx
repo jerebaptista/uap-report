@@ -1,5 +1,9 @@
-import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import {
+  hasReducedMotionListener,
+  prefersReducedMotion,
+} from "motion-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { HeroGlobe } from "@/components/blocks/hero-globe";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
@@ -37,8 +41,36 @@ const demoCopy = [
   "Orbit",
 ];
 
+/** When true, force Motion's useInView so NumberTicker can jump under reduced motion. */
+const forceInView = vi.hoisted(() => ({ current: false }));
+
+vi.mock("motion/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("motion/react")>();
+  return {
+    ...actual,
+    useInView: (
+      ...args: Parameters<typeof actual.useInView>
+    ): ReturnType<typeof actual.useInView> =>
+      forceInView.current ? true : actual.useInView(...args),
+  };
+});
+
 function renderHero(locale: Locale, cases = [brazil, paraguay, missing]) {
   return renderWithProviders(<HeroGlobe cases={cases} />, locale);
+}
+
+function stubReducedMotionMatchMedia() {
+  window.matchMedia = ((query: string) => ({
+    matches:
+      query.includes("prefers-reduced-motion") && query.includes("reduce"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    onchange: null,
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
 }
 
 describe.each(locales)("HeroGlobe in %s", (locale) => {
@@ -88,5 +120,46 @@ describe.each(locales)("HeroGlobe in %s", (locale) => {
 
     expect(grid?.className).toContain("lg:grid-cols-2");
     expect(grid?.className).toContain("grid");
+  });
+});
+
+describe("HeroGlobe with prefers-reduced-motion", () => {
+  const originalMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    // Motion caches the preference after the first read across the process.
+    hasReducedMotionListener.current = false;
+    prefersReducedMotion.current = null;
+    stubReducedMotionMatchMedia();
+    forceInView.current = true;
+  });
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+    hasReducedMotionListener.current = false;
+    prefersReducedMotion.current = null;
+    forceInView.current = false;
+  });
+
+  it("renders the hero and jumps NumberTicker to the final counts", async () => {
+    const { container } = renderHero(defaultLocale);
+    const copy = getDictionary(defaultLocale).metrics;
+
+    expect(screen.getByRole("heading", { name: copy.heroTitle })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", {
+        name: copy.heroGlobeLabel.replace("{count}", "2"),
+      }),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-slot='blur-fade']")).toHaveLength(2);
+
+    await waitFor(() => {
+      const tickers = container.querySelectorAll(
+        "[data-slot='number-ticker'] span[aria-hidden]",
+      );
+      expect(tickers).toHaveLength(2);
+      expect(tickers[0]).toHaveTextContent("2");
+      expect(tickers[1]).toHaveTextContent("1");
+    });
   });
 });
