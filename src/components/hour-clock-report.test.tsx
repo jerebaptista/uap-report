@@ -62,7 +62,7 @@ describe("HourClockReport", () => {
     expect(
       screen.getByText(copy.hourExcludedSummary.replace("{count}", "1")),
     ).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: copy.hourClockLabel })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: copy.hourClockLabel })).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
         name: copy.hourBarLabel.replace("{hour}", "22h").replace("{count}", "1"),
@@ -75,6 +75,36 @@ describe("HourClockReport", () => {
       }),
     );
     expect(replace).toHaveBeenCalledWith("/?hour=22", { scroll: false });
+  });
+
+  it("lets a click on the hour count write hour into the URL", async () => {
+    const user = userEvent.setup();
+    const { container } = renderReport();
+    const count = [...container.querySelectorAll("tspan")].find(
+      (node) => node.textContent === "1",
+    );
+
+    expect(count).toBeDefined();
+    await user.click(count as SVGElement);
+    expect(replace).toHaveBeenCalled();
+    expect(String(replace.mock.calls[0]?.[0])).toMatch(/hour=\d+/);
+  });
+
+  it("keeps occupied hour counts on the light card with foreground fill", () => {
+    const { container } = renderReport([
+      metricsCase({ slug: "small", timeOfDayHour: 3 }),
+      metricsCase({ slug: "large-a", timeOfDayHour: 14 }),
+      metricsCase({ slug: "large-b", timeOfDayHour: 14 }),
+      metricsCase({ slug: "large-c", timeOfDayHour: 14 }),
+      metricsCase({ slug: "large-d", timeOfDayHour: 14 }),
+      metricsCase({ slug: "large-e", timeOfDayHour: 14 }),
+    ]);
+    const smallCount = [...container.querySelectorAll("tspan")].find(
+      (node) => node.textContent === "1",
+    );
+
+    expect(smallCount).toHaveClass("fill-foreground");
+    expect(container.querySelector("svg")).toHaveAttribute("role", "group");
   });
 
   it("offers an accessible HTML table with all twenty-four hours", async () => {

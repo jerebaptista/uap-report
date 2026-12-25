@@ -76,7 +76,7 @@ function HourClock({
   const size = 320;
   const cx = size / 2;
   const cy = size / 2;
-  const outerRadius = 132;
+  const outerRadius = 124;
   const innerRadius = 36;
   const maxCount = Math.max(...buckets.map((bucket) => bucket.count), 1);
   const labelHours = new Set(
@@ -87,7 +87,7 @@ function HourClock({
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      role="img"
+      role="group"
       aria-label={clockLabel}
       className="mx-auto h-auto w-full max-w-sm text-foreground"
     >
@@ -118,7 +118,7 @@ function HourClock({
         const radius = hasCases
           ? innerRadius + ((outerRadius - innerRadius) * bucket.count) / maxCount
           : innerRadius + 8;
-        const mid = polarPoint(cx, cy, (innerRadius + radius) / 2, startAngle + 7.5);
+        const label = polarPoint(cx, cy, outerRadius + 16, startAngle + 7.5);
 
         function onKeyDown(event: KeyboardEvent<SVGPathElement>) {
           if (event.key === "Enter" || event.key === " ") {
@@ -145,26 +145,20 @@ function HourClock({
             />
             {labelHours.has(hour) ? (
               <text
-                x={polarPoint(cx, cy, outerRadius + 14, startAngle + 7.5).x}
-                y={polarPoint(cx, cy, outerRadius + 14, startAngle + 7.5).y}
+                x={label.x}
+                y={label.y}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                className="fill-muted-foreground text-[10px]"
+                className="cursor-pointer fill-foreground text-[10px] font-medium"
                 aria-hidden="true"
+                onClick={() => onSelect(hour)}
               >
                 {hourLabel(hour)}
-              </text>
-            ) : null}
-            {hasCases ? (
-              <text
-                x={mid.x}
-                y={mid.y}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                className="fill-primary-foreground text-[11px] font-medium"
-                aria-hidden="true"
-              >
-                {bucket.count}
+                {hasCases ? (
+                  <tspan x={label.x} dy="1.1em" className="fill-foreground">
+                    {bucket.count}
+                  </tspan>
+                ) : null}
               </text>
             ) : null}
           </g>
