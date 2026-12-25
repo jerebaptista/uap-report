@@ -157,7 +157,7 @@ describe("HynekReport", () => {
     renderReport(
       cases,
       defaultLocale,
-      { ...EMPTY_FILTERS, hynek: ["NL", "CE_III"], vallee: ["AN"] },
+      { ...EMPTY_FILTERS, hynek: ["NL", "DD"], vallee: ["AN"] },
       "matrix",
     );
 
