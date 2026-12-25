@@ -3,7 +3,7 @@
 import { XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ChartCard } from "@/components/chart-card";
 import { UfMapCanvas } from "@/components/uf-map-canvas";
@@ -50,6 +50,17 @@ function formatShare(count: number, denominator: number) {
   return `${Number.isInteger(value) ? String(value) : value.toFixed(1)}%`;
 }
 
+function ChartMap({
+  children,
+  onUnmount,
+}: {
+  children: ReactNode;
+  onUnmount: () => void;
+}) {
+  useEffect(() => () => onUnmount(), [onUnmount]);
+  return <div className="flex flex-col gap-3">{children}</div>;
+}
+
 export function UfMapReport({
   cases,
   filters,
@@ -69,6 +80,8 @@ export function UfMapReport({
   const included = geo === "pins" ? result.pins.length : result.denominator;
   const [stacked, setStacked] = useState<MapPin[]>([]);
   const [stackedPoint, setStackedPoint] = useState({ x: 16, y: 16 });
+  const mapHostRef = useRef<HTMLDivElement>(null);
+  const closeStacked = useCallback(() => setStacked([]), []);
 
   function go(nextFilters: FilterState, nextView: ViewState = view) {
     router.replace(metricsHref(nextFilters, nextView), { scroll: false });
@@ -146,8 +159,8 @@ export function UfMapReport({
           </ToggleGroup>
         }
         chart={
-          <div className="flex flex-col gap-3">
-            <div className="relative">
+          <ChartMap onUnmount={closeStacked}>
+            <div ref={mapHostRef} className="relative">
               <UfMapCanvas
                 buckets={result.buckets}
                 pins={result.pins}
@@ -155,11 +168,12 @@ export function UfMapReport({
                 selectedUfs={filters.uf}
                 onSelectUf={selectUf}
                 onOpenPins={openPins}
+                onMapMove={closeStacked}
               />
               <Popover
                 open={stacked.length > 1}
                 onOpenChange={(open) => {
-                  if (!open) setStacked([]);
+                  if (!open) closeStacked();
                 }}
               >
                 <PopoverAnchor asChild>
@@ -173,6 +187,12 @@ export function UfMapReport({
                   align="start"
                   aria-label={copy.mapStackedTitle}
                   className="relative"
+                  onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    mapHostRef.current
+                      ?.querySelector<HTMLElement>('[role="region"]')
+                      ?.focus();
+                  }}
                 >
                   <PopoverHeader className="pr-8">
                     <PopoverTitle>{copy.mapStackedTitle}</PopoverTitle>
@@ -183,7 +203,7 @@ export function UfMapReport({
                       size="icon-sm"
                       className="absolute top-3 right-3"
                       aria-label={copy.mapCloseStacked}
-                      onClick={() => setStacked([])}
+                      onClick={closeStacked}
                     >
                       <XIcon />
                     </Button>
@@ -234,7 +254,7 @@ export function UfMapReport({
                 ))}
               </ul>
             ) : null}
-          </div>
+          </ChartMap>
         }
         table={
           <>

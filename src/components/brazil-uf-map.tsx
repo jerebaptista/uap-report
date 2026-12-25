@@ -155,6 +155,7 @@ export function BrazilUfMap({
   selectedUfs,
   onSelectUf,
   onOpenPins,
+  onMapMove,
 }: {
   buckets: SeriesBucket[];
   pins: MapPin[];
@@ -162,6 +163,7 @@ export function BrazilUfMap({
   selectedUfs: readonly string[];
   onSelectUf: (uf: string) => void;
   onOpenPins: (pins: MapPin[], point: { x: number; y: number }) => void;
+  onMapMove?: () => void;
 }) {
   const { dictionary } = useI18n();
   const { resolvedTheme } = useTheme();
@@ -181,6 +183,7 @@ export function BrazilUfMap({
     theme,
     onSelectUf,
     onOpenPins,
+    onMapMove,
   });
 
   useEffect(() => {
@@ -192,6 +195,7 @@ export function BrazilUfMap({
       theme,
       onSelectUf,
       onOpenPins,
+      onMapMove,
     };
   });
 
@@ -331,6 +335,11 @@ export function BrazilUfMap({
           });
         }
       });
+      const closeOnMove = () => {
+        latest.current.onMapMove?.();
+      };
+      created.on("move", closeOnMove);
+      created.on("resize", closeOnMove);
       for (const layer of [UF_FILL, PIN_LAYER]) {
         created.on("mouseenter", layer, () => {
           created.getCanvas().style.cursor = "pointer";
@@ -384,8 +393,9 @@ export function BrazilUfMap({
   return (
     <div
       ref={containerRef}
-      className="relative min-h-[28rem] w-full overflow-hidden rounded-2xl"
+      className="relative min-h-[28rem] w-full overflow-hidden rounded-2xl outline-none"
       role="region"
+      tabIndex={-1}
       aria-label={geo === "pins" ? copy.mapPinLabel : copy.mapCanvasLabel}
     />
   );
