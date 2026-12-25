@@ -199,6 +199,13 @@ export const ptPT: Dictionary = {
     chip: "{label}: {value}",
     clear: "Limpar filtros",
     resultCount: "{visible} de {total} casos no recorte",
+    historyTitle: "Série histórica",
+    historyCoverage: "{included} de {total} casos com ano.",
+    historyExcluded: "{count} sem ano",
+    historySeriesToggle: "Alternar série por ano ou década",
+    tablePeriod: "Período",
+    tableCount: "Casos",
+    tableShare: "Percentagem",
   },
   pages: {
     home: {

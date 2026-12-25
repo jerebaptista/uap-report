@@ -88,7 +88,7 @@ function matchesDimension(
       return matchesAny(filters.decade, decadeOf(record.occurredYear));
     case "year":
       if (filters.year.length === 0) return true;
-      return record.datePrecision !== "DECADE" && filters.year.includes(record.occurredYear);
+      return filters.year.includes(record.occurredYear);
     case "month":
       if (filters.month.length === 0) return true;
       if (record.occurredMonth === null) return false;

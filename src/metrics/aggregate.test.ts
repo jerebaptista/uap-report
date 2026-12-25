@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import type { MetricsCase } from "@/domain";
+
 import {
+  aggregateByYearOrDecade,
   citySeries,
   daySeries,
   hynekSeries,
   monthSeries,
+  shareOfDenominator,
   ufSeries,
   yearMonthMatrix,
   yearSeries,
@@ -77,6 +81,101 @@ function expectInvariant(result: {
   expect(result.denominator + result.unknownCount).toBe(result.total);
   expect(result.excluded.reduce((sum, group) => sum + group.count, 0)).toBe(result.unknownCount);
 }
+
+const decadeOnly = metricsCase({
+  slug: "decade-only",
+  caseCode: "1970",
+  datePrecision: "DECADE",
+  occurredYear: 1970,
+  occurredMonth: null,
+  occurredDay: null,
+});
+
+const missingYear = {
+  ...metricsCase({ slug: "no-year", caseCode: "0000" }),
+  occurredYear: Number.NaN,
+} as MetricsCase;
+
+describe("aggregateByYearOrDecade", () => {
+  it("counts exact, month, year, decade and approximate cases that have a year", () => {
+    const result = aggregateByYearOrDecade(
+      [yearOnly, monthOnly, decadeOnly, approximate, exact],
+      "year",
+    );
+    expect(result.buckets).toEqual([
+      { key: "1954", count: 1 },
+      { key: "1955", count: 0 },
+      { key: "1956", count: 0 },
+      { key: "1957", count: 0 },
+      { key: "1958", count: 0 },
+      { key: "1959", count: 0 },
+      { key: "1960", count: 1 },
+      { key: "1961", count: 0 },
+      { key: "1962", count: 0 },
+      { key: "1963", count: 0 },
+      { key: "1964", count: 0 },
+      { key: "1965", count: 0 },
+      { key: "1966", count: 0 },
+      { key: "1967", count: 0 },
+      { key: "1968", count: 0 },
+      { key: "1969", count: 0 },
+      { key: "1970", count: 1 },
+      { key: "1971", count: 0 },
+      { key: "1972", count: 0 },
+      { key: "1973", count: 0 },
+      { key: "1974", count: 0 },
+      { key: "1975", count: 0 },
+      { key: "1976", count: 0 },
+      { key: "1977", count: 1 },
+      { key: "1978", count: 0 },
+      { key: "1979", count: 0 },
+      { key: "1980", count: 0 },
+      { key: "1981", count: 0 },
+      { key: "1982", count: 0 },
+      { key: "1983", count: 0 },
+      { key: "1984", count: 0 },
+      { key: "1985", count: 0 },
+      { key: "1986", count: 0 },
+      { key: "1987", count: 0 },
+      { key: "1988", count: 0 },
+      { key: "1989", count: 0 },
+      { key: "1990", count: 0 },
+      { key: "1991", count: 0 },
+      { key: "1992", count: 0 },
+      { key: "1993", count: 0 },
+      { key: "1994", count: 0 },
+      { key: "1995", count: 0 },
+      { key: "1996", count: 1 },
+    ]);
+    expect(result.denominator).toBe(5);
+    expect(result.unknownCount).toBe(0);
+    expectInvariant(result);
+  });
+
+  it("groups the same cases by decade with zeros in the gaps", () => {
+    const result = aggregateByYearOrDecade([yearOnly, decadeOnly, exact], "decade");
+    expect(result.buckets).toEqual([
+      { key: "1950", count: 1 },
+      { key: "1960", count: 0 },
+      { key: "1970", count: 1 },
+      { key: "1980", count: 0 },
+      { key: "1990", count: 1 },
+    ]);
+    expect(result.denominator).toBe(3);
+    expectInvariant(result);
+  });
+
+  it("leaves a case without a year out and keeps the share over the denominator", () => {
+    const result = aggregateByYearOrDecade([exact, missingYear], "year");
+    expect(result.buckets).toEqual([{ key: "1996", count: 1 }]);
+    expect(result.excluded).toEqual([{ reason: "missingYear", count: 1 }]);
+    expect(result.denominator).toBe(1);
+    expect(shareOfDenominator(1, result.denominator)).toBe(100);
+    expect(shareOfDenominator(0, result.denominator)).toBe(0);
+    expect(shareOfDenominator(1, 0)).toBe(0);
+    expectInvariant(result);
+  });
+});
 
 describe("yearSeries", () => {
   it("counts a year-only case and an approximate case that has a year", () => {

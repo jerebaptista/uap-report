@@ -11,7 +11,7 @@ import { canonicalRegion, isBrazilRegion, normalizeUf, ufFromIbge } from "./regi
 export const SERIES_VIEWS = ["year", "decade", "month", "day"] as const;
 export const GEO_VIEWS = ["uf", "pins"] as const;
 export const HYNEK_VIEWS = ["scale", "matrix"] as const;
-export const METRICS_PATH = "/analytics";
+export const METRICS_PATH = "/";
 
 export type SeriesView = (typeof SERIES_VIEWS)[number];
 export type GeoView = (typeof GEO_VIEWS)[number];

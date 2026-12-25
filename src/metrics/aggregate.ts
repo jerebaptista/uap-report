@@ -125,6 +125,48 @@ export function yearSeries(cases: readonly MetricsCase[]): SeriesResult {
   );
 }
 
+export type HistoryGrain = "year" | "decade";
+
+function hasOccurredYear(record: MetricsCase): boolean {
+  return Number.isInteger(record.occurredYear);
+}
+
+function fillContinuous(buckets: SeriesBucket[], step: number): SeriesBucket[] {
+  if (buckets.length === 0) return [];
+  const counts = new Map(buckets.map((bucket) => [Number(bucket.key), bucket.count]));
+  const keys = [...counts.keys()];
+  const min = Math.min(...keys);
+  const max = Math.max(...keys);
+  const filled: SeriesBucket[] = [];
+  for (let key = min; key <= max; key += step) {
+    filled.push({ key: String(key), count: counts.get(key) ?? 0 });
+  }
+  return filled;
+}
+
+export function aggregateByYearOrDecade(
+  cases: readonly MetricsCase[],
+  grain: HistoryGrain,
+): SeriesResult {
+  const result = seriesFrom(
+    cases,
+    (record) =>
+      grain === "decade"
+        ? String(Math.floor(record.occurredYear / 10) * 10)
+        : String(record.occurredYear),
+    (record) => (hasOccurredYear(record) ? null : "missingYear"),
+  );
+  return {
+    ...result,
+    buckets: fillContinuous(result.buckets, grain === "decade" ? 10 : 1),
+  };
+}
+
+export function shareOfDenominator(count: number, denominator: number): number {
+  if (denominator <= 0) return 0;
+  return (count / denominator) * 100;
+}
+
 export function decadeSeries(cases: readonly MetricsCase[]): SeriesResult {
   return seriesFrom(
     cases,

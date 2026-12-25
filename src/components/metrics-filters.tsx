@@ -130,7 +130,7 @@ export function MetricsFilters({
     () =>
       uniqueSorted(
         cases
-          .filter((record) => record.datePrecision !== "DECADE")
+          .filter((record) => Number.isInteger(record.occurredYear))
           .map((record) => String(record.occurredYear)),
       ),
     [cases],

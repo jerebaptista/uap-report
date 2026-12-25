@@ -134,6 +134,25 @@ describe("applyMetricsFilters", () => {
     expect(applyMetricsFilters(cases, { ...EMPTY_FILTERS, md: ["06-01"] })).toEqual([]);
   });
 
+  it("keeps a decade-precision case when the year filter matches its stored year", () => {
+    const decadeOnly = metricsCase({
+      slug: "decade-only",
+      caseCode: "1970",
+      datePrecision: "DECADE",
+      occurredYear: 1970,
+      occurredMonth: null,
+      occurredDay: null,
+    });
+    expect(
+      applyMetricsFilters([decadeOnly], { ...EMPTY_FILTERS, year: [1970] }).map(
+        (row) => row.slug,
+      ),
+    ).toEqual(["decade-only"]);
+    expect(
+      applyMetricsFilters([decadeOnly], { ...EMPTY_FILTERS, month: [1] }),
+    ).toEqual([]);
+  });
+
   it("keeps an approximate case on year and decade, and drops it from month, ym and md", () => {
     expect(
       applyMetricsFilters([approximate], { ...EMPTY_FILTERS, year: [1977] }).map(

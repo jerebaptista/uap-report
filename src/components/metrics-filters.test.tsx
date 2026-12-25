@@ -33,7 +33,7 @@ describe("MetricsFilters", () => {
     );
 
     await user.click(screen.getByRole("button", { name: copy.clear }));
-    expect(replace).toHaveBeenCalledWith("/analytics?series=decade", { scroll: false });
+    expect(replace).toHaveBeenCalledWith("/?series=decade", { scroll: false });
   });
 
   it("writes a clicked UF into the URL", async () => {
@@ -50,6 +50,6 @@ describe("MetricsFilters", () => {
 
     await user.click(screen.getByRole("button", { name: copy.uf, expanded: false }));
     await user.click(screen.getByRole("menuitemcheckbox", { name: "MG" }));
-    expect(replace).toHaveBeenCalledWith("/analytics?uf=MG", { scroll: false });
+    expect(replace).toHaveBeenCalledWith("/?uf=MG", { scroll: false });
   });
 });
