@@ -2,9 +2,11 @@ import { HeroGlobe } from "@/components/blocks/hero-globe";
 import { ChartCard } from "@/components/chart-card";
 import { CityRanking } from "@/components/city-ranking";
 import { DailySeries } from "@/components/daily-series";
+import { DayPeriodReport } from "@/components/day-period-report";
 import { DocumentaryBacking } from "@/components/documentary-backing";
 import { EffectsReport } from "@/components/effects-report";
 import { HistoricalSeries } from "@/components/historical-series";
+import { HourClockReport } from "@/components/hour-clock-report";
 import { HynekReport } from "@/components/hynek-report";
 import { MetricsFilters } from "@/components/metrics-filters";
 import { SeasonalSeries } from "@/components/seasonal-series";
@@ -35,6 +37,8 @@ import { getRequestDictionary } from "@/i18n/server";
 import {
   aggregateByYearOrDecade,
   aggregateDailyDistribution,
+  aggregateDayPeriod,
+  aggregateHourOfDay,
   aggregateSeasonality,
   documentaryBackingMatrix,
   effectHynekMatrix,
@@ -139,6 +143,14 @@ export async function MetricsPage({
     ignoreDimension: ORIGIN_DIMENSIONS.documentaryBacking,
   });
   const documentary = documentaryBackingMatrix(documentaryCases);
+  const periodCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.periodSeries,
+  });
+  const period = aggregateDayPeriod(periodCases);
+  const hourCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.hourSeries,
+  });
+  const hour = aggregateHourOfDay(hourCases);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -318,6 +330,20 @@ export async function MetricsPage({
                   view={parsed.view}
                 />
               </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <DayPeriodReport
+                result={period}
+                filters={parsed.filters}
+                view={parsed.view}
+              />
+            ) : null}
+            {casesCount > 0 ? (
+              <HourClockReport
+                result={hour}
+                filters={parsed.filters}
+                view={parsed.view}
+              />
             ) : null}
           </section>
         </div>

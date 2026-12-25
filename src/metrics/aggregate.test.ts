@@ -5,9 +5,12 @@ import type { MetricsCase } from "@/domain";
 import {
   aggregateByYearOrDecade,
   aggregateDailyDistribution,
+  aggregateDayPeriod,
+  aggregateHourOfDay,
   aggregateSeasonality,
   citySeries,
   daySeries,
+  DAY_PERIOD_ORDER,
   LEAP_YEAR_MONTH_DAYS,
   documentaryBackingGrid,
   documentaryBackingMatrix,
@@ -865,6 +868,91 @@ describe("documentaryBackingMatrix", () => {
     ]);
     expect(result.excluded).toEqual([{ reason: "missingYear", count: 1 }]);
     expect(result.denominator).toBe(1);
+    expectInvariant(result);
+  });
+});
+
+describe("aggregateDayPeriod", () => {
+  it("fills the five known periods and keeps UNKNOWN out of the percentage", () => {
+    const result = aggregateDayPeriod([
+      metricsCase({ slug: "dawn", dayPeriod: "DAWN" }),
+      metricsCase({ slug: "morning", dayPeriod: "MORNING" }),
+      metricsCase({ slug: "night-a", dayPeriod: "NIGHT" }),
+      metricsCase({ slug: "night-b", dayPeriod: "NIGHT" }),
+      metricsCase({ slug: "unknown-a", dayPeriod: "UNKNOWN" }),
+      metricsCase({ slug: "unknown-b", dayPeriod: "UNKNOWN" }),
+      metricsCase({ slug: "unknown-c", dayPeriod: "UNKNOWN" }),
+    ]);
+
+    expect(result.buckets.map((bucket) => bucket.key)).toEqual([...DAY_PERIOD_ORDER]);
+    expect(result.buckets).toEqual([
+      { key: "DAWN", count: 1 },
+      { key: "MORNING", count: 1 },
+      { key: "AFTERNOON", count: 0 },
+      { key: "EVENING", count: 0 },
+      { key: "NIGHT", count: 2 },
+    ]);
+    expect(result.buckets.some((bucket) => bucket.key === "UNKNOWN")).toBe(false);
+    expect(result.excluded).toEqual([{ reason: "missingPeriod", count: 3 }]);
+    expect(result.unknownCount).toBe(3);
+    expect(result.denominator).toBe(4);
+    expect(result.total).toBe(7);
+    expect(shareOfDenominator(2, result.denominator)).toBe(50);
+    expectInvariant(result);
+  });
+
+  it("still lists all five periods when every case is UNKNOWN", () => {
+    const result = aggregateDayPeriod([
+      metricsCase({ slug: "u1", dayPeriod: "UNKNOWN" }),
+      metricsCase({ slug: "u2", dayPeriod: "UNKNOWN" }),
+    ]);
+    expect(result.buckets).toHaveLength(5);
+    expect(result.buckets.every((bucket) => bucket.count === 0)).toBe(true);
+    expect(result.unknownCount).toBe(2);
+    expect(result.denominator).toBe(0);
+    expectInvariant(result);
+  });
+});
+
+describe("aggregateHourOfDay", () => {
+  it("fills twenty-four hours and keeps cases without an hour out", () => {
+    const result = aggregateHourOfDay([
+      metricsCase({ slug: "h21", timeOfDayHour: 21 }),
+      metricsCase({ slug: "h21-b", timeOfDayHour: 21 }),
+      metricsCase({ slug: "h3", timeOfDayHour: 3 }),
+      metricsCase({ slug: "no-hour", timeOfDayHour: null }),
+      metricsCase({ slug: "unknown-period", dayPeriod: "UNKNOWN", timeOfDayHour: null }),
+    ]);
+
+    expect(result.buckets).toHaveLength(24);
+    expect(result.buckets[0]).toEqual({ key: "0", count: 0 });
+    expect(result.buckets[3]).toEqual({ key: "3", count: 1 });
+    expect(result.buckets[21]).toEqual({ key: "21", count: 2 });
+    expect(result.buckets[23]).toEqual({ key: "23", count: 0 });
+    expect(result.excluded).toEqual([{ reason: "missingHour", count: 2 }]);
+    expect(result.unknownCount).toBe(2);
+    expect(result.denominator).toBe(3);
+    expect(result.total).toBe(5);
+    expectInvariant(result);
+  });
+
+  it("stays readable with a sparse clock of five cases", () => {
+    const result = aggregateHourOfDay([
+      metricsCase({ slug: "a", timeOfDayHour: 1 }),
+      metricsCase({ slug: "b", timeOfDayHour: 5 }),
+      metricsCase({ slug: "c", timeOfDayHour: 12 }),
+      metricsCase({ slug: "d", timeOfDayHour: 18 }),
+      metricsCase({ slug: "e", timeOfDayHour: 22 }),
+    ]);
+    expect(result.buckets.filter((bucket) => bucket.count > 0)).toEqual([
+      { key: "1", count: 1 },
+      { key: "5", count: 1 },
+      { key: "12", count: 1 },
+      { key: "18", count: 1 },
+      { key: "22", count: 1 },
+    ]);
+    expect(result.denominator).toBe(5);
+    expect(result.unknownCount).toBe(0);
     expectInvariant(result);
   });
 });

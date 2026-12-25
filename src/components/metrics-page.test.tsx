@@ -477,6 +477,119 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByRole("button", { name: copy.months["6"] })).toBeInTheDocument();
   });
 
+  it("keeps every day period when period is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "dawn",
+          dayPeriod: "DAWN",
+          timeOfDayHour: 5,
+        }),
+        metricsCase({
+          slug: "night",
+          dayPeriod: "NIGHT",
+          timeOfDayHour: 21,
+        }),
+        metricsCase({
+          slug: "unknown",
+          dayPeriod: "UNKNOWN",
+          timeOfDayHour: null,
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ period: "NIGHT" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+
+    expect(screen.getByText(copy.periodTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        copy.periodCoverage.replace("{included}", "2").replace("{total}", "3"),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(
+        copy.periodExcluded
+          .replace("{count}", "1")
+          .replace("{reasons}", `${copy.periodReasons.missingPeriod} 1`),
+      ),
+    ).toBeInTheDocument();
+
+    const periodCard = screen
+      .getByText(copy.periodTitle)
+      .closest("[data-slot='card']");
+    expect(periodCard).not.toBeNull();
+    await user.click(
+      periodCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.periodBarLabel
+          .replace("{period}", copy.periods.DAWN)
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.periodBarLabel
+          .replace("{period}", copy.periods.NIGHT)
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps every hour on the 24h clock when hour is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "dawn",
+          dayPeriod: "DAWN",
+          timeOfDayHour: 5,
+        }),
+        metricsCase({
+          slug: "night",
+          dayPeriod: "NIGHT",
+          timeOfDayHour: 21,
+        }),
+        metricsCase({
+          slug: "unknown",
+          dayPeriod: "UNKNOWN",
+          timeOfDayHour: null,
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ hour: "21" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+
+    expect(screen.getByText(copy.hourTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        copy.hourCoverage.replace("{included}", "2").replace("{total}", "3"),
+      ),
+    ).toBeInTheDocument();
+
+    const hourCard = screen.getByText(copy.hourTitle).closest("[data-slot='card']");
+    expect(hourCard).not.toBeNull();
+    await user.click(
+      hourCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.hourBarLabel.replace("{hour}", "05h").replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.hourBarLabel.replace("{hour}", "21h").replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("keeps every year-month cell when ym is already in the URL", async () => {
     loadMetricsCases.mockResolvedValue({
       cases: [
