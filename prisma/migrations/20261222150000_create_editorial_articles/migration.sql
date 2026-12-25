@@ -1,11 +1,12 @@
 -- Table already applied on the remote Supabase project as
 -- 20261222020657_create_editorial_articles. This folder brings the repo history
 -- in line so local and CI databases can map the same table.
--- Do not apply this file to production: the table is already there.
+-- Idempotent: safe to run again on a database that already has this table.
+-- Do not apply this file to production with prisma migrate deploy.
 -- The remote Storage bucket migration 20261222015256_create_case_media_storage_bucket
 -- is not modelled in Prisma and is not copied here.
 
-CREATE TABLE "editorial_articles" (
+CREATE TABLE IF NOT EXISTS "editorial_articles" (
     "id" UUID NOT NULL DEFAULT gen_random_uuid(),
     "case_id" UUID NOT NULL,
     "linear_issue_identifier" TEXT NOT NULL,
@@ -33,14 +34,22 @@ CREATE TABLE "editorial_articles" (
     CONSTRAINT "editorial_articles_version_check" CHECK ("version" > 0)
 );
 
-CREATE UNIQUE INDEX "editorial_articles_case_id_version_key" ON "editorial_articles"("case_id", "version");
-CREATE UNIQUE INDEX "editorial_articles_linear_issue_identifier_version_key" ON "editorial_articles"("linear_issue_identifier", "version");
-CREATE INDEX "editorial_articles_case_id_idx" ON "editorial_articles"("case_id");
-CREATE INDEX "editorial_articles_issue_idx" ON "editorial_articles"("linear_issue_identifier");
+CREATE UNIQUE INDEX IF NOT EXISTS "editorial_articles_case_id_version_key" ON "editorial_articles"("case_id", "version");
+CREATE UNIQUE INDEX IF NOT EXISTS "editorial_articles_linear_issue_identifier_version_key" ON "editorial_articles"("linear_issue_identifier", "version");
+CREATE INDEX IF NOT EXISTS "editorial_articles_case_id_idx" ON "editorial_articles"("case_id");
+CREATE INDEX IF NOT EXISTS "editorial_articles_issue_idx" ON "editorial_articles"("linear_issue_identifier");
 
-ALTER TABLE "editorial_articles"
-  ADD CONSTRAINT "editorial_articles_case_id_fkey"
-  FOREIGN KEY ("case_id") REFERENCES "cases"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'editorial_articles_case_id_fkey'
+  ) THEN
+    ALTER TABLE "editorial_articles"
+      ADD CONSTRAINT "editorial_articles_case_id_fkey"
+      FOREIGN KEY ("case_id") REFERENCES "cases"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+END
+$$;
 
 ALTER TABLE "editorial_articles" ENABLE ROW LEVEL SECURITY;
 

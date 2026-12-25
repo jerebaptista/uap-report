@@ -215,6 +215,10 @@ export const metricsCaseSchema = z
 
 export type MetricsCase = z.infer<typeof metricsCaseSchema>;
 
+// Canonical name from HEN-21. MetricsCase stays as the existing alias.
+export const metricsCaseRecordSchema = metricsCaseSchema;
+export type MetricsCaseRecord = MetricsCase;
+
 export const metricsCaseFailureSchema = z.object({
   caseCode: z.string().nullable(),
   field: z.string().min(1),

@@ -4,12 +4,14 @@ import {
   caseInputSchema,
   caseMarkdownSchema,
   caseRecordSchema,
+  caseWikiDetailSchema,
   coordinatesSchema,
   mapPointSchema,
   metricsCaseSchema,
   type CaseMarkdown,
   type CaseRecord,
   type CaseStatus,
+  type CaseWikiDetail,
   type DatePrecision,
   type LocationPrecision,
   type MapPoint,
@@ -20,6 +22,9 @@ import type { Case, Prisma } from "@/generated/prisma/client";
 
 import type { Database } from "./client";
 import { fromIsoDate, toIsoDate } from "./dates";
+import { createMediaRepository } from "./media";
+import { createSourceRepository } from "./sources";
+import { createTagRepository } from "./tags";
 
 type Coordinates = z.infer<typeof coordinatesSchema>;
 
@@ -298,14 +303,64 @@ export function createCaseRepository(db: Database) {
       return { cases, failures };
     },
 
+    async findByRef(caseRef: string): Promise<{ id: string; slug: string; caseCode: string | null } | null> {
+      const select = { id: true, slug: true, caseCode: true } as const;
+      const bySlug = await db.case.findUnique({ where: { slug: caseRef }, select });
+      if (bySlug !== null) return bySlug;
+      if (!/^\d{4}$/.test(caseRef)) return null;
+      return db.case.findFirst({ where: { caseCode: caseRef }, select });
+    },
+
     // One case, any status. Used when a case page needs the Markdown body.
     async findMarkdownBySlug(slug: string): Promise<CaseMarkdown | null> {
+      return this.findMarkdownByRef(slug);
+    },
+
+    async findMarkdownByRef(caseRef: string): Promise<CaseMarkdown | null> {
+      const identity = await this.findByRef(caseRef);
+      if (identity === null) return null;
       const row = await db.case.findUnique({
-        where: { slug },
+        where: { id: identity.id },
         select: { caseCode: true, slug: true, obsidianMarkdown: true },
       });
       if (row === null) return null;
       return caseMarkdownSchema.parse(row);
+    },
+
+    // Full on-demand detail for one case, by slug or case_code. No status filter.
+    async findWikiDetailByRef(caseRef: string): Promise<CaseWikiDetail | null> {
+      const identity = await this.findByRef(caseRef);
+      if (identity === null) return null;
+      const row = await db.case.findUnique({
+        where: { id: identity.id },
+        select: {
+          ...METRICS_CASE_SELECT,
+          obsidianMarkdown: true,
+          openQuestions: true,
+        },
+      });
+      if (row === null) return null;
+      const coordinates = await loadCoordinates([row.id]);
+      const metrics = toMetricsCase(row, coordinates.get(row.id) ?? null);
+      const [sources, media, tags, article] = await Promise.all([
+        createSourceRepository(db).listForCase(row.id),
+        createMediaRepository(db).listForCase(row.id),
+        createTagRepository(db).listActiveForCase(row.id),
+        db.editorialArticle.findFirst({
+          where: { caseId: row.id },
+          orderBy: { version: "desc" },
+        }),
+      ]);
+      return caseWikiDetailSchema.parse({
+        ...metrics,
+        id: row.id,
+        obsidianMarkdown: row.obsidianMarkdown,
+        openQuestions: row.openQuestions,
+        sources,
+        media,
+        tags,
+        article,
+      });
     },
 
     async list(filters: CaseFilters = {}, page: CasePage = {}): Promise<CaseRecord[]> {

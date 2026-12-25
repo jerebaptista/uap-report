@@ -5,6 +5,7 @@ import { createCaseRepository } from "./cases";
 import type { Database } from "./client";
 import { createMediaRepository } from "./media";
 import { createSourceRepository } from "./sources";
+import { createTagRepository } from "./tags";
 import {
   createTestDatabase,
   describeWithDatabase,
@@ -97,7 +98,89 @@ describeWithDatabase("metrics case reads on PostgreSQL with PostGIS", () => {
       obsidianMarkdown: draft.obsidianMarkdown,
     });
     await expect(cases.findMarkdownBySlug("missing-case")).resolves.toBeNull();
+    await expect(cases.findMarkdownByRef("1001")).resolves.toMatchObject({
+      caseCode: "1001",
+      slug: "fixture-draft-metrics",
+      obsidianMarkdown: draft.obsidianMarkdown,
+    });
     expect(publishedCase.status).toBe("PUBLISHED");
+  });
+
+  it("loads wiki detail by case_code with sources, media, tags and the latest article", async () => {
+    const cases = createCaseRepository(db);
+    const draftCase = await cases.create({
+      ...draft,
+      openQuestions: "Divergencia fixture",
+    });
+    await cases.create(published);
+
+    await createSourceRepository(db).add(draftCase.id, {
+      kind: "ARTICLE",
+      title: "Fonte fixture",
+    });
+    await createMediaRepository(db).add(draftCase.id, {
+      kind: "PHOTO",
+      storageUrl: "https://storage.example.org/pending.jpg",
+      isApproved: false,
+    });
+    const tags = createTagRepository(db);
+    const tag = await tags.create({
+      namespace: "tema",
+      slug: "luz",
+      labelPtBr: "Luz",
+    });
+    await tags.attachToCase(draftCase.id, tag.id);
+    await db.editorialArticle.create({
+      data: {
+        caseId: draftCase.id,
+        linearIssueIdentifier: "HEN-999",
+        title: "Artigo v1",
+        slug: "fixture-draft-metrics",
+        bodyMarkdown: "# v1",
+        version: 1,
+      },
+    });
+    await db.editorialArticle.create({
+      data: {
+        caseId: draftCase.id,
+        linearIssueIdentifier: "HEN-999",
+        title: "Artigo v2",
+        slug: "fixture-draft-metrics",
+        bodyMarkdown: "# v2 latest",
+        version: 2,
+      },
+    });
+
+    const listed = await cases.listMetricsCases();
+    expect(listed.cases[0]).not.toHaveProperty("obsidianMarkdown");
+    expect(listed.cases[0]).not.toHaveProperty("bodyMarkdown");
+
+    const detail = await cases.findWikiDetailByRef("1001");
+    expect(detail).toMatchObject({
+      caseCode: "1001",
+      slug: "fixture-draft-metrics",
+      status: "DRAFT",
+      fenomId: null,
+      obsidianMarkdown: draft.obsidianMarkdown,
+      openQuestions: "Divergencia fixture",
+    });
+    expect(detail?.sources.map((source) => source.title)).toEqual(["Fonte fixture"]);
+    expect(detail?.media.map((asset) => asset.storageUrl)).toEqual([
+      "https://storage.example.org/pending.jpg",
+    ]);
+    expect(detail?.tags.map((item) => item.slug)).toEqual(["luz"]);
+    expect(detail?.article).toMatchObject({
+      title: "Artigo v2",
+      bodyMarkdown: "# v2 latest",
+      version: 2,
+      editorialStatus: "draft",
+    });
+
+    await expect(cases.findWikiDetailByRef("fixture-published-metrics")).resolves.toMatchObject({
+      caseCode: "1002",
+      article: null,
+    });
+    await expect(cases.findWikiDetailByRef("missing")).resolves.toBeNull();
   });
 
   it("keeps a valid case and reports the invalid one by case_code and field", async () => {

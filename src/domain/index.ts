@@ -1,4 +1,5 @@
 export * from "./case";
+export * from "./case-wiki";
 export * from "./documentation-index";
 export * from "./enums";
 export * from "./ingestion";
