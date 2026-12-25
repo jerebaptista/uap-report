@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { MetricsCase } from "@/domain";
+import { normalizePlaceName } from "@/geo/normalize";
 import { useI18n } from "@/i18n/provider";
 import { listFilterChips } from "@/metrics/chips";
 import {
@@ -44,6 +45,7 @@ type FilterMenuProps = {
   options: readonly string[];
   selected: readonly string[];
   optionLabel?: (value: string) => string;
+  isChecked?: (option: string) => boolean;
   onToggle: (value: string) => void;
 };
 
@@ -52,6 +54,7 @@ function FilterMenu({
   options,
   selected,
   optionLabel = (value) => value,
+  isChecked = (option) => selected.includes(option),
   onToggle,
 }: FilterMenuProps) {
   if (options.length === 0) return null;
@@ -66,7 +69,7 @@ function FilterMenu({
         {options.map((option) => (
           <DropdownMenuCheckboxItem
             key={option}
-            checked={selected.includes(option)}
+            checked={isChecked(option)}
             onCheckedChange={() => onToggle(option)}
             onSelect={(event) => event.preventDefault()}
           >
@@ -125,6 +128,11 @@ export function MetricsFilters({
   const { dictionary } = useI18n();
   const copy = dictionary.metrics;
   const [query, setQuery] = useState(filters.q);
+  const [queryFromUrl, setQueryFromUrl] = useState(filters.q);
+  if (filters.q !== queryFromUrl) {
+    setQueryFromUrl(filters.q);
+    setQuery(filters.q);
+  }
 
   const years = useMemo(
     () =>
@@ -162,11 +170,15 @@ export function MetricsFilters({
   );
   const hours = useMemo(
     () =>
-      uniqueSorted(
-        cases
-          .filter((record) => record.timeOfDayHour !== null)
-          .map((record) => String(record.timeOfDayHour)),
-      ),
+      [
+        ...new Set(
+          cases
+            .map((record) => record.timeOfDayHour)
+            .filter((hour): hour is number => hour !== null),
+        ),
+      ]
+        .sort((left, right) => left - right)
+        .map(String),
     [cases],
   );
 
@@ -230,6 +242,11 @@ export function MetricsFilters({
             label={copy.city}
             options={cities}
             selected={filters.city}
+            isChecked={(option) =>
+              filters.city.some(
+                (city) => normalizePlaceName(city) === normalizePlaceName(option),
+              )
+            }
             onToggle={(value) => onSelect("city", value)}
           />
           <FilterMenu
@@ -293,7 +310,10 @@ export function MetricsFilters({
             <Badge key={`${chip.dimension}:${chip.value}`} variant="secondary" asChild>
               <button
                 type="button"
-                onClick={() => go(removeFilterValue(filters, chip.dimension, chip.value))}
+                onClick={() => {
+                  if (chip.dimension === "q") setQuery("");
+                  go(removeFilterValue(filters, chip.dimension, chip.value));
+                }}
               >
                 {copy.chip
                   .replace("{label}", copy.dimensions[chip.dimension])
@@ -311,7 +331,15 @@ export function MetricsFilters({
             </Badge>
           ))}
           {hasActiveFilters(filters) ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => go(clearFilters())}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setQuery("");
+                go(clearFilters());
+              }}
+            >
               {copy.clear}
             </Button>
           ) : null}
