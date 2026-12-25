@@ -1,7 +1,13 @@
 import type { MediaAssetRecord } from "@/domain";
 
+const DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
+
 export function isDriveUrl(url: string): boolean {
-  return /(?:drive|docs)\.google\.com/i.test(url);
+  try {
+    return DRIVE_HOSTS.has(new URL(url).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 export function isDocumentMedia(media: Pick<MediaAssetRecord, "kind" | "storageUrl">): boolean {

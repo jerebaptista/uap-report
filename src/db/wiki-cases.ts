@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import type { CaseWikiDetail, MetricsCase, MetricsCaseFailure } from "@/domain";
 import { buildWikiTagIndex, EMPTY_WIKI_TAGS, type WikiTagIndex } from "@/wiki/filter";
 
@@ -53,9 +55,9 @@ export async function loadWikiList(): Promise<WikiList> {
   return { ...listed, tags, articleSlugs };
 }
 
-export async function loadWikiCasePage(caseRef: string): Promise<WikiCasePageData | null> {
+export const loadWikiCasePage = cache(async (caseRef: string): Promise<WikiCasePageData | null> => {
   const detail = await loadCaseWikiDetail(caseRef);
   if (detail === null) return null;
   const listed = await loadMetricsCases();
   return { ...detail, cases: listed.cases };
-}
+});

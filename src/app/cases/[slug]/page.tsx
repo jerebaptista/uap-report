@@ -9,11 +9,15 @@ export async function generateMetadata({
 }) {
   const { slug } = await params;
   const { dictionary } = await getRequestDictionary();
-  const data = await loadWikiCasePage(slug);
-  if (data === null) {
-    return { title: dictionary.wiki.missingTitle };
+  try {
+    const data = await loadWikiCasePage(slug);
+    if (data === null) {
+      return { title: dictionary.wiki.missingTitle };
+    }
+    return { title: data.article?.title ?? data.title };
+  } catch {
+    return { title: dictionary.wiki.errorTitle };
   }
-  return { title: data.article?.title ?? data.title };
 }
 
 export default async function CasePage({

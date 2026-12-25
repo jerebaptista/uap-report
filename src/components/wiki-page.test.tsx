@@ -121,4 +121,41 @@ describe.each(locales)("WikiPage in %s", (locale) => {
       screen.getByRole("button", { name: getDictionary(locale).wiki.tag }),
     ).toBeInTheDocument();
   });
+
+  it("does not treat a tag query as a recorte when tags are inactive", async () => {
+    loadWikiList.mockResolvedValue({
+      cases: [withArticle, withoutArticle],
+      failures: [],
+      tags: { tags: [], tagsBySlug: {} },
+      articleSlugs: [],
+    });
+
+    renderWithProviders(await WikiPage({ searchParams: { tag: "noite" } }), locale);
+    const dictionary = getDictionary(locale);
+
+    expect(screen.getByText(dictionary.wiki.count.replace("{count}", "2"))).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        dictionary.wiki.filtered.replace("{visible}", "2").replace("{total}", "2"),
+      ),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Caso Varginha" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Caso Itupeva" })).toBeInTheDocument();
+  });
+
+  it("shows failed records without the empty recorte message", async () => {
+    loadWikiList.mockResolvedValue({
+      cases: [],
+      failures: [{ caseCode: "0905", field: "title", message: "missing title" }],
+      tags: { tags: [], tagsBySlug: {} },
+      articleSlugs: [],
+    });
+
+    renderWithProviders(await WikiPage(), locale);
+    const dictionary = getDictionary(locale);
+
+    expect(screen.getByText(dictionary.wiki.failuresTitle)).toBeInTheDocument();
+    expect(screen.queryByText(dictionary.wiki.noResultsTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(dictionary.wiki.emptyTitle)).not.toBeInTheDocument();
+  });
 });

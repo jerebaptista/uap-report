@@ -28,6 +28,30 @@ function collectLinks(nodes: MarkdownInline[], found: Array<{ href: string }>) {
   }
 }
 
+function collectImages(nodes: MarkdownInline[], found: Array<{ src: string; alt: string }>) {
+  for (const node of nodes) {
+    if (node.type === "image") found.push({ src: node.src, alt: node.alt });
+    if ("children" in node) collectImages(node.children, found);
+  }
+}
+
+function images(markdown: string) {
+  const found: Array<{ src: string; alt: string }> = [];
+  for (const block of parseMarkdown(markdown, index)) {
+    if (block.type === "list") {
+      for (const item of block.items) collectImages(item, found);
+    } else if (block.type === "table") {
+      for (const cell of block.headers) collectImages(cell, found);
+      for (const row of block.rows) {
+        for (const cell of row) collectImages(cell, found);
+      }
+    } else if ("children" in block) {
+      collectImages(block.children, found);
+    }
+  }
+  return found;
+}
+
 function links(markdown: string) {
   const found: Array<{ href: string }> = [];
   for (const block of parseMarkdown(markdown, index)) {
@@ -152,5 +176,17 @@ describe("parseMarkdown", () => {
     expect(plainText("[[toString]]")).toBe("toString");
     expect(caseLinks("[x](constructor)")).toEqual([]);
     expect(plainText("[x](constructor)")).toBe("x");
+  });
+
+  it("reads Markdown images and keeps an unsafe image as alt text", () => {
+    expect(images("![Mapa](https://storage.example.org/mapa.jpg)")).toEqual([
+      { src: "https://storage.example.org/mapa.jpg", alt: "Mapa" },
+    ]);
+    expect(images("![Croqui](/media/croqui.jpg)")).toEqual([
+      { src: "/media/croqui.jpg", alt: "Croqui" },
+    ]);
+    expect(images("![x](javascript:alert(1))")).toEqual([]);
+    expect(plainText("![x](javascript:alert(1))")).toBe("x");
+    expect(links("![Mapa](https://storage.example.org/mapa.jpg)")).toEqual([]);
   });
 });

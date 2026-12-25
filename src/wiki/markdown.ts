@@ -45,7 +45,8 @@ export type MarkdownInline =
   | { type: "em"; children: MarkdownInline[] }
   | { type: "code"; value: string }
   | { type: "link"; href: string; children: MarkdownInline[] }
-  | { type: "caseLink"; slug: string; children: MarkdownInline[] };
+  | { type: "caseLink"; slug: string; children: MarkdownInline[] }
+  | { type: "image"; src: string; alt: string };
 
 export type MarkdownBlock =
   | { type: "heading"; level: 1 | 2 | 3 | 4 | 5 | 6; children: MarkdownInline[] }
@@ -140,6 +141,22 @@ function parseInlines(source: string, index: CaseLinkIndex): MarkdownInline[] {
       }
       rest = rest.slice(wiki[0].length);
       continue;
+    }
+
+    const mdImage = /^!\[([^\]]*)\]\(/.exec(rest);
+    if (mdImage) {
+      const destination = readMarkdownDestination(rest, mdImage[0].length);
+      if (destination !== null) {
+        const href = destination.href;
+        const alt = mdImage[1];
+        if (isSafeHref(href)) {
+          nodes.push({ type: "image", src: href, alt });
+        } else if (alt !== "") {
+          pushText(alt);
+        }
+        rest = rest.slice(destination.end);
+        continue;
+      }
     }
 
     const mdLink = /^\[([^\]]+)\]\(/.exec(rest);

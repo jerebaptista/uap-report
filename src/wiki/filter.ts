@@ -104,3 +104,15 @@ export function applyWikiFilters(
 export function toggleWikiValue<T>(values: readonly T[], value: T): T[] {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 }
+
+export function wikiFilterYears(
+  cases: ReadonlyArray<Pick<MetricsCase, "datePrecision" | "occurredYear">>,
+): string[] {
+  return [
+    ...new Set(
+      cases
+        .filter((record) => record.datePrecision !== "DECADE")
+        .map((record) => String(record.occurredYear)),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
+}
