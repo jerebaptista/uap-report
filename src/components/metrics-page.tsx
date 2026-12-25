@@ -1,9 +1,7 @@
-import Link from "next/link";
-
 import { ChartCard } from "@/components/chart-card";
 import { PageShell } from "@/components/page-shell";
+import { RetryMetricsButton } from "@/components/retry-metrics-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -28,8 +26,12 @@ function fill(template: string, values: Record<string, string>) {
 }
 
 function excludedCaseCount(failures: MetricsCaseFailure[]) {
-  return new Set(failures.map((failure) => failure.caseCode ?? failure.field))
-    .size;
+  return new Set(
+    failures.map((failure, index) => {
+      const caseCode = failure.caseCode?.trim();
+      return caseCode ? caseCode : `uncoded:${index}`;
+    }),
+  ).size;
 }
 
 export async function MetricsPage() {
@@ -60,9 +62,7 @@ export async function MetricsPage() {
             <CardDescription>{copy.errorDescription}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button asChild>
-              <Link href="/">{copy.retry}</Link>
-            </Button>
+            <RetryMetricsButton label={copy.retry} />
           </CardContent>
         </Card>
       ) : casesCount === 0 && failures.length === 0 ? (
