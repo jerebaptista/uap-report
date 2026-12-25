@@ -1,15 +1,20 @@
-import { z } from "zod";
+import { z, ZodError } from "zod";
 
 import {
   caseInputSchema,
+  caseMarkdownSchema,
   caseRecordSchema,
   coordinatesSchema,
   mapPointSchema,
+  metricsCaseSchema,
+  type CaseMarkdown,
   type CaseRecord,
   type CaseStatus,
   type DatePrecision,
   type LocationPrecision,
   type MapPoint,
+  type MetricsCase,
+  type MetricsCaseFailure,
 } from "@/domain";
 import type { Case, Prisma } from "@/generated/prisma/client";
 
@@ -79,6 +84,103 @@ export function toCaseRecord(row: Case, coordinates: Coordinates | null): CaseRe
     ...row,
     occurredOn: toIsoDate(row.occurredOn),
     coordinates,
+  });
+}
+
+const METRICS_CASE_SELECT = {
+  caseCode: true,
+  slug: true,
+  fenomId: true,
+  title: true,
+  status: true,
+  occurredYear: true,
+  occurredMonth: true,
+  occurredDay: true,
+  occurredOn: true,
+  datePrecision: true,
+  countryCode: true,
+  adminLevel1: true,
+  ibgeMunicipalityCode: true,
+  locationPrecision: true,
+  hynekScale: true,
+  valleeClassification: true,
+  dayPeriod: true,
+  timeOfDayHour: true,
+  physicalEffects: true,
+  environmentTags: true,
+  id: true,
+  _count: { select: { sources: true, mediaAssets: true } },
+} as const;
+
+export type MetricsCaseRow = {
+  id: string;
+  caseCode: string | null;
+  slug: string;
+  fenomId: string | null;
+  title: string;
+  status: Case["status"];
+  occurredYear: number;
+  occurredMonth: number | null;
+  occurredDay: number | null;
+  occurredOn: Date;
+  datePrecision: Case["datePrecision"];
+  countryCode: string;
+  adminLevel1: string | null;
+  ibgeMunicipalityCode: string | null;
+  locationPrecision: Case["locationPrecision"];
+  hynekScale: Case["hynekScale"];
+  valleeClassification: Case["valleeClassification"];
+  dayPeriod: Case["dayPeriod"];
+  timeOfDayHour: number | null;
+  physicalEffects: Case["physicalEffects"];
+  environmentTags: Case["environmentTags"];
+  _count: { sources: number; mediaAssets: number };
+};
+
+export interface MetricsCaseList {
+  cases: MetricsCase[];
+  failures: MetricsCaseFailure[];
+}
+
+export function metricsCaseFailures(
+  caseCode: string | null,
+  error: ZodError,
+): MetricsCaseFailure[] {
+  return error.issues.map((issue) => ({
+    caseCode,
+    field: issue.path.length > 0 ? issue.path.join(".") : "record",
+    message: issue.message,
+  }));
+}
+
+export function toMetricsCase(
+  row: MetricsCaseRow,
+  coordinates: Coordinates | null,
+): MetricsCase {
+  return metricsCaseSchema.parse({
+    caseCode: row.caseCode,
+    slug: row.slug,
+    fenomId: row.fenomId,
+    title: row.title,
+    status: row.status,
+    occurredYear: row.occurredYear,
+    occurredMonth: row.occurredMonth,
+    occurredDay: row.occurredDay,
+    occurredOn: toIsoDate(row.occurredOn),
+    datePrecision: row.datePrecision,
+    countryCode: row.countryCode,
+    adminLevel1: row.adminLevel1,
+    ibgeMunicipalityCode: row.ibgeMunicipalityCode,
+    locationPrecision: row.locationPrecision,
+    coordinates,
+    hynekScale: row.hynekScale,
+    valleeClassification: row.valleeClassification,
+    dayPeriod: row.dayPeriod,
+    timeOfDayHour: row.timeOfDayHour,
+    physicalEffects: row.physicalEffects,
+    environmentTags: row.environmentTags,
+    sourceCount: row._count.sources,
+    mediaCount: row._count.mediaAssets,
   });
 }
 
@@ -174,6 +276,36 @@ export function createCaseRepository(db: Database) {
       if (row === null) return null;
       const [record] = await toRecords([row]);
       return record;
+    },
+
+    // All statuses. The Markdown body stays out of this list.
+    async listMetricsCases(): Promise<MetricsCaseList> {
+      const rows = await db.case.findMany({
+        select: METRICS_CASE_SELECT,
+        orderBy: CASE_ORDER,
+      });
+      const coordinates = await loadCoordinates(rows.map((row) => row.id));
+      const cases: MetricsCase[] = [];
+      const failures: MetricsCaseFailure[] = [];
+      for (const row of rows) {
+        try {
+          cases.push(toMetricsCase(row, coordinates.get(row.id) ?? null));
+        } catch (error) {
+          if (!(error instanceof ZodError)) throw error;
+          failures.push(...metricsCaseFailures(row.caseCode, error));
+        }
+      }
+      return { cases, failures };
+    },
+
+    // One case, any status. Used when a case page needs the Markdown body.
+    async findMarkdownBySlug(slug: string): Promise<CaseMarkdown | null> {
+      const row = await db.case.findUnique({
+        where: { slug },
+        select: { caseCode: true, slug: true, obsidianMarkdown: true },
+      });
+      if (row === null) return null;
+      return caseMarkdownSchema.parse(row);
     },
 
     async list(filters: CaseFilters = {}, page: CasePage = {}): Promise<CaseRecord[]> {

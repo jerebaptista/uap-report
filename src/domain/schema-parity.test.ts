@@ -97,6 +97,15 @@ describe("prisma/schema.prisma", () => {
     );
   });
 
+  it("maps the Obsidian sync columns and editorial_articles", () => {
+    expect(schema).toContain('caseCode         String?    @map("case_code")');
+    expect(schema).toContain('fenomId          String?    @map("fenom_id")');
+    expect(schema).toContain('obsidianMarkdown String?    @map("obsidian_markdown")');
+    expect(schema).toContain('openQuestions    String?    @map("open_questions")');
+    expect(schema).toContain('@@map("editorial_articles")');
+    expect(schema).toContain('map: "cases_fenom_id_idx"');
+  });
+
   it("creates required list columns as NOT NULL with an empty default", () => {
     for (const column of ["physical_effects", "environment_tags", "evidence_kinds"]) {
       expect(migration).toMatch(

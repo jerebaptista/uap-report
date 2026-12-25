@@ -20,10 +20,22 @@ export const coordinatesSchema = z.object({
   longitude: z.number().min(-180).max(180),
 });
 
+const caseCodeSchema = z
+  .string()
+  .regex(/^\d{4}$/)
+  .nullable()
+  .default(null);
+
+const fenomIdSchema = z.string().trim().min(1).nullable().default(null);
+
 const baseCaseInputSchema = z.object({
   slug: slugSchema,
   title: z.string().trim().min(1),
   summary: z.string().trim().min(1).nullable().default(null),
+  caseCode: caseCodeSchema,
+  fenomId: fenomIdSchema,
+  obsidianMarkdown: z.string().nullable().default(null),
+  openQuestions: z.string().nullable().default(null),
   status: caseStatusSchema.default("DRAFT"),
 
   occurredOn: z.iso.date(),
@@ -132,6 +144,92 @@ export const caseRecordSchema = baseCaseInputSchema
 
 export type CaseInput = z.infer<typeof caseInputSchema>;
 export type CaseRecord = z.infer<typeof caseRecordSchema>;
+
+// Metrics list: every status, no Markdown body. Counts come from case_sources
+// and media_assets, including media that is not approved yet.
+export const metricsCaseSchema = z
+  .object({
+    caseCode: caseCodeSchema,
+    slug: slugSchema,
+    fenomId: fenomIdSchema,
+    title: z.string().trim().min(1),
+    status: caseStatusSchema,
+    occurredYear: z.number().int().min(1).max(9999),
+    occurredMonth: z.number().int().min(1).max(12).nullable(),
+    occurredDay: z.number().int().min(1).max(31).nullable(),
+    occurredOn: z.iso.date(),
+    datePrecision: datePrecisionSchema,
+    countryCode: z.string().regex(/^[A-Z]{2}$/),
+    adminLevel1: z.string().trim().min(1).nullable(),
+    ibgeMunicipalityCode: z
+      .string()
+      .regex(/^\d{7}$/)
+      .nullable(),
+    locationPrecision: locationPrecisionSchema,
+    coordinates: coordinatesSchema.nullable(),
+    hynekScale: hynekScaleSchema.nullable(),
+    valleeClassification: valleeClassificationSchema.nullable(),
+    dayPeriod: dayPeriodSchema,
+    timeOfDayHour: z.number().int().min(0).max(23).nullable(),
+    physicalEffects: z.array(physicalEffectSchema),
+    environmentTags: z.array(environmentTagSchema),
+    sourceCount: z.number().int().min(0),
+    mediaCount: z.number().int().min(0),
+  })
+  .superRefine((input, ctx) => {
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: "custom", path: [path], message });
+    const { datePrecision, occurredMonth, occurredDay } = input;
+
+    if ((datePrecision === "YEAR" || datePrecision === "DECADE") && occurredMonth !== null) {
+      issue("occurredMonth", "case.occurredMonth.mustBeNull");
+    }
+    if ((datePrecision === "EXACT" || datePrecision === "MONTH") && occurredMonth === null) {
+      issue("occurredMonth", "case.occurredMonth.required");
+    }
+    if (datePrecision === "EXACT" && occurredDay === null) {
+      issue("occurredDay", "case.occurredDay.required");
+    }
+    if (datePrecision !== "EXACT" && occurredDay !== null) {
+      issue("occurredDay", "case.occurredDay.mustBeNull");
+    }
+    if (datePrecision === "DECADE" && input.occurredYear % 10 !== 0) {
+      issue("occurredYear", "case.occurredYear.decadeStart");
+    }
+
+    const [anchorYear, anchorMonth, anchorDay] = input.occurredOn.split("-").map(Number);
+    if (anchorYear !== input.occurredYear) {
+      issue("occurredOn", "case.occurredOn.yearMismatch");
+    }
+    if (anchorMonth !== (occurredMonth ?? 1)) {
+      issue("occurredOn", "case.occurredOn.monthMismatch");
+    }
+    if (anchorDay !== (occurredDay ?? 1)) {
+      issue("occurredOn", "case.occurredOn.dayMismatch");
+    }
+
+    if (input.coordinates === null && input.locationPrecision !== "UNKNOWN") {
+      issue("coordinates", "case.coordinates.requiredForPrecision");
+    }
+  });
+
+export type MetricsCase = z.infer<typeof metricsCaseSchema>;
+
+export const metricsCaseFailureSchema = z.object({
+  caseCode: z.string().nullable(),
+  field: z.string().min(1),
+  message: z.string().min(1),
+});
+
+export type MetricsCaseFailure = z.infer<typeof metricsCaseFailureSchema>;
+
+export const caseMarkdownSchema = z.object({
+  caseCode: caseCodeSchema,
+  slug: slugSchema,
+  obsidianMarkdown: z.string().nullable(),
+});
+
+export type CaseMarkdown = z.infer<typeof caseMarkdownSchema>;
 
 // Lean projection for the map: just enough to place, label and size one case.
 export const mapPointSchema = z.object({
