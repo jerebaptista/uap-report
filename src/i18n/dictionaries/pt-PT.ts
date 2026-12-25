@@ -346,6 +346,43 @@ export const ptPT: Dictionary = {
       PHYSIOLOGICAL_EFFECT: "Efeito fisiológico",
     },
     tableEffect: "Efeito",
+    environmentTitle: "Ambiente do encontro",
+    environmentCoverage:
+      "Base atual: {included} de {total} casos com ambiente registado.",
+    environmentExcludedSummary: "{count} de fora",
+    environmentExcluded: "{count} de fora: {reasons}",
+    environmentExcludedItem: "{reason} {count}",
+    environmentReasons: {
+      missingEnvironment: "sem ambiente registado",
+    },
+    environmentBarLabel: "{environment}: {count} casos",
+    environmentShareNote:
+      "Um caso pode ter vários ambientes. A percentagem de cada barra é a parcela dos casos com ambiente registado.",
+    environmentEmpty: "Nenhum caso com ambiente registado neste recorte.",
+    environmentMatrixTitle: "Ambiente por Hynek",
+    environmentMatrixCoverage:
+      "Base atual: {included} de {total} casos com ambiente e escala Hynek",
+    environmentMatrixExcludedSummary: "{count} de fora",
+    environmentMatrixExcluded: "{count} de fora: {reasons}",
+    environmentMatrixExcludedItem: "{reason} {count}",
+    environmentMatrixReasons: {
+      missingEnvironment: "sem ambiente registado",
+      missingHynek: "sem escala Hynek",
+    },
+    environmentMatrixCell: "{environment} e {hynek}: {count} casos",
+    environmentMatrixGridLabel: "Cruzamento de casos por ambiente e Hynek",
+    environmentMatrixEmpty: "Nenhum caso com ambiente e Hynek neste recorte.",
+    environmentTags: {
+      RURAL: "Rural",
+      URBAN: "Urbano",
+      COASTAL: "Costeiro",
+      MOUNTAIN: "Montanha",
+      HIGHWAY: "Rodovia",
+      MILITARY_FACILITY: "Instalação militar",
+      HOSPITAL: "Hospital",
+      AERIAL: "Aéreo",
+    },
+    tableEnvironment: "Ambiente",
     documentaryTitle: "Lastro documental",
     documentaryCoverage:
       "{withSource} de {total} casos com fonte e {withMedia} com multimédia.",

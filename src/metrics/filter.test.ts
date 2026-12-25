@@ -285,6 +285,47 @@ describe("applyMetricsFilters", () => {
         .sort(),
     ).toEqual(["with-marks", "with-vehicle"]);
   });
+
+  it("matches environment filters and lets the environment origin ignore environment and hynek", () => {
+    const rural = metricsCase({
+      slug: "rural",
+      hynekScale: "CE_II",
+      environmentTags: ["RURAL"],
+    });
+    const urban = metricsCase({
+      slug: "urban",
+      hynekScale: "NL",
+      environmentTags: ["URBAN"],
+    });
+    const casesWithEnvironment = [rural, urban];
+
+    expect(
+      applyMetricsFilters(casesWithEnvironment, {
+        ...EMPTY_FILTERS,
+        environment: ["RURAL"],
+      }).map((row) => row.slug),
+    ).toEqual(["rural"]);
+
+    expect(
+      applyMetricsFilters(
+        casesWithEnvironment,
+        { ...EMPTY_FILTERS, environment: ["RURAL"], hynek: ["NL"] },
+        { ignoreDimension: ORIGIN_DIMENSIONS.environmentSeries },
+      )
+        .map((row) => row.slug)
+        .sort(),
+    ).toEqual(["urban"]);
+
+    expect(
+      applyMetricsFilters(
+        casesWithEnvironment,
+        { ...EMPTY_FILTERS, environment: ["RURAL"], hynek: ["NL"] },
+        { ignoreDimension: ORIGIN_DIMENSIONS.environmentMatrix },
+      )
+        .map((row) => row.slug)
+        .sort(),
+    ).toEqual(["rural", "urban"]);
+  });
 });
 
 describe("applySelection and clearFilters", () => {

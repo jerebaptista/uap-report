@@ -19,7 +19,8 @@ export type ExclusionReason =
   | "missingVallee"
   | "missingPeriod"
   | "missingHour"
-  | "missingEffect";
+  | "missingEffect"
+  | "missingEnvironment";
 
 export type ExcludedGroup = {
   reason: ExclusionReason;
@@ -736,6 +737,120 @@ export function effectHynekGrid(result: MatrixResult): EffectHynekGridRow[] {
     cells: columns.map((hynek) => ({
       hynek,
       count: counts.get(`${effect}\t${hynek}`) ?? 0,
+    })),
+  }));
+}
+
+export const ENVIRONMENT_ORDER = [
+  "RURAL",
+  "URBAN",
+  "COASTAL",
+  "MOUNTAIN",
+  "HIGHWAY",
+  "MILITARY_FACILITY",
+  "HOSPITAL",
+  "AERIAL",
+] as const;
+
+const ENVIRONMENT_SET = new Set<string>(ENVIRONMENT_ORDER);
+
+function uniqueEnvironmentTags(record: MetricsCase): string[] {
+  return [
+    ...new Set(
+      record.environmentTags.filter((tag) => ENVIRONMENT_SET.has(tag)),
+    ),
+  ];
+}
+
+export function environmentSeries(cases: readonly MetricsCase[]): SeriesResult {
+  const counts = new Map<string, number>(
+    ENVIRONMENT_ORDER.map((key) => [key, 0]),
+  );
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of cases) {
+    const tags = uniqueEnvironmentTags(record);
+    if (tags.length === 0) {
+      reasons.push("missingEnvironment");
+      continue;
+    }
+    reasons.push(null);
+    for (const tag of tags) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = cases.length;
+  return {
+    buckets: ENVIRONMENT_ORDER.map((key) => ({
+      key,
+      count: counts.get(key) ?? 0,
+    })),
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
+}
+
+export function environmentHynekMatrix(
+  cases: readonly MetricsCase[],
+): MatrixResult {
+  const counts = new Map<string, number>();
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of cases) {
+    const tags = uniqueEnvironmentTags(record);
+    if (tags.length === 0) {
+      reasons.push("missingEnvironment");
+      continue;
+    }
+    if (record.hynekScale === null) {
+      reasons.push("missingHynek");
+      continue;
+    }
+    reasons.push(null);
+    for (const tag of tags) {
+      const key = `${tag}\t${record.hynekScale}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = cases.length;
+  return {
+    cells: [...counts.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, count]) => {
+        const [row, column] = key.split("\t");
+        return { row, column, count };
+      }),
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
+}
+
+export type EnvironmentHynekGridCell = {
+  hynek: string;
+  count: number;
+};
+
+export type EnvironmentHynekGridRow = {
+  environment: string;
+  cells: EnvironmentHynekGridCell[];
+};
+
+export function environmentHynekGrid(
+  result: MatrixResult,
+): EnvironmentHynekGridRow[] {
+  const counts = new Map(
+    result.cells.map((cell) => [`${cell.row}\t${cell.column}`, cell.count]),
+  );
+  const columns = hynekKeys(result.cells.map((cell) => cell.column));
+  return ENVIRONMENT_ORDER.map((environment) => ({
+    environment,
+    cells: columns.map((hynek) => ({
+      hynek,
+      count: counts.get(`${environment}\t${hynek}`) ?? 0,
     })),
   }));
 }

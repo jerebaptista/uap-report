@@ -5,6 +5,7 @@ import { DailySeries } from "@/components/daily-series";
 import { DayPeriodReport } from "@/components/day-period-report";
 import { DocumentaryBacking } from "@/components/documentary-backing";
 import { EffectsReport } from "@/components/effects-report";
+import { EnvironmentReport } from "@/components/environment-report";
 import { HistoricalSeries } from "@/components/historical-series";
 import { HourClockReport } from "@/components/hour-clock-report";
 import { HynekReport } from "@/components/hynek-report";
@@ -43,6 +44,8 @@ import {
   documentaryBackingMatrix,
   effectHynekMatrix,
   effectSeries,
+  environmentHynekMatrix,
+  environmentSeries,
   hynekSeries,
   hynekValleeMatrix,
   yearMonthMatrix,
@@ -139,6 +142,14 @@ export async function MetricsPage({
     ignoreDimension: ORIGIN_DIMENSIONS.effectMatrix,
   });
   const effectMatrix = effectHynekMatrix(effectMatrixCases);
+  const environmentSeriesCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.environmentSeries,
+  });
+  const environmentBars = environmentSeries(environmentSeriesCases);
+  const environmentMatrixCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.environmentMatrix,
+  });
+  const environmentMatrix = environmentHynekMatrix(environmentMatrixCases);
   const documentaryCases = applyMetricsFilters(cases, parsed.filters, {
     ignoreDimension: ORIGIN_DIMENSIONS.documentaryBacking,
   });
@@ -317,6 +328,16 @@ export async function MetricsPage({
                 <EffectsReport
                   series={effectBars}
                   matrix={effectMatrix}
+                  filters={parsed.filters}
+                  view={parsed.view}
+                />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <EnvironmentReport
+                  series={environmentBars}
+                  matrix={environmentMatrix}
                   filters={parsed.filters}
                   view={parsed.view}
                 />
