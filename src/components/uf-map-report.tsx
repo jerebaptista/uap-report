@@ -64,7 +64,7 @@ export function UfMapReport({
   const copy = dictionary.metrics;
   const result = ufMapResult(cases);
   const geo: GeoView = view.geo === "pins" ? "pins" : "uf";
-  const excluded = geo === "pins" ? result.pinExcluded : result.excluded;
+  const excluded = geo === "pins" ? result.pinExcluded : result.ufExcluded;
   const excludedCount = geo === "pins" ? result.pinUnknownCount : result.unknownCount;
   const included = geo === "pins" ? result.pins.length : result.denominator;
   const [stacked, setStacked] = useState<MapPin[]>([]);

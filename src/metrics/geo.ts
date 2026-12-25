@@ -16,7 +16,7 @@ export type MapPin = {
 export type UfMapResult = {
   buckets: SeriesBucket[];
   pins: MapPin[];
-  excluded: ExcludedGroup[];
+  ufExcluded: ExcludedGroup[];
   pinExcluded: ExcludedGroup[];
   unknownCount: number;
   pinUnknownCount: number;
@@ -29,7 +29,15 @@ function hasUsableCoordinates(
 ): record is MetricsCase & { coordinates: { latitude: number; longitude: number } } {
   const coordinates = record.coordinates;
   if (coordinates === null) return false;
-  return Number.isFinite(coordinates.latitude) && Number.isFinite(coordinates.longitude);
+  const { latitude, longitude } = coordinates;
+  return (
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
 }
 
 function ufExclusion(record: MetricsCase): ExclusionReason | null {
@@ -56,7 +64,7 @@ function collectReasons(reasons: Array<ExclusionReason | null>): {
 }
 
 export function caseWikiHref(slug: string): string {
-  return `${CASE_WIKI_PATH_PREFIX}${slug}`;
+  return `${CASE_WIKI_PATH_PREFIX}${encodeURIComponent(slug)}`;
 }
 
 export function ufChoropleth(cases: readonly MetricsCase[]): SeriesResult {
@@ -110,7 +118,7 @@ export function ufMapResult(cases: readonly MetricsCase[]): UfMapResult {
   return {
     buckets: choropleth.buckets,
     pins: pinResult.pins,
-    excluded: choropleth.excluded,
+    ufExcluded: choropleth.excluded,
     pinExcluded: pinResult.excluded,
     unknownCount: choropleth.unknownCount,
     pinUnknownCount: pinResult.unknownCount,

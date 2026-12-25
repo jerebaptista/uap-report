@@ -71,6 +71,20 @@ describe("casePins", () => {
     expect(result.excluded).toEqual([{ reason: "missingCoordinates", count: 2 }]);
     expect(result.unknownCount).toBe(2);
   });
+
+  it("keeps a point off the map when the stored coordinate is outside the valid range", () => {
+    const badLat = metricsCase({
+      slug: "bad-lat",
+      coordinates: { latitude: 91, longitude: -45.43 },
+    });
+    const badLng = metricsCase({
+      slug: "bad-lng",
+      coordinates: { latitude: -21.55, longitude: 181 },
+    });
+    const result = casePins([minas, badLat, badLng]);
+    expect(result.pins.map((pin) => pin.slug)).toEqual(["minas"]);
+    expect(result.excluded).toEqual([{ reason: "missingCoordinates", count: 2 }]);
+  });
 });
 
 describe("ufMapResult", () => {
@@ -86,7 +100,7 @@ describe("ufMapResult", () => {
     const result = ufMapResult([minas, noUf, abroad, noPin, withPinNoUf]);
     expect(result.total).toBe(5);
     expect(result.denominator + result.unknownCount).toBe(5);
-    expect(result.excluded).toEqual([
+    expect(result.ufExcluded).toEqual([
       { reason: "missingUf", count: 2 },
       { reason: "outsideBrazil", count: 1 },
     ]);
@@ -100,6 +114,11 @@ describe("ufMapResult", () => {
 describe("caseWikiHref", () => {
   it("opens the wiki page of the case slug", () => {
     expect(caseWikiHref("caso-varginha")).toBe("/cases/caso-varginha");
+  });
+
+  it("encodes a slug before putting it in the path", () => {
+    expect(caseWikiHref("caso varginha")).toBe("/cases/caso%20varginha");
+    expect(caseWikiHref("caso/varginha")).toBe("/cases/caso%2Fvarginha");
   });
 });
 

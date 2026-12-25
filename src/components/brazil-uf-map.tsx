@@ -9,7 +9,7 @@ import type {
   MapLayerMouseEvent,
 } from "maplibre-gl";
 import { useTheme } from "next-themes";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/i18n/provider";
 import type { SeriesBucket } from "@/metrics/aggregate";
@@ -170,6 +170,7 @@ export function BrazilUfMap({
   const geojsonRef = useRef<FeatureCollection | null>(null);
   const appliedTheme = useRef<MapTheme>(theme);
   const paintRef = useRef<() => void>(() => {});
+  const [loadError, setLoadError] = useState(false);
   const latest = useRef({
     buckets,
     pins,
@@ -205,21 +206,22 @@ export function BrazilUfMap({
         if (!response.ok) throw new Error("uf geojson");
         return response.json() as Promise<FeatureCollection>;
       }),
-    ]).then(([{ Map: MapConstructor, NavigationControl }, geojson]) => {
-      if (cancelled) return;
-      geojsonRef.current = geojson;
-      const initial = latest.current;
-      appliedTheme.current = initial.theme;
-      const created = new MapConstructor({
-        container,
-        style: blankStyle(initial.theme),
-        bounds: BRAZIL_BOUNDS,
-        fitBoundsOptions: { padding: 16 },
-        attributionControl: false,
-      });
-      map = created;
-      mapRef.current = created;
-      created.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    ])
+      .then(([{ Map: MapConstructor, NavigationControl }, geojson]) => {
+        if (cancelled) return;
+        geojsonRef.current = geojson;
+        const initial = latest.current;
+        appliedTheme.current = initial.theme;
+        const created = new MapConstructor({
+          container,
+          style: blankStyle(initial.theme),
+          bounds: BRAZIL_BOUNDS,
+          fitBoundsOptions: { padding: 16 },
+          attributionControl: false,
+        });
+        map = created;
+        mapRef.current = created;
+        created.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
       let waitingForStyle = false;
       const paint = () => {
@@ -234,11 +236,12 @@ export function BrazilUfMap({
             paint();
           };
           created.once("style.load", retry);
+          created.once("styledata", retry);
           created.once("idle", retry);
           return;
         }
         const colors = COLORS[current.theme];
-        if (!created.getSource(UF_SOURCE)) {
+        if (!created.getLayer(UF_FILL) || !created.getSource(UF_SOURCE)) {
           created.addSource(UF_SOURCE, {
             type: "geojson",
             data: ufCollection(sourceGeojson, current.buckets),
@@ -336,7 +339,10 @@ export function BrazilUfMap({
       } else {
         paint();
       }
-    });
+    })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
 
     return () => {
       cancelled = true;
@@ -355,7 +361,18 @@ export function BrazilUfMap({
 
   useEffect(() => {
     paintRef.current();
-  }, [buckets, pins, geo, selectedUfs, theme]);
+  }, [buckets, pins, geo, selectedUfs]);
+
+  if (loadError) {
+    return (
+      <p
+        role="alert"
+        className="flex min-h-[28rem] items-center rounded-2xl bg-muted px-4 text-sm text-muted-foreground"
+      >
+        {copy.mapLoadError}
+      </p>
+    );
+  }
 
   return (
     <div

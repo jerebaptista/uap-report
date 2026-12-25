@@ -265,6 +265,7 @@ export const ptPT: Dictionary = {
     mapStackedTitle: "Casos neste mesmo local",
     mapStackedDescription: "Escolha o caso para abrir a página.",
     mapCloseStacked: "Fechar a lista de casos",
+    mapLoadError: "Não foi possível carregar o mapa. Use a tabela para ver os casos por UF.",
     tableUf: "UF",
     tableRegion: "Região",
     tableDay: "Dia",

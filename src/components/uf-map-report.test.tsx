@@ -96,6 +96,10 @@ vi.mock("maplibre-gl", () => {
       };
     }
 
+    getLayer(id: string) {
+      return this.layers.find((layer) => layer.id === id);
+    }
+
     queryRenderedFeatures() {
       return this.renderedFeatures;
     }
@@ -351,6 +355,49 @@ describe("UfMapReport map interactions", () => {
   });
 });
 
+describe("UfMapReport mode exclusions", () => {
+  it("matches exclusion counts and reasons to UF mode and pin mode", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    const slice = [minas, noPin, abroad];
+    const rendered = await renderReport(
+      defaultLocale,
+      EMPTY_VIEW,
+      EMPTY_FILTERS,
+      slice,
+    );
+
+    expect(screen.getByText(/fora do Brasil 1/)).toBeInTheDocument();
+    expect(screen.queryByText(/sem coordenada/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: copy.tableView }));
+    expect(screen.getByText("1 de fora: fora do Brasil 1")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.mapUfLabel.replace("{uf}", "SP").replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+
+    rendered.rerender(
+      <ThemeProvider attribute="class" defaultTheme="light">
+        <I18nProvider locale={defaultLocale} dictionary={getDictionary(defaultLocale)}>
+          <TooltipProvider>
+            <UfMapReport
+              cases={slice}
+              filters={EMPTY_FILTERS}
+              view={{ ...EMPTY_VIEW, geo: "pins" }}
+            />
+          </TooltipProvider>
+        </I18nProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText(/sem coordenada 1/)).toBeInTheDocument();
+    expect(screen.queryByText(/fora do Brasil/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: copy.tableView }));
+    expect(screen.getByText("1 de fora: sem coordenada 1")).toBeInTheDocument();
+  });
+});
+
 describe("UfMapReport pin exclusions", () => {
   it("uses pin reasons and keeps a located case without UF on the pin map", async () => {
     const user = userEvent.setup();
@@ -363,6 +410,26 @@ describe("UfMapReport pin exclusions", () => {
 
     await user.click(screen.getByRole("radio", { name: copy.tableView }));
     expect(screen.getByText("2 de fora: sem coordenada 2")).toBeInTheDocument();
+  });
+});
+
+describe("UfMapReport map load error", () => {
+  it("shows a table hint when the UF mesh fails to load", async () => {
+    const copy = getDictionary(defaultLocale).metrics;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("network");
+      }),
+    );
+    renderWithProviders(
+      <TooltipProvider>
+        <UfMapReport cases={cases} filters={EMPTY_FILTERS} view={EMPTY_VIEW} />
+      </TooltipProvider>,
+      defaultLocale,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(copy.mapLoadError);
+    expect(maps.instances).toHaveLength(0);
   });
 });
 
