@@ -5,6 +5,7 @@ import {
   applySelection,
   clearFilters,
   ORIGIN_DIMENSIONS,
+  removeFilterValue,
 } from "./filter";
 import { EMPTY_FILTERS } from "./url";
 import { metricsCase } from "./test-fixture";
@@ -232,5 +233,16 @@ describe("applySelection and clearFilters", () => {
     expect(selected.uf).toEqual(["MG"]);
     expect(applySelection(selected, { dimension: "uf", value: "MG" }).uf).toEqual([]);
     expect(clearFilters()).toEqual(EMPTY_FILTERS);
+  });
+
+  it("toggles São Paulo off when filters.city already has sao paulo", () => {
+    const selected = applySelection(
+      { ...EMPTY_FILTERS, city: ["sao paulo"] },
+      { dimension: "city", value: "São Paulo" },
+    );
+    expect(selected.city).toEqual([]);
+    expect(
+      removeFilterValue({ ...EMPTY_FILTERS, city: ["sao paulo"] }, "city", "São Paulo").city,
+    ).toEqual([]);
   });
 });

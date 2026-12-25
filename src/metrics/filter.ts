@@ -1,5 +1,7 @@
 import type { MetricsCase } from "@/domain";
 
+import { normalizePlaceName } from "@/geo/normalize";
+
 import { matchesCity, matchesQuery } from "./place";
 import { canonicalRegion, caseUf, normalizeUf, regionForUf } from "./regions";
 import { EMPTY_FILTERS, type FilterState } from "./url";
@@ -157,6 +159,16 @@ function toggleValue(values: readonly string[], value: string): string[] {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 }
 
+function sameCity(left: string, right: string): boolean {
+  return normalizePlaceName(left) === normalizePlaceName(right);
+}
+
+function toggleCity(values: readonly string[], value: string): string[] {
+  return values.some((item) => sameCity(item, value))
+    ? values.filter((item) => !sameCity(item, value))
+    : [...values, value];
+}
+
 function toggleNumber(values: readonly number[], value: number): number[] {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 }
@@ -181,7 +193,7 @@ export function applySelection(filters: FilterState, selection: FilterSelection)
     case "region":
       return { ...filters, region: toggleValue(filters.region, canonicalRegion(value) ?? value) };
     case "city":
-      return { ...filters, city: toggleValue(filters.city, value) };
+      return { ...filters, city: toggleCity(filters.city, value) };
     case "hynek":
       return { ...filters, hynek: toggleValue(filters.hynek, value) };
     case "vallee":
@@ -203,6 +215,12 @@ export function removeFilterValue(
   value: string,
 ): FilterState {
   if (dimension === "q") return { ...filters, q: "" };
+  if (dimension === "city") {
+    return {
+      ...filters,
+      city: filters.city.filter((item) => !sameCity(item, value)),
+    };
+  }
   const current = filters[dimension];
   if (NUMERIC_DIMENSIONS.has(dimension)) {
     const numeric = Number(value);
