@@ -83,6 +83,7 @@ describeWithDatabase("wiki reads on PostgreSQL with PostGIS", () => {
         editorialStatus: "draft",
       });
       expect(page?.article).not.toHaveProperty("linearIssueIdentifier");
+      expect(page?.article).not.toHaveProperty("authorAgent");
       expect(page?.article).not.toHaveProperty("approver");
       expect(page?.article).not.toHaveProperty("editorialNotes");
       expect(page?.sources.map((source) => source.title)).toEqual(["Fonte fixture"]);
@@ -92,10 +93,107 @@ describeWithDatabase("wiki reads on PostgreSQL with PostGIS", () => {
         { url: "https://storage.example.org/pending.jpg", approved: false },
         { url: "https://drive.google.com/file/d/fixture/view", approved: false },
       ]);
+      for (const asset of page?.media ?? []) {
+        expect(asset).not.toHaveProperty("reviewedBy");
+      }
 
       const listed = await loadWikiList();
       expect(listed.articleSlugs).toEqual(["fixture-wiki-case"]);
       expect(listed.tags).toEqual({ tags: [], tagsBySlug: {} });
+    } finally {
+      process.env.DATABASE_URL = previous;
+    }
+  });
+
+  it("lists article badges only for cases with a non-superseded article", async () => {
+    const cases = createCaseRepository(db);
+    const active = await cases.create({
+      slug: "fixture-active-article",
+      title: "FIXTURE active article (not a real case)",
+      caseCode: "2003",
+      occurredOn: "2003-01-01",
+      datePrecision: "YEAR",
+      occurredYear: 2003,
+      status: "DRAFT",
+    });
+    const supersededOnly = await cases.create({
+      slug: "fixture-superseded-only",
+      title: "FIXTURE superseded only (not a real case)",
+      caseCode: "2004",
+      occurredOn: "2004-01-01",
+      datePrecision: "YEAR",
+      occurredYear: 2004,
+      status: "DRAFT",
+    });
+    const mixed = await cases.create({
+      slug: "fixture-superseded-with-active",
+      title: "FIXTURE superseded with active (not a real case)",
+      caseCode: "2005",
+      occurredOn: "2005-01-01",
+      datePrecision: "YEAR",
+      occurredYear: 2005,
+      status: "DRAFT",
+    });
+
+    await db.editorialArticle.create({
+      data: {
+        caseId: active.id,
+        linearIssueIdentifier: "HEN-593-A",
+        title: "Artigo ativo",
+        slug: "artigo-ativo",
+        bodyMarkdown: "# ativo",
+        editorialStatus: "approved",
+        version: 1,
+      },
+    });
+    await db.editorialArticle.create({
+      data: {
+        caseId: supersededOnly.id,
+        linearIssueIdentifier: "HEN-593-B",
+        title: "Somente superseded",
+        slug: "artigo-superseded",
+        bodyMarkdown: "# superseded",
+        editorialStatus: "superseded",
+        version: 1,
+      },
+    });
+    await db.editorialArticle.create({
+      data: {
+        caseId: mixed.id,
+        linearIssueIdentifier: "HEN-593-C",
+        title: "Versão ativa",
+        slug: "artigo-misto",
+        bodyMarkdown: "# ativo v1",
+        editorialStatus: "approved",
+        version: 1,
+      },
+    });
+    await db.editorialArticle.create({
+      data: {
+        caseId: mixed.id,
+        linearIssueIdentifier: "HEN-593-C",
+        title: "Versão superseded",
+        slug: "artigo-misto",
+        bodyMarkdown: "# superseded v2",
+        editorialStatus: "superseded",
+        version: 2,
+      },
+    });
+
+    const previous = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+    try {
+      await expect(loadWikiList()).resolves.toMatchObject({
+        articleSlugs: ["fixture-active-article", "fixture-superseded-with-active"],
+      });
+      await expect(loadWikiCasePage("2004")).resolves.toMatchObject({
+        caseCode: "2004",
+        article: null,
+      });
+      await expect(loadWikiCasePage("2005")).resolves.toMatchObject({
+        caseCode: "2005",
+        article: { title: "Versão ativa", version: 1, editorialStatus: "approved" },
+      });
     } finally {
       process.env.DATABASE_URL = previous;
     }
