@@ -2,6 +2,7 @@ import type { MetricsCase } from "@/domain";
 import { normalizePlaceName } from "@/geo/normalize";
 
 import type { ExcludedGroup, ExclusionReason } from "./aggregate";
+import { scopedCityFilter, usableAdminLevel2 } from "./place";
 import { caseUf } from "./regions";
 
 export const CITY_RANKING_TOP = 10;
@@ -40,10 +41,10 @@ function isIbgeCode(code: string | null): code is string {
 
 function rankingKey(record: MetricsCase): string | null {
   if (isIbgeCode(record.ibgeMunicipalityCode)) return record.ibgeMunicipalityCode;
-  if (record.countryCode !== "BR" && record.adminLevel2 !== null) {
-    return `place:${record.countryCode}:${normalizePlaceName(record.adminLevel2)}`;
-  }
-  return null;
+  const name = usableAdminLevel2(record.adminLevel2);
+  if (name === null) return null;
+  const uf = caseUf(record) ?? "";
+  return `place:${record.countryCode}:${uf}:${normalizePlaceName(name)}`;
 }
 
 function exclusionReason(record: MetricsCase): ExclusionReason | null {
@@ -75,17 +76,17 @@ export function cityRanking(cases: readonly MetricsCase[]): CityRankingResult {
     const existing = groups.get(key);
     if (existing) {
       existing.count += 1;
-      if (record.adminLevel2 !== null) existing.names.push(record.adminLevel2);
+      const name = usableAdminLevel2(record.adminLevel2);
+      if (name !== null) existing.names.push(name);
       if (existing.uf === null) existing.uf = caseUf(record);
       continue;
     }
 
+    const name = usableAdminLevel2(record.adminLevel2);
     groups.set(key, {
       key,
-      filterValue: isIbgeCode(record.ibgeMunicipalityCode)
-        ? record.ibgeMunicipalityCode
-        : (record.adminLevel2 ?? key),
-      names: record.adminLevel2 !== null ? [record.adminLevel2] : [],
+      filterValue: scopedCityFilter(record) ?? key,
+      names: name !== null ? [name] : [],
       uf: caseUf(record),
       countryCode: record.countryCode,
       count: 1,
@@ -103,9 +104,7 @@ export function cityRanking(cases: readonly MetricsCase[]): CityRankingResult {
   const buckets = [...groups.values()]
     .map((group) => ({
       key: group.key,
-      filterValue: isIbgeCode(group.filterValue)
-        ? group.filterValue
-        : (pickName(group.names) ?? group.filterValue),
+      filterValue: group.filterValue,
       municipality: pickName(group.names),
       uf: group.uf,
       countryCode: group.countryCode,

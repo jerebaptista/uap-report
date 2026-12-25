@@ -1,40 +1,69 @@
 import type { MetricsCase } from "@/domain";
 import { normalizePlaceName } from "@/geo/normalize";
 
+import { caseUf } from "./regions";
+
 type PlaceFields = Pick<
   MetricsCase,
   "adminLevel2" | "ibgeMunicipalityCode" | "placeName"
 >;
 
+type ScopedPlaceFields = PlaceFields &
+  Pick<MetricsCase, "countryCode" | "adminLevel1">;
+
 // Same rule as the map: a state centroid can carry the state name in placeName,
 // so a city is only named when the case has a municipality.
+export function usableAdminLevel2(value: string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
 export function metricsCityName(record: PlaceFields): string | null {
-  if (record.adminLevel2 !== null) return record.adminLevel2;
+  const adminLevel2 = usableAdminLevel2(record.adminLevel2);
+  if (adminLevel2 !== null) return adminLevel2;
   return record.ibgeMunicipalityCode !== null ? record.placeName : null;
 }
 
-export function matchesCity(record: PlaceFields, city: string): boolean {
+export function scopedCityFilter(record: ScopedPlaceFields): string | null {
+  if (record.ibgeMunicipalityCode !== null && /^\d{7}$/.test(record.ibgeMunicipalityCode)) {
+    return record.ibgeMunicipalityCode;
+  }
+  const name = usableAdminLevel2(record.adminLevel2);
+  if (name === null) return null;
+  const uf = caseUf(record) ?? "";
+  return `${record.countryCode}|${uf}|${normalizePlaceName(name)}`;
+}
+
+function parseScopedCity(
+  city: string,
+): { countryCode: string; uf: string; name: string } | null {
+  const match = /^([A-Z]{2})\|([A-Z]{2})?\|(.+)$/.exec(city);
+  if (!match) return null;
+  return { countryCode: match[1], uf: match[2] ?? "", name: match[3] };
+}
+
+export function matchesCity(record: ScopedPlaceFields, city: string): boolean {
   if (/^\d{7}$/.test(city)) return record.ibgeMunicipalityCode === city;
+  const scoped = parseScopedCity(city);
+  if (scoped !== null) {
+    if (record.countryCode !== scoped.countryCode) return false;
+    if (scoped.uf !== "" && caseUf(record) !== scoped.uf) return false;
+    const name = metricsCityName(record);
+    if (name === null) return false;
+    return normalizePlaceName(name) === normalizePlaceName(scoped.name);
+  }
   const name = metricsCityName(record);
   if (name === null) return false;
   return normalizePlaceName(name) === normalizePlaceName(city);
 }
 
-export function cityMenuValue(
-  record: Pick<MetricsCase, "adminLevel2" | "ibgeMunicipalityCode" | "placeName" | "countryCode">,
-): string | null {
-  if (record.ibgeMunicipalityCode !== null && /^\d{7}$/.test(record.ibgeMunicipalityCode)) {
-    return record.ibgeMunicipalityCode;
-  }
-  if (record.countryCode !== "BR") return record.adminLevel2;
-  return metricsCityName(record);
+export function cityMenuValue(record: ScopedPlaceFields): string | null {
+  return scopedCityFilter(record) ?? metricsCityName(record);
 }
 
 export function cityFilterMatches(
-  cases: readonly Pick<
-    MetricsCase,
-    "adminLevel2" | "ibgeMunicipalityCode" | "placeName"
-  >[],
+  cases: readonly ScopedPlaceFields[],
   selected: string,
   option: string,
 ): boolean {
@@ -45,17 +74,24 @@ export function cityFilterMatches(
 }
 
 export function cityChipLabel(
-  cases: readonly Pick<
-    MetricsCase,
-    "adminLevel2" | "ibgeMunicipalityCode" | "placeName"
-  >[],
+  cases: readonly ScopedPlaceFields[],
   value: string,
 ): string {
-  if (!/^\d{7}$/.test(value)) return value;
+  if (/^\d{7}$/.test(value)) {
+    const named = cases.find(
+      (record) =>
+        record.ibgeMunicipalityCode === value && usableAdminLevel2(record.adminLevel2) !== null,
+    );
+    return usableAdminLevel2(named?.adminLevel2) ?? value;
+  }
+  const scoped = parseScopedCity(value);
+  if (scoped === null) return value;
   const named = cases.find(
-    (record) => record.ibgeMunicipalityCode === value && record.adminLevel2 !== null,
+    (record) => matchesCity(record, value) && usableAdminLevel2(record.adminLevel2) !== null,
   );
-  return named?.adminLevel2 ?? value;
+  const name = usableAdminLevel2(named?.adminLevel2) ?? scoped.name;
+  if (scoped.uf !== "") return `${name} (${scoped.uf})`;
+  return `${name} (${scoped.countryCode})`;
 }
 
 export function matchesQuery(record: MetricsCase, query: string): boolean {

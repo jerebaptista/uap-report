@@ -90,4 +90,10 @@ describe("serializeMetricsSearch", () => {
   it("omits empty filters and default view values", () => {
     expect(serializeMetricsSearch(EMPTY_FILTERS, EMPTY_VIEW)).toBe("");
   });
+
+  it("round-trips a scoped city filter", () => {
+    const parsed = parseMetricsSearch("city=BR%7CMG%7Cbom%20jesus");
+    expect(parsed.filters.city).toEqual(["BR|MG|bom jesus"]);
+    expect(serializeMetricsSearch(parsed.filters, parsed.view)).toBe("city=BR%7CMG%7Cbom+jesus");
+  });
 });

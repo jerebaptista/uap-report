@@ -106,6 +106,33 @@ describe.each(locales)("CityRanking in %s", (locale) => {
     expect(replace).toHaveBeenCalledWith("/?city=4106902", { scroll: false });
   });
 
+  it("writes a scoped city filter when the ranked city has no IBGE code", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(locale).metrics;
+    renderRanking(locale, [
+      metricsCase({
+        slug: "asuncion",
+        countryCode: "PY",
+        adminLevel1: null,
+        adminLevel2: "Asunción",
+        ibgeMunicipalityCode: null,
+      }),
+    ]);
+
+    await user.click(screen.getByRole("radio", { name: copy.tableView }));
+    await user.click(
+      screen.getByRole("button", {
+        name: copy.cityRankingCityLabel
+          .replace(
+            "{city}",
+            copy.cityRankingAbroad.replace("{city}", "Asunción").replace("{country}", "PY"),
+          )
+          .replace("{count}", "1"),
+      }),
+    );
+    expect(replace).toHaveBeenCalledWith("/?city=PY%7C%7Casuncion", { scroll: false });
+  });
+
   it("shows every ranked city after choosing to show all", async () => {
     const user = userEvent.setup();
     const copy = getDictionary(locale).metrics;

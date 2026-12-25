@@ -141,6 +141,38 @@ describe("MetricsFilters", () => {
     expect(replace).toHaveBeenCalledWith("/", { scroll: false });
   });
 
+  it("marks and clears a scoped city filter without selecting a homonym", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    renderWithProviders(
+      <MetricsFilters
+        cases={[
+          metricsCase({
+            slug: "bom-jesus-mg",
+            adminLevel1: "MG",
+            adminLevel2: "Bom Jesus",
+            ibgeMunicipalityCode: null,
+          }),
+          metricsCase({
+            slug: "bom-jesus-rs",
+            adminLevel1: "RS",
+            adminLevel2: "Bom Jesus",
+            ibgeMunicipalityCode: null,
+          }),
+        ]}
+        filters={{ ...EMPTY_FILTERS, city: ["BR|MG|bom jesus"] }}
+        view={EMPTY_VIEW}
+      />,
+      defaultLocale,
+    );
+
+    await user.click(screen.getByRole("button", { name: `${copy.city} (1)`, expanded: false }));
+    expect(screen.getByRole("menuitemcheckbox", { name: "Bom Jesus (MG)" })).toBeChecked();
+    expect(screen.getByRole("menuitemcheckbox", { name: "Bom Jesus (RS)" })).not.toBeChecked();
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Bom Jesus (MG)" }));
+    expect(replace).toHaveBeenCalledWith("/", { scroll: false });
+  });
+
   it("lists hour options in numeric order", async () => {
     const user = userEvent.setup();
     const copy = getDictionary(defaultLocale).metrics;

@@ -234,6 +234,29 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     ).not.toBeInTheDocument();
   });
 
+  it("marks the city menu when the ranking city code is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "varginha",
+          adminLevel1: "MG",
+          adminLevel2: "Varginha",
+          ibgeMunicipalityCode: "3170701",
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ city: "3170701" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: `${copy.city} (1)`, expanded: false }));
+    expect(screen.getByRole("menuitemcheckbox", { name: "Varginha" })).toBeChecked();
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Varginha" }));
+    expect(replace).toHaveBeenCalledWith("/", { scroll: false });
+  });
+
   it("keeps every ranked city when city is already in the URL", async () => {
     loadMetricsCases.mockResolvedValue({
       cases: [

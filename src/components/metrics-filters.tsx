@@ -160,14 +160,22 @@ export function MetricsFilters({
     for (const record of cases) {
       const value = cityMenuValue(record);
       if (value === null) continue;
-      const label = record.adminLevel2 ?? value;
+      const stored = record.adminLevel2?.trim() || value;
+      const uf = caseUf(record);
+      const label = /^\d{7}$/.test(value)
+        ? stored
+        : uf !== null
+          ? copy.cityRankingPlace.replace("{city}", stored).replace("{uf}", uf)
+          : copy.cityRankingAbroad
+              .replace("{city}", stored)
+              .replace("{country}", record.countryCode);
       const current = labels.get(value);
       if (current === undefined || current === value) labels.set(value, label);
     }
     return [...labels.entries()].sort((left, right) =>
       left[1].localeCompare(right[1], "pt-BR"),
     );
-  }, [cases]);
+  }, [cases, copy.cityRankingAbroad, copy.cityRankingPlace]);
   const hynek = useMemo(
     () => uniqueSorted(cases.map((record) => record.hynekScale)),
     [cases],

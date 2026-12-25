@@ -146,38 +146,68 @@ describe("cityRanking", () => {
       municipality: "Asunción",
       uf: null,
       countryCode: "PY",
-      filterValue: "Asunción",
+      filterValue: "PY||asuncion",
       count: 1,
     });
-    expect(international?.key.startsWith("place:PY:")).toBe(true);
+    expect(international?.key).toBe("place:PY::asuncion");
     expect(result.unknownCount).toBe(0);
   });
 
-  it("groups international spelling variants and keeps a Brazilian case without IBGE out", () => {
-    const variant = metricsCase({
-      slug: "asuncion-variant",
+  it("groups name-only cities by normalized spelling and keeps homonyms in different UFs apart", () => {
+    const accented = metricsCase({
+      slug: "asuncion-accent",
       caseCode: "1018",
+      countryCode: "PY",
+      adminLevel1: null,
+      adminLevel2: "  Asunción  ",
+      ibgeMunicipalityCode: null,
+    });
+    const plain = metricsCase({
+      slug: "asuncion-plain",
+      caseCode: "1019",
       countryCode: "PY",
       adminLevel1: null,
       adminLevel2: "asuncion",
       ibgeMunicipalityCode: null,
     });
-    const namedWithoutIbge = metricsCase({
-      slug: "named-br",
-      caseCode: "2001",
-      adminLevel1: "MG",
-      adminLevel2: "Varginha",
+    const emptyName = metricsCase({
+      slug: "empty-city",
+      caseCode: "1020",
+      countryCode: "PY",
+      adminLevel1: null,
+      adminLevel2: "   ",
       ibgeMunicipalityCode: null,
     });
-    const result = cityRanking([abroadNamed, variant, namedWithoutIbge]);
-
-    expect(result.buckets).toHaveLength(1);
-    expect(result.buckets[0]).toMatchObject({
-      countryCode: "PY",
-      count: 2,
+    const bomJesusMg = metricsCase({
+      slug: "bom-jesus-mg",
+      caseCode: "2001",
+      adminLevel1: "MG",
+      adminLevel2: "Bom Jesus",
+      ibgeMunicipalityCode: null,
     });
-    expect(["Asunción", "asuncion"]).toContain(result.buckets[0]?.filterValue);
-    expect(result.excluded).toEqual([{ reason: "missingCity", count: 1 }]);
+    const bomJesusRs = metricsCase({
+      slug: "bom-jesus-rs",
+      caseCode: "2002",
+      adminLevel1: "RS",
+      adminLevel2: "Bom Jesus",
+      ibgeMunicipalityCode: null,
+    });
+    const result = cityRanking([
+      abroadNamed,
+      accented,
+      plain,
+      emptyName,
+      bomJesusMg,
+      bomJesusRs,
+    ]);
+
+    expect(result.buckets.map((bucket) => bucket.key).sort()).toEqual([
+      "place:BR:MG:bom jesus",
+      "place:BR:RS:bom jesus",
+      "place:PY::asuncion",
+    ]);
+    expect(result.buckets.find((bucket) => bucket.key === "place:PY::asuncion")?.count).toBe(3);
+    expect(result.excluded).toEqual([{ reason: "outsideBrazil", count: 1 }]);
   });
 
   it("breaks ties with a pt-BR collator", () => {
