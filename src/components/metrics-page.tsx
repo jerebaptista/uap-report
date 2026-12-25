@@ -2,6 +2,7 @@ import { ChartCard } from "@/components/chart-card";
 import { HistoricalSeries } from "@/components/historical-series";
 import { MetricsFilters } from "@/components/metrics-filters";
 import { SeasonalSeries } from "@/components/seasonal-series";
+import { YearMonthMatrix } from "@/components/year-month-matrix";
 import { PageShell } from "@/components/page-shell";
 import { RetryMetricsButton } from "@/components/retry-metrics-button";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +27,7 @@ import { getRequestDictionary } from "@/i18n/server";
 import {
   aggregateByYearOrDecade,
   aggregateSeasonality,
+  yearMonthMatrix,
   type HistoryGrain,
 } from "@/metrics/aggregate";
 import { applyMetricsFilters, ORIGIN_DIMENSIONS } from "@/metrics/filter";
@@ -82,6 +84,10 @@ export async function MetricsPage({
     ignoreDimension: ORIGIN_DIMENSIONS.monthSeries,
   });
   const seasonality = aggregateSeasonality(seasonalityCases);
+  const matrixCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.yearMonthMatrix,
+  });
+  const matrix = yearMonthMatrix(matrixCases);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -194,6 +200,15 @@ export async function MetricsPage({
                 filters={parsed.filters}
                 view={parsed.view}
               />
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <YearMonthMatrix
+                  result={matrix}
+                  filters={parsed.filters}
+                  view={parsed.view}
+                />
+              </div>
             ) : null}
           </section>
         </div>

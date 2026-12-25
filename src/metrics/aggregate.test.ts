@@ -10,7 +10,9 @@ import {
   hynekSeries,
   monthSeries,
   shareOfDenominator,
+  meshLevel,
   ufSeries,
+  yearMonthGrid,
   yearMonthMatrix,
   yearSeries,
 } from "./aggregate";
@@ -282,6 +284,91 @@ describe("yearMonthMatrix", () => {
     ]);
     expect(result.excluded).toEqual([{ reason: "approximate", count: 1 }]);
     expectInvariant(result);
+  });
+
+  it("counts only exact and month cases that have year and month", () => {
+    const otherJune = metricsCase({
+      slug: "other-june",
+      caseCode: "1961",
+      datePrecision: "EXACT",
+      occurredYear: 1960,
+      occurredMonth: 6,
+      occurredDay: 12,
+    });
+    const result = yearMonthMatrix([monthOnly, exact, otherJune]);
+    expect(result.cells).toEqual([
+      { row: "1960", column: "06", count: 2 },
+      { row: "1996", column: "01", count: 1 },
+    ]);
+    expect(result.denominator).toBe(3);
+    expect(result.excluded).toEqual([]);
+    expectInvariant(result);
+  });
+
+  it("leaves missing month, missing year and approximate out, with separate counts", () => {
+    const missingMonth = metricsCase({
+      slug: "no-month",
+      caseCode: "1988",
+      datePrecision: "MONTH",
+      occurredYear: 1988,
+      occurredMonth: null,
+      occurredDay: null,
+    });
+    const result = yearMonthMatrix([
+      yearOnly,
+      decadeOnly,
+      approximate,
+      missingMonth,
+      missingYear,
+      monthOnly,
+      exact,
+    ]);
+    expect(result.cells).toEqual([
+      { row: "1960", column: "06", count: 1 },
+      { row: "1996", column: "01", count: 1 },
+    ]);
+    expect(result.excluded).toEqual([
+      { reason: "missingMonth", count: 3 },
+      { reason: "approximate", count: 1 },
+      { reason: "missingYear", count: 1 },
+    ]);
+    expect(result.unknownCount).toBe(5);
+    expect(result.denominator).toBe(2);
+    expectInvariant(result);
+  });
+});
+
+describe("yearMonthGrid", () => {
+  it("fills twelve months and the years between the first and last included case", () => {
+    const result = yearMonthMatrix([monthOnly, exact]);
+    const rows = yearMonthGrid(result);
+    expect(rows).toHaveLength(37);
+    expect(rows[0]?.year).toBe("1960");
+    expect(rows[0]?.cells).toHaveLength(12);
+    expect(rows[0]?.cells[0]).toEqual({ month: "01", count: 0 });
+    expect(rows[0]?.cells[5]).toEqual({ month: "06", count: 1 });
+    expect(rows.at(-1)?.year).toBe("1996");
+    expect(rows.at(-1)?.cells[0]).toEqual({ month: "01", count: 1 });
+    expect(rows[1]?.cells.every((cell) => cell.count === 0)).toBe(true);
+  });
+
+  it("returns no rows when every case stayed out of the grid", () => {
+    expect(yearMonthGrid(yearMonthMatrix([yearOnly, approximate]))).toEqual([]);
+  });
+});
+
+describe("meshLevel", () => {
+  it("maps zero to level 0 and the peak count to level 4", () => {
+    expect(meshLevel(0, 8)).toBe(0);
+    expect(meshLevel(1, 8)).toBe(1);
+    expect(meshLevel(2, 8)).toBe(1);
+    expect(meshLevel(3, 8)).toBe(2);
+    expect(meshLevel(4, 8)).toBe(2);
+    expect(meshLevel(5, 8)).toBe(3);
+    expect(meshLevel(6, 8)).toBe(3);
+    expect(meshLevel(8, 8)).toBe(4);
+    expect(meshLevel(1, 1)).toBe(4);
+    expect(meshLevel(3, 0)).toBe(0);
   });
 });
 
