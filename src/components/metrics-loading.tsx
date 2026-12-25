@@ -1,9 +1,12 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function Loading() {
+export function MetricsLoading() {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14">
+    <div
+      aria-busy="true"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 sm:py-14"
+    >
       <div className="flex max-w-2xl flex-col gap-3">
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-5 w-full" />

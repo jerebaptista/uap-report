@@ -87,12 +87,16 @@ const IBGE_PREFIX_UF: Record<string, BrazilUf> = {
 
 const UF_SET = new Set<string>(Object.values(BRAZIL_REGIONS).flat());
 
+function ownValue<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 export function isBrazilRegion(value: string): boolean {
-  return value.toLowerCase() in REGION_ALIASES;
+  return Object.hasOwn(REGION_ALIASES, value.toLowerCase());
 }
 
 export function canonicalRegion(value: string): BrazilRegion | null {
-  return REGION_ALIASES[value.toLowerCase()] ?? null;
+  return ownValue(REGION_ALIASES, value.toLowerCase()) ?? null;
 }
 
 export function normalizeUf(value: string | null | undefined): BrazilUf | null {
@@ -101,12 +105,12 @@ export function normalizeUf(value: string | null | undefined): BrazilUf | null {
   if (trimmed === "") return null;
   const upper = trimmed.toUpperCase();
   if (UF_SET.has(upper)) return upper as BrazilUf;
-  return UF_NAMES[normalizePlaceName(trimmed)] ?? null;
+  return ownValue(UF_NAMES, normalizePlaceName(trimmed)) ?? null;
 }
 
 export function ufFromIbge(code: string | null | undefined): BrazilUf | null {
   if (code === null || code === undefined || !/^\d{7}$/.test(code)) return null;
-  return IBGE_PREFIX_UF[code.slice(0, 2)] ?? null;
+  return ownValue(IBGE_PREFIX_UF, code.slice(0, 2)) ?? null;
 }
 
 export function caseUf(record: {

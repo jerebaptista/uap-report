@@ -1,6 +1,8 @@
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MetricsLoading } from "@/components/metrics-loading";
 import { MetricsPage } from "@/components/metrics-page";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { MetricsCaseList } from "@/db/cases";
@@ -12,10 +14,7 @@ import { renderWithProviders } from "@/test-utils";
 let currentLocale: Locale = defaultLocale;
 const loadMetricsCases = vi.fn<() => Promise<MetricsCaseList>>();
 const replace = vi.fn();
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace }),
-}));
+const refresh = vi.fn();
 
 vi.mock("@/db/metrics-cases", () => ({
   loadMetricsCases: () => loadMetricsCases(),
@@ -28,10 +27,15 @@ vi.mock("@/i18n/server", () => ({
   }),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace, refresh }),
+}));
+
 beforeEach(() => {
   currentLocale = defaultLocale;
   loadMetricsCases.mockReset();
   replace.mockReset();
+  refresh.mockReset();
 });
 
 async function renderMetricsPage(
@@ -42,6 +46,17 @@ async function renderMetricsPage(
     currentLocale,
   );
 }
+
+describe("MetricsLoading", () => {
+  it("renders the metrics loading skeleton", () => {
+    const { container } = render(<MetricsLoading />);
+
+    expect(container.querySelector("[aria-busy='true']")).toBeInTheDocument();
+    expect(
+      container.querySelectorAll("[data-slot='skeleton']").length,
+    ).toBeGreaterThan(0);
+  });
+});
 
 describe.each(locales)("MetricsPage in %s", (locale) => {
   beforeEach(() => {
@@ -114,11 +129,21 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     const copy = getDictionary(locale).metrics;
 
     expect(screen.getByText(copy.errorTitle)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: copy.retry })).toHaveAttribute(
-      "href",
-      "/",
-    );
+    expect(screen.getByRole("button", { name: copy.retry })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: copy.retry })).not.toBeInTheDocument();
     expect(screen.queryByText(copy.emptyTitle)).not.toBeInTheDocument();
+  });
+
+  it("refreshes the route when retry is clicked after a read error", async () => {
+    const user = userEvent.setup();
+    loadMetricsCases.mockRejectedValue(new Error("read failed"));
+
+    await renderMetricsPage();
+    const copy = getDictionary(locale).metrics;
+
+    await user.click(screen.getByRole("button", { name: copy.retry }));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("lists validation failures with case code and field", async () => {
@@ -138,5 +163,25 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(
       screen.getAllByText(copy.coverage.replace("{count}", "0")).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("counts uncoded failures separately and coded failures once", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [],
+      failures: [
+        { caseCode: null, field: "occurredMonth", message: "required" },
+        { caseCode: null, field: "occurredMonth", message: "required" },
+        { caseCode: "", field: "slug", message: "required" },
+        { caseCode: "1001", field: "occurredMonth", message: "required" },
+        { caseCode: "1001", field: "slug", message: "required" },
+      ],
+    });
+
+    await renderMetricsPage();
+    const copy = getDictionary(locale).metrics;
+
+    expect(
+      screen.getByText(copy.excluded.replace("{count}", "4")),
+    ).toBeInTheDocument();
   });
 });
