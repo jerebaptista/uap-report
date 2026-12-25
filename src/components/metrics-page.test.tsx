@@ -129,6 +129,160 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByText(dictionary.metrics.matrixTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.dailyTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.mapTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.cityRankingTitle)).toBeInTheDocument();
+  });
+
+  it("slices the city ranking by UF and keeps every city when city is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "curitiba",
+          adminLevel1: "PR",
+          adminLevel2: null,
+          ibgeMunicipalityCode: "4106902",
+        }),
+        metricsCase({
+          slug: "varginha",
+          adminLevel1: "MG",
+          adminLevel2: "Varginha",
+          ibgeMunicipalityCode: "3170701",
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ uf: "PR" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+    const rankingCard = screen
+      .getByText(copy.cityRankingTitle)
+      .closest("[data-slot='card']");
+    expect(rankingCard).not.toBeNull();
+    await user.click(
+      rankingCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.cityRankingCityLabel
+          .replace(
+            "{city}",
+            copy.cityRankingPlace.replace("{city}", "4106902").replace("{uf}", "PR"),
+          )
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: copy.cityRankingCityLabel
+          .replace(
+            "{city}",
+            copy.cityRankingPlace.replace("{city}", "Varginha").replace("{uf}", "MG"),
+          )
+          .replace("{count}", "1"),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("slices the city ranking by region", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "curitiba",
+          adminLevel1: "PR",
+          adminLevel2: null,
+          ibgeMunicipalityCode: "4106902",
+        }),
+        metricsCase({
+          slug: "varginha",
+          adminLevel1: "MG",
+          adminLevel2: "Varginha",
+          ibgeMunicipalityCode: "3170701",
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ region: "sul" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+    const rankingCard = screen
+      .getByText(copy.cityRankingTitle)
+      .closest("[data-slot='card']");
+    expect(rankingCard).not.toBeNull();
+    await user.click(
+      rankingCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.cityRankingCityLabel
+          .replace(
+            "{city}",
+            copy.cityRankingPlace.replace("{city}", "4106902").replace("{uf}", "PR"),
+          )
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: copy.cityRankingCityLabel
+          .replace(
+            "{city}",
+            copy.cityRankingPlace.replace("{city}", "Varginha").replace("{uf}", "MG"),
+          )
+          .replace("{count}", "1"),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps every ranked city when city is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "curitiba",
+          adminLevel1: "PR",
+          adminLevel2: null,
+          ibgeMunicipalityCode: "4106902",
+        }),
+        metricsCase({
+          slug: "varginha",
+          adminLevel1: "MG",
+          adminLevel2: "Varginha",
+          ibgeMunicipalityCode: "3170701",
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ city: "3170701" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+    const rankingCard = screen
+      .getByText(copy.cityRankingTitle)
+      .closest("[data-slot='card']");
+    expect(rankingCard).not.toBeNull();
+    await user.click(
+      rankingCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.cityRankingCityLabel
+          .replace(
+            "{city}",
+            copy.cityRankingPlace.replace("{city}", "4106902").replace("{uf}", "PR"),
+          )
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.cityRankingCityLabel
+          .replace(
+            "{city}",
+            copy.cityRankingPlace.replace("{city}", "Varginha").replace("{uf}", "MG"),
+          )
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
   });
 
   it("keeps every UF on the origin map when uf is already in the URL", async () => {
