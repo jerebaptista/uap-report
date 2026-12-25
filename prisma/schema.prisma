@@ -279,6 +279,11 @@ model Case {
   slug        String     @unique
   title       String
   summary     String?
+  // Canonical 4-digit id. Unique only when present (partial index in SQL).
+  caseCode         String?    @map("case_code")
+  fenomId          String?    @map("fenom_id")
+  obsidianMarkdown String?    @map("obsidian_markdown")
+  openQuestions    String?    @map("open_questions")
   status      CaseStatus @default(DRAFT)
   publishedAt DateTime?  @map("published_at") @db.Timestamptz(6)
 
@@ -311,20 +316,22 @@ model Case {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  sources         CaseSource[]
-  mediaAssets     MediaAsset[]
-  objects         CaseObject[]
-  beings          CaseBeing[]
-  witnesses       CaseWitness[]
-  tags            CaseTag[]
-  tagProposals    TagProposal[]
-  privacyRequests PrivacyRequest[]
+  sources            CaseSource[]
+  mediaAssets        MediaAsset[]
+  objects            CaseObject[]
+  beings             CaseBeing[]
+  witnesses          CaseWitness[]
+  tags               CaseTag[]
+  tagProposals       TagProposal[]
+  privacyRequests    PrivacyRequest[]
+  editorialArticles  EditorialArticle[]
 
   @@index([coordinates], type: Gist)
   @@index([occurredYear])
   @@index([countryCode, adminLevel1])
   @@index([status])
   @@index([hynekScale])
+  @@index([fenomId], map: "cases_fenom_id_idx")
   @@map("cases")
 }
 
@@ -666,4 +673,38 @@ model CaseIndex {
   @@index([occurredYear])
   @@index([sourcePostId])
   @@map("case_index")
+}
+
+// Editorial articles, kept separate from the canonical case row. `editorial_status`
+// is text with a CHECK in the database, not a Postgres enum. `slug` is not unique.
+model EditorialArticle {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId                String    @map("case_id") @db.Uuid
+  linearIssueIdentifier String    @map("linear_issue_identifier")
+  title                 String
+  subtitle              String?
+  slug                  String
+  language              String    @default("pt-BR")
+  bodyMarkdown          String    @map("body_markdown")
+  summary               String?
+  seoMetadata           Json      @default("{}") @map("seo_metadata")
+  evidenceNotes         Json      @default("{}") @map("evidence_notes")
+  editorialStatus       String    @default("draft") @map("editorial_status")
+  version               Int       @default(1)
+  authorAgent           String    @default("ChatGPT") @map("author_agent")
+  researchedAt          DateTime? @map("researched_at") @db.Timestamptz(6)
+  reviewedAt            DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  approvedAt            DateTime? @map("approved_at") @db.Timestamptz(6)
+  approver              String?
+  editorialNotes        String?   @map("editorial_notes")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, version])
+  @@unique([linearIssueIdentifier, version])
+  @@index([caseId])
+  @@index([linearIssueIdentifier], map: "editorial_articles_issue_idx")
+  @@map("editorial_articles")
 }

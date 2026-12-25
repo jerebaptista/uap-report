@@ -17,7 +17,7 @@ export async function truncateDomainTables(db: Database): Promise<void> {
   await db.$executeRaw`
     TRUNCATE cases, case_sources, media_assets, case_objects, case_beings, people,
       case_witnesses, tags, case_tags, tag_proposals, ingestion_batches,
-      source_documents, privacy_requests CASCADE`;
+      source_documents, privacy_requests, editorial_articles CASCADE`;
 }
 
 export async function truncateGazetteer(db: Database): Promise<void> {
