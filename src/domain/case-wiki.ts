@@ -37,6 +37,15 @@ export const editorialArticleRecordSchema = z.object({
 
 export type EditorialArticleRecord = z.infer<typeof editorialArticleRecordSchema>;
 
+// Public wiki article: editorial internals stay off the visitor payload.
+export const publicEditorialArticleSchema = editorialArticleRecordSchema.omit({
+  linearIssueIdentifier: true,
+  approver: true,
+  editorialNotes: true,
+});
+
+export type PublicEditorialArticle = z.infer<typeof publicEditorialArticleSchema>;
+
 // On-demand case page: body, open questions, sources, media, tags and latest article.
 export const caseWikiDetailSchema = metricsCaseRecordSchema.safeExtend({
   id: z.uuid(),
@@ -49,3 +58,15 @@ export const caseWikiDetailSchema = metricsCaseRecordSchema.safeExtend({
 });
 
 export type CaseWikiDetail = z.infer<typeof caseWikiDetailSchema>;
+
+export type PublicCaseWikiDetail = Omit<CaseWikiDetail, "article"> & {
+  article: PublicEditorialArticle | null;
+};
+
+export function toPublicCaseWikiDetail(detail: CaseWikiDetail): PublicCaseWikiDetail {
+  return {
+    ...detail,
+    article:
+      detail.article === null ? null : publicEditorialArticleSchema.parse(detail.article),
+  };
+}

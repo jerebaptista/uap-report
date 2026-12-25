@@ -1,4 +1,8 @@
-import type { CaseMarkdown, CaseWikiDetail } from "@/domain";
+import {
+  toPublicCaseWikiDetail,
+  type CaseMarkdown,
+  type PublicCaseWikiDetail,
+} from "@/domain";
 
 import { createCaseRepository, type MetricsCaseList } from "./cases";
 import { getServerDatabase } from "./runtime";
@@ -19,9 +23,13 @@ export async function loadCaseMarkdown(caseRef: string): Promise<CaseMarkdown | 
   return createCaseRepository(db).findMarkdownByRef(caseRef);
 }
 
-// Full case page payload: body, questions, sources, media, tags and latest article.
-export async function loadCaseWikiDetail(caseRef: string): Promise<CaseWikiDetail | null> {
+// Public case page payload: body, questions, sources, media, tags and latest article.
+// Draft articles and pending media stay visible. Editorial internals do not.
+export async function loadCaseWikiDetail(
+  caseRef: string,
+): Promise<PublicCaseWikiDetail | null> {
   const db = getServerDatabase();
   if (db === null) return null;
-  return createCaseRepository(db).findWikiDetailByRef(caseRef);
+  const detail = await createCaseRepository(db).findWikiDetailByRef(caseRef);
+  return detail === null ? null : toPublicCaseWikiDetail(detail);
 }

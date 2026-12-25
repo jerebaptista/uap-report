@@ -64,6 +64,8 @@ describeWithDatabase("wiki reads on PostgreSQL with PostGIS", () => {
         slug: "artigo-fixture",
         bodyMarkdown: "Corpo do artigo fixture.",
         editorialStatus: "draft",
+        approver: "Henrique",
+        editorialNotes: "Nota interna que não vai à wiki.",
       },
     });
 
@@ -80,10 +82,15 @@ describeWithDatabase("wiki reads on PostgreSQL with PostGIS", () => {
         title: "Artigo fixture",
         editorialStatus: "draft",
       });
+      expect(page?.article).not.toHaveProperty("linearIssueIdentifier");
+      expect(page?.article).not.toHaveProperty("approver");
+      expect(page?.article).not.toHaveProperty("editorialNotes");
       expect(page?.sources.map((source) => source.title)).toEqual(["Fonte fixture"]);
-      expect(page?.media.map((asset) => asset.storageUrl)).toEqual([
-        "https://storage.example.org/pending.jpg",
-        "https://drive.google.com/file/d/fixture/view",
+      expect(
+        page?.media.map((asset) => ({ url: asset.storageUrl, approved: asset.isApproved })),
+      ).toEqual([
+        { url: "https://storage.example.org/pending.jpg", approved: false },
+        { url: "https://drive.google.com/file/d/fixture/view", approved: false },
       ]);
 
       const listed = await loadWikiList();

@@ -1,6 +1,6 @@
 import { cache } from "react";
 
-import type { CaseWikiDetail, MetricsCase, MetricsCaseFailure } from "@/domain";
+import type { MetricsCase, MetricsCaseFailure, PublicCaseWikiDetail } from "@/domain";
 import { buildWikiTagIndex, EMPTY_WIKI_TAGS, type WikiTagIndex } from "@/wiki/filter";
 
 import { loadCaseWikiDetail, loadMetricsCases } from "./metrics-cases";
@@ -13,7 +13,7 @@ export type WikiList = {
   articleSlugs: string[];
 };
 
-export type WikiCasePageData = CaseWikiDetail & {
+export type WikiCasePageData = PublicCaseWikiDetail & {
   cases: MetricsCase[];
 };
 

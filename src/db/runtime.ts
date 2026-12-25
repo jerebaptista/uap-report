@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createDatabase, type Database } from "./client";
 
 const globalForDatabase = globalThis as typeof globalThis & {
