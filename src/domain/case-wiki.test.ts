@@ -46,7 +46,7 @@ const detail: CaseWikiDetail = {
       attributionText: null,
       caption: "Foto pendente",
       isApproved: false,
-      reviewedBy: null,
+      reviewedBy: "editor-interno",
       position: 0,
       createdAt: new Date("2026-12-01T00:00:00.000Z"),
     },
@@ -85,9 +85,23 @@ describe("toPublicCaseWikiDetail", () => {
       bodyMarkdown: "Corpo do artigo fixture.",
     });
     expect(publicDetail.article).not.toHaveProperty("linearIssueIdentifier");
+    expect(publicDetail.article).not.toHaveProperty("authorAgent");
     expect(publicDetail.article).not.toHaveProperty("approver");
     expect(publicDetail.article).not.toHaveProperty("editorialNotes");
-    expect(publicDetail.media).toEqual(detail.media);
+    expect(publicDetail.media).toHaveLength(1);
+    expect(publicDetail.media[0]).toMatchObject({
+      storageUrl: "https://storage.example.org/pending.jpg",
+      caption: "Foto pendente",
+    });
+    expect(publicDetail.media[0]).not.toHaveProperty("reviewedBy");
     expect(publicDetail.status).toBe("DRAFT");
+  });
+
+  it("keeps a null article and still omits residual internal media metadata", () => {
+    const publicDetail = toPublicCaseWikiDetail({ ...detail, article: null });
+
+    expect(publicDetail.article).toBeNull();
+    expect(publicDetail.media[0]).not.toHaveProperty("reviewedBy");
+    expect(publicDetail).not.toHaveProperty("authorAgent");
   });
 });

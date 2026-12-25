@@ -83,6 +83,7 @@ describeWithDatabase("wiki reads on PostgreSQL with PostGIS", () => {
         editorialStatus: "draft",
       });
       expect(page?.article).not.toHaveProperty("linearIssueIdentifier");
+      expect(page?.article).not.toHaveProperty("authorAgent");
       expect(page?.article).not.toHaveProperty("approver");
       expect(page?.article).not.toHaveProperty("editorialNotes");
       expect(page?.sources.map((source) => source.title)).toEqual(["Fonte fixture"]);
@@ -92,6 +93,9 @@ describeWithDatabase("wiki reads on PostgreSQL with PostGIS", () => {
         { url: "https://storage.example.org/pending.jpg", approved: false },
         { url: "https://drive.google.com/file/d/fixture/view", approved: false },
       ]);
+      for (const asset of page?.media ?? []) {
+        expect(asset).not.toHaveProperty("reviewedBy");
+      }
 
       const listed = await loadWikiList();
       expect(listed.articleSlugs).toEqual(["fixture-wiki-case"]);

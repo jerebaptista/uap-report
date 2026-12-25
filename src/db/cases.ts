@@ -353,7 +353,7 @@ export function createCaseRepository(db: Database) {
         createMediaRepository(db).listForCase(row.id),
         createTagRepository(db).listActiveForCase(row.id),
         db.editorialArticle.findFirst({
-          where: { caseId: row.id },
+          where: { caseId: row.id, editorialStatus: { not: "superseded" } },
           orderBy: { version: "desc" },
         }),
       ]);

@@ -183,6 +183,64 @@ describeWithDatabase("metrics case reads on PostgreSQL with PostGIS", () => {
     await expect(cases.findWikiDetailByRef("missing")).resolves.toBeNull();
   });
 
+  it("skips superseded articles and returns the latest active version instead", async () => {
+    const cases = createCaseRepository(db);
+    const draftCase = await cases.create(draft);
+
+    await db.editorialArticle.create({
+      data: {
+        caseId: draftCase.id,
+        linearIssueIdentifier: "HEN-593",
+        title: "Artigo ativo",
+        slug: "fixture-draft-metrics",
+        bodyMarkdown: "# active v1",
+        editorialStatus: "approved",
+        version: 1,
+      },
+    });
+    await db.editorialArticle.create({
+      data: {
+        caseId: draftCase.id,
+        linearIssueIdentifier: "HEN-593",
+        title: "Artigo superseded",
+        slug: "fixture-draft-metrics",
+        bodyMarkdown: "# superseded v2",
+        editorialStatus: "superseded",
+        version: 2,
+      },
+    });
+
+    const detail = await cases.findWikiDetailByRef("1001");
+    expect(detail?.article).toMatchObject({
+      title: "Artigo ativo",
+      bodyMarkdown: "# active v1",
+      version: 1,
+      editorialStatus: "approved",
+    });
+  });
+
+  it("returns null article when every version is superseded", async () => {
+    const cases = createCaseRepository(db);
+    const draftCase = await cases.create(draft);
+
+    await db.editorialArticle.create({
+      data: {
+        caseId: draftCase.id,
+        linearIssueIdentifier: "HEN-593",
+        title: "Somente superseded",
+        slug: "fixture-draft-metrics",
+        bodyMarkdown: "# superseded only",
+        editorialStatus: "superseded",
+        version: 1,
+      },
+    });
+
+    await expect(cases.findWikiDetailByRef("1001")).resolves.toMatchObject({
+      caseCode: "1001",
+      article: null,
+    });
+  });
+
   it("keeps a valid case and reports the invalid one by case_code and field", async () => {
     const cases = createCaseRepository(db);
     await cases.create(draft);
