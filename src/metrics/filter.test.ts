@@ -244,6 +244,47 @@ describe("applyMetricsFilters", () => {
         .sort(),
     ).toEqual(["night-hour", "year-only"]);
   });
+
+  it("matches effect filters and lets the effects origin ignore effect and hynek", () => {
+    const withMarks = metricsCase({
+      slug: "with-marks",
+      hynekScale: "CE_II",
+      physicalEffects: ["GROUND_MARKS"],
+    });
+    const withVehicle = metricsCase({
+      slug: "with-vehicle",
+      hynekScale: "NL",
+      physicalEffects: ["VEHICLE_FAILURE"],
+    });
+    const casesWithEffects = [withMarks, withVehicle];
+
+    expect(
+      applyMetricsFilters(casesWithEffects, {
+        ...EMPTY_FILTERS,
+        effect: ["GROUND_MARKS"],
+      }).map((row) => row.slug),
+    ).toEqual(["with-marks"]);
+
+    expect(
+      applyMetricsFilters(
+        casesWithEffects,
+        { ...EMPTY_FILTERS, effect: ["GROUND_MARKS"], hynek: ["NL"] },
+        { ignoreDimension: ORIGIN_DIMENSIONS.effectSeries },
+      )
+        .map((row) => row.slug)
+        .sort(),
+    ).toEqual(["with-vehicle"]);
+
+    expect(
+      applyMetricsFilters(
+        casesWithEffects,
+        { ...EMPTY_FILTERS, effect: ["GROUND_MARKS"], hynek: ["NL"] },
+        { ignoreDimension: ORIGIN_DIMENSIONS.effectMatrix },
+      )
+        .map((row) => row.slug)
+        .sort(),
+    ).toEqual(["with-marks", "with-vehicle"]);
+  });
 });
 
 describe("applySelection and clearFilters", () => {
