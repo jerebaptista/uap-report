@@ -137,4 +137,47 @@ describeWithDatabase("metrics children reads on PostgreSQL", () => {
     expect(JSON.stringify(rows)).not.toContain("Synthetic person");
     expect(JSON.stringify(rows)).not.toContain("1970");
   });
+
+  it("keeps redacted witness rows in the per-case list used for counts", async () => {
+    const cases = createCaseRepository(db);
+    const people = createPeopleRepository(db);
+    const filled = await cases.create(withChildren);
+    const source = await createSourceRepository(db).add(filled.id, {
+      kind: "ARTICLE",
+      title: "Fonte fixture",
+    });
+    const first = await people.create({
+      slug: "fixture-witness-redacted",
+      displayName: "Fixture Witness Redacted",
+      description: "Synthetic person for tests",
+      sex: "UNKNOWN",
+    });
+    const second = await people.create({
+      slug: "fixture-witness-kept",
+      displayName: "Fixture Witness Kept",
+      description: "Synthetic person for tests",
+      sex: "MALE",
+    });
+    const redacted = await people.addWitness(filled.id, {
+      personId: first.id,
+      sourceId: source.id,
+      role: "WITNESS",
+      account: "Synthetic redacted account stays out of the metrics read",
+    });
+    await people.addWitness(filled.id, {
+      personId: second.id,
+      sourceId: source.id,
+      role: "WITNESS",
+    });
+    await people.redactWitness(redacted.id);
+
+    const rows = await listMetricsChildren(db);
+    const witnesses = rows.find((row) => row.slug === "fixture-objects-beings")
+      ?.witnesses;
+
+    expect(witnesses).toHaveLength(2);
+    expect(witnesses?.some((witness) => witness.redactedAt !== null)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain("Fixture Witness");
+    expect(JSON.stringify(rows)).not.toContain("Synthetic redacted account");
+  });
 });

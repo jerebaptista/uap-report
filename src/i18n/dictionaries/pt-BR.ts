@@ -410,6 +410,22 @@ export const ptBR = {
     beingsWithBeings: "Casos com seres registrados",
     beingsEmpty: "Nenhum caso com seres registrados neste recorte.",
     tableBeings: "Seres",
+    witnessesTitle: "Testemunha única e múltiplas testemunhas",
+    witnessesCoverage: "{included} de {total} casos com testemunhas registradas",
+    witnessesExcludedSummary: "{count} de fora",
+    witnessesExcluded: "{count} de fora: {reasons}",
+    witnessesExcludedItem: "{reason} {count}",
+    witnessesReasons: {
+      missingWitnesses: "testemunhas não registradas",
+    },
+    witnessesShareNote:
+      "O percentual de cada barra é a parcela dos casos com testemunhas registradas.",
+    witnessesEmpty: "Nenhum caso com testemunhas registradas neste recorte.",
+    witnessCountBuckets: {
+      single: "Testemunha única",
+      multiple: "Múltiplas testemunhas",
+    },
+    tableWitnesses: "Testemunhas",
     documentaryTitle: "Lastro documental",
     documentaryCoverage:
       "{withSource} de {total} casos com fonte e {withMedia} com mídia.",
