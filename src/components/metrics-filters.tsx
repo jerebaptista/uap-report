@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { MetricsCase } from "@/domain";
-import { normalizePlaceName } from "@/geo/normalize";
 import { useI18n } from "@/i18n/provider";
 import { listFilterChips } from "@/metrics/chips";
 import {
@@ -22,7 +21,11 @@ import {
   removeFilterValue,
   type FilterDimension,
 } from "@/metrics/filter";
-import { metricsCityName } from "@/metrics/place";
+import {
+  cityChipLabel,
+  cityFilterMatches,
+  cityMenuValue,
+} from "@/metrics/place";
 import { BRAZIL_REGIONS, caseUf } from "@/metrics/regions";
 import {
   GEO_VIEWS,
@@ -152,10 +155,19 @@ export function MetricsFilters({
     () => uniqueSorted(cases.map((record) => caseUf(record))),
     [cases],
   );
-  const cities = useMemo(
-    () => uniqueSorted(cases.map((record) => metricsCityName(record))),
-    [cases],
-  );
+  const cities = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const record of cases) {
+      const value = cityMenuValue(record);
+      if (value === null) continue;
+      const label = record.adminLevel2 ?? value;
+      const current = labels.get(value);
+      if (current === undefined || current === value) labels.set(value, label);
+    }
+    return [...labels.entries()].sort((left, right) =>
+      left[1].localeCompare(right[1], "pt-BR"),
+    );
+  }, [cases]);
   const hynek = useMemo(
     () => uniqueSorted(cases.map((record) => record.hynekScale)),
     [cases],
@@ -240,14 +252,29 @@ export function MetricsFilters({
           />
           <FilterMenu
             label={copy.city}
-            options={cities}
+            options={cities.map(([value]) => value)}
             selected={filters.city}
-            isChecked={(option) =>
-              filters.city.some(
-                (city) => normalizePlaceName(city) === normalizePlaceName(option),
-              )
+            optionLabel={(value) =>
+              cities.find(([option]) => option === value)?.[1] ?? value
             }
-            onToggle={(value) => onSelect("city", value)}
+            isChecked={(option) =>
+              filters.city.some((city) => cityFilterMatches(cases, city, option))
+            }
+            onToggle={(value) => {
+              const matched = filters.city.filter((city) =>
+                cityFilterMatches(cases, city, value),
+              );
+              if (matched.length === 0) {
+                onSelect("city", value);
+                return;
+              }
+              go({
+                ...filters,
+                city: filters.city.filter(
+                  (city) => !cityFilterMatches(cases, city, value),
+                ),
+              });
+            }}
           />
           <FilterMenu
             label={copy.hynek}
@@ -325,7 +352,9 @@ export function MetricsFilters({
                       : chip.dimension === "period"
                         ? (copy.periods[chip.value as keyof typeof copy.periods] ??
                           chip.value)
-                        : chip.value,
+                        : chip.dimension === "city"
+                          ? cityChipLabel(cases, chip.value)
+                          : chip.value,
                   )}
               </button>
             </Badge>

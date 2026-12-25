@@ -153,6 +153,33 @@ describe("cityRanking", () => {
     expect(result.unknownCount).toBe(0);
   });
 
+  it("groups international spelling variants and keeps a Brazilian case without IBGE out", () => {
+    const variant = metricsCase({
+      slug: "asuncion-variant",
+      caseCode: "1018",
+      countryCode: "PY",
+      adminLevel1: null,
+      adminLevel2: "asuncion",
+      ibgeMunicipalityCode: null,
+    });
+    const namedWithoutIbge = metricsCase({
+      slug: "named-br",
+      caseCode: "2001",
+      adminLevel1: "MG",
+      adminLevel2: "Varginha",
+      ibgeMunicipalityCode: null,
+    });
+    const result = cityRanking([abroadNamed, variant, namedWithoutIbge]);
+
+    expect(result.buckets).toHaveLength(1);
+    expect(result.buckets[0]).toMatchObject({
+      countryCode: "PY",
+      count: 2,
+    });
+    expect(["Asunción", "asuncion"]).toContain(result.buckets[0]?.filterValue);
+    expect(result.excluded).toEqual([{ reason: "missingCity", count: 1 }]);
+  });
+
   it("breaks ties with a pt-BR collator", () => {
     const result = cityRanking([acre, agua, varginha]);
 

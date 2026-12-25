@@ -1,4 +1,5 @@
 import type { MetricsCase } from "@/domain";
+import { normalizePlaceName } from "@/geo/normalize";
 
 import type { ExcludedGroup, ExclusionReason } from "./aggregate";
 import { caseUf } from "./regions";
@@ -39,8 +40,8 @@ function isIbgeCode(code: string | null): code is string {
 
 function rankingKey(record: MetricsCase): string | null {
   if (isIbgeCode(record.ibgeMunicipalityCode)) return record.ibgeMunicipalityCode;
-  if (record.adminLevel2 !== null) {
-    return `place:${record.countryCode}:${record.adminLevel2}`;
+  if (record.countryCode !== "BR" && record.adminLevel2 !== null) {
+    return `place:${record.countryCode}:${normalizePlaceName(record.adminLevel2)}`;
   }
   return null;
 }
@@ -102,7 +103,9 @@ export function cityRanking(cases: readonly MetricsCase[]): CityRankingResult {
   const buckets = [...groups.values()]
     .map((group) => ({
       key: group.key,
-      filterValue: group.filterValue,
+      filterValue: isIbgeCode(group.filterValue)
+        ? group.filterValue
+        : (pickName(group.names) ?? group.filterValue),
       municipality: pickName(group.names),
       uf: group.uf,
       countryCode: group.countryCode,
