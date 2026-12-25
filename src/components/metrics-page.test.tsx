@@ -8,9 +8,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { MetricsCaseList } from "@/db/cases";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { metricsCase } from "@/metrics/test-fixture";
+import { renderWithProviders } from "@/test-utils";
 
 let currentLocale: Locale = defaultLocale;
 const loadMetricsCases = vi.fn<() => Promise<MetricsCaseList>>();
+const replace = vi.fn();
 const refresh = vi.fn();
 
 vi.mock("@/db/metrics-cases", () => ({
@@ -25,17 +28,23 @@ vi.mock("@/i18n/server", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh }),
+  useRouter: () => ({ replace, refresh }),
 }));
 
 beforeEach(() => {
   currentLocale = defaultLocale;
   loadMetricsCases.mockReset();
+  replace.mockReset();
   refresh.mockReset();
 });
 
-async function renderMetricsPage() {
-  render(<TooltipProvider>{await MetricsPage()}</TooltipProvider>);
+async function renderMetricsPage(
+  searchParams: { [key: string]: string | string[] | undefined } = {},
+) {
+  renderWithProviders(
+    <TooltipProvider>{await MetricsPage({ searchParams })}</TooltipProvider>,
+    currentLocale,
+  );
 }
 
 describe("MetricsLoading", () => {
@@ -56,7 +65,10 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
 
   it("shows the coverage count from every case the reader returns", async () => {
     loadMetricsCases.mockResolvedValue({
-      cases: [{ slug: "one" }, { slug: "two" }] as MetricsCaseList["cases"],
+      cases: [
+        metricsCase({ slug: "one", occurredYear: 1954 }),
+        metricsCase({ slug: "two", occurredYear: 1957 }),
+      ],
       failures: [],
     });
 
@@ -76,6 +88,28 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
       screen.getAllByText(dictionary.metrics.coverage.replace("{count}", "2"))
         .length,
     ).toBeGreaterThan(0);
+    expect(screen.getByText(dictionary.metrics.historyTitle)).toBeInTheDocument();
+  });
+
+  it("shows the year series and the missing-year badge from the URL grain", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({ slug: "one", occurredYear: 1954 }),
+        {
+          ...metricsCase({ slug: "two", occurredYear: 1957 }),
+          occurredYear: Number.NaN,
+        },
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ series: "year" });
+    const copy = getDictionary(locale).metrics;
+
+    expect(screen.getByText(copy.historyTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText(copy.historyExcluded.replace("{count}", "1")),
+    ).toBeInTheDocument();
   });
 
   it("shows the empty state when the reader returns no cases", async () => {

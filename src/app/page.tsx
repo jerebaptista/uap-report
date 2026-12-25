@@ -8,10 +8,26 @@ export function generateMetadata() {
   return getPageMetadata("home");
 }
 
-export default function HomePage() {
+async function MetricsContent({
+  searchParams,
+}: {
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  return (
+    <MetricsPage
+      searchParams={searchParams ? await searchParams : {}}
+    />
+  );
+}
+
+export default function HomePage(
+  props: {
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+  } = {},
+) {
   return (
     <Suspense fallback={<MetricsLoading />}>
-      <MetricsPage />
+      <MetricsContent searchParams={props.searchParams} />
     </Suspense>
   );
 }

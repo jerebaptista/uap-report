@@ -1,0 +1,283 @@
+import { describe, expect, it } from "vitest";
+
+import type { MetricsCase } from "@/domain";
+
+import {
+  aggregateByYearOrDecade,
+  citySeries,
+  daySeries,
+  hynekSeries,
+  monthSeries,
+  shareOfDenominator,
+  ufSeries,
+  yearMonthMatrix,
+  yearSeries,
+} from "./aggregate";
+import { metricsCase } from "./test-fixture";
+
+const yearOnly = metricsCase({
+  slug: "year-only",
+  caseCode: "1954",
+  datePrecision: "YEAR",
+  occurredYear: 1954,
+  occurredMonth: null,
+  occurredDay: null,
+});
+
+const monthOnly = metricsCase({
+  slug: "month-only",
+  caseCode: "1960",
+  datePrecision: "MONTH",
+  occurredYear: 1960,
+  occurredMonth: 6,
+  occurredDay: null,
+});
+
+const approximate = metricsCase({
+  slug: "approx",
+  caseCode: "1977",
+  datePrecision: "APPROXIMATE",
+  occurredYear: 1977,
+  occurredMonth: 10,
+  occurredDay: null,
+});
+
+const exact = metricsCase({
+  slug: "exact",
+  caseCode: "1996",
+  datePrecision: "EXACT",
+  occurredYear: 1996,
+  occurredMonth: 1,
+  occurredDay: 20,
+});
+
+const noUf = metricsCase({
+  slug: "no-uf",
+  caseCode: "9340",
+  adminLevel1: null,
+  adminLevel2: null,
+  ibgeMunicipalityCode: null,
+  placeName: null,
+  coordinates: null,
+  locationPrecision: "UNKNOWN",
+});
+
+const abroad = metricsCase({
+  slug: "abroad",
+  caseCode: "1016",
+  countryCode: "PY",
+  adminLevel1: "Asuncion",
+  adminLevel2: null,
+  ibgeMunicipalityCode: null,
+  placeName: "Asuncion",
+});
+
+function expectInvariant(result: {
+  denominator: number;
+  unknownCount: number;
+  total: number;
+  excluded: Array<{ count: number }>;
+}) {
+  expect(result.denominator + result.unknownCount).toBe(result.total);
+  expect(result.excluded.reduce((sum, group) => sum + group.count, 0)).toBe(result.unknownCount);
+}
+
+const decadeOnly = metricsCase({
+  slug: "decade-only",
+  caseCode: "1970",
+  datePrecision: "DECADE",
+  occurredYear: 1970,
+  occurredMonth: null,
+  occurredDay: null,
+});
+
+const missingYear = {
+  ...metricsCase({ slug: "no-year", caseCode: "0000" }),
+  occurredYear: Number.NaN,
+} as MetricsCase;
+
+describe("aggregateByYearOrDecade", () => {
+  it("counts exact, month, year, decade and approximate cases that have a year", () => {
+    const result = aggregateByYearOrDecade(
+      [yearOnly, monthOnly, decadeOnly, approximate, exact],
+      "year",
+    );
+    expect(result.buckets).toEqual([
+      { key: "1954", count: 1 },
+      { key: "1955", count: 0 },
+      { key: "1956", count: 0 },
+      { key: "1957", count: 0 },
+      { key: "1958", count: 0 },
+      { key: "1959", count: 0 },
+      { key: "1960", count: 1 },
+      { key: "1961", count: 0 },
+      { key: "1962", count: 0 },
+      { key: "1963", count: 0 },
+      { key: "1964", count: 0 },
+      { key: "1965", count: 0 },
+      { key: "1966", count: 0 },
+      { key: "1967", count: 0 },
+      { key: "1968", count: 0 },
+      { key: "1969", count: 0 },
+      { key: "1970", count: 1 },
+      { key: "1971", count: 0 },
+      { key: "1972", count: 0 },
+      { key: "1973", count: 0 },
+      { key: "1974", count: 0 },
+      { key: "1975", count: 0 },
+      { key: "1976", count: 0 },
+      { key: "1977", count: 1 },
+      { key: "1978", count: 0 },
+      { key: "1979", count: 0 },
+      { key: "1980", count: 0 },
+      { key: "1981", count: 0 },
+      { key: "1982", count: 0 },
+      { key: "1983", count: 0 },
+      { key: "1984", count: 0 },
+      { key: "1985", count: 0 },
+      { key: "1986", count: 0 },
+      { key: "1987", count: 0 },
+      { key: "1988", count: 0 },
+      { key: "1989", count: 0 },
+      { key: "1990", count: 0 },
+      { key: "1991", count: 0 },
+      { key: "1992", count: 0 },
+      { key: "1993", count: 0 },
+      { key: "1994", count: 0 },
+      { key: "1995", count: 0 },
+      { key: "1996", count: 1 },
+    ]);
+    expect(result.denominator).toBe(5);
+    expect(result.unknownCount).toBe(0);
+    expectInvariant(result);
+  });
+
+  it("groups the same cases by decade with zeros in the gaps", () => {
+    const result = aggregateByYearOrDecade([yearOnly, decadeOnly, exact], "decade");
+    expect(result.buckets).toEqual([
+      { key: "1950", count: 1 },
+      { key: "1960", count: 0 },
+      { key: "1970", count: 1 },
+      { key: "1980", count: 0 },
+      { key: "1990", count: 1 },
+    ]);
+    expect(result.denominator).toBe(3);
+    expectInvariant(result);
+  });
+
+  it("leaves a case without a year out and keeps the share over the denominator", () => {
+    const result = aggregateByYearOrDecade([exact, missingYear], "year");
+    expect(result.buckets).toEqual([{ key: "1996", count: 1 }]);
+    expect(result.excluded).toEqual([{ reason: "missingYear", count: 1 }]);
+    expect(result.denominator).toBe(1);
+    expect(shareOfDenominator(1, result.denominator)).toBe(100);
+    expect(shareOfDenominator(0, result.denominator)).toBe(0);
+    expect(shareOfDenominator(1, 0)).toBe(0);
+    expectInvariant(result);
+  });
+});
+
+describe("yearSeries", () => {
+  it("counts a year-only case and an approximate case that has a year", () => {
+    const result = yearSeries([yearOnly, approximate, exact]);
+    expect(result.buckets).toEqual([
+      { key: "1954", count: 1 },
+      { key: "1977", count: 1 },
+      { key: "1996", count: 1 },
+    ]);
+    expect(result.denominator).toBe(3);
+    expect(result.unknownCount).toBe(0);
+    expectInvariant(result);
+  });
+});
+
+describe("monthSeries", () => {
+  it("counts a month-only case and leaves a year-only case out with a reason", () => {
+    const result = monthSeries([yearOnly, monthOnly, exact]);
+    expect(result.buckets).toEqual([
+      { key: "01", count: 1 },
+      { key: "06", count: 1 },
+    ]);
+    expect(result.excluded).toEqual([{ reason: "missingMonth", count: 1 }]);
+    expectInvariant(result);
+  });
+
+  it("keeps an approximate case out of seasonality with an explicit reason", () => {
+    const result = monthSeries([approximate, exact]);
+    expect(result.buckets).toEqual([{ key: "01", count: 1 }]);
+    expect(result.excluded).toEqual([{ reason: "approximate", count: 1 }]);
+    expect(result.unknownCount).toBe(1);
+    expectInvariant(result);
+  });
+});
+
+describe("yearMonthMatrix", () => {
+  it("keeps an approximate case out of the year-month grid", () => {
+    const result = yearMonthMatrix([approximate, exact, monthOnly]);
+    expect(result.cells).toEqual([
+      { row: "1960", column: "06", count: 1 },
+      { row: "1996", column: "01", count: 1 },
+    ]);
+    expect(result.excluded).toEqual([{ reason: "approximate", count: 1 }]);
+    expectInvariant(result);
+  });
+});
+
+describe("daySeries", () => {
+  it("counts an exact day, including 02-29, and leaves coarser dates out", () => {
+    const leap = metricsCase({
+      slug: "leap",
+      caseCode: "2020",
+      occurredYear: 2020,
+      occurredMonth: 2,
+      occurredDay: 29,
+    });
+    const result = daySeries([yearOnly, monthOnly, approximate, leap]);
+    expect(result.buckets).toEqual([{ key: "02-29", count: 1 }]);
+    expect(result.excluded).toEqual([
+      { reason: "missingDay", count: 2 },
+      { reason: "approximate", count: 1 },
+    ]);
+    expectInvariant(result);
+  });
+});
+
+describe("ufSeries", () => {
+  it("counts a Brazilian UF and records missing UF and a case outside Brazil", () => {
+    const named = metricsCase({
+      slug: "named-uf",
+      adminLevel1: "Minas Gerais",
+      ibgeMunicipalityCode: null,
+    });
+    const result = ufSeries([exact, named, noUf, abroad]);
+    expect(result.buckets).toEqual([{ key: "MG", count: 2 }]);
+    expect(result.excluded).toEqual([
+      { reason: "missingUf", count: 1 },
+      { reason: "outsideBrazil", count: 1 },
+    ]);
+    expect(result.total).toBe(4);
+    expect(result.denominator).toBe(2);
+    expect(result.unknownCount).toBe(2);
+    expectInvariant(result);
+  });
+});
+
+describe("other series invariants", () => {
+  it("holds denominator + unknownCount === total for city and hynek", () => {
+    const missingCity = metricsCase({
+      slug: "no-city",
+      adminLevel2: null,
+      ibgeMunicipalityCode: null,
+      placeName: null,
+    });
+    const missingHynek = metricsCase({ slug: "no-hynek", hynekScale: null });
+    expectInvariant(citySeries([exact, missingCity]));
+    expectInvariant(hynekSeries([exact, missingHynek]));
+    expect(citySeries([exact, missingCity]).excluded).toEqual([
+      { reason: "missingCity", count: 1 },
+    ]);
+    expect(hynekSeries([exact, missingHynek]).excluded).toEqual([
+      { reason: "missingHynek", count: 1 },
+    ]);
+  });
+});

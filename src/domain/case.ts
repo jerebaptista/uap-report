@@ -161,10 +161,12 @@ export const metricsCaseSchema = z
     datePrecision: datePrecisionSchema,
     countryCode: z.string().regex(/^[A-Z]{2}$/),
     adminLevel1: z.string().trim().min(1).nullable(),
+    adminLevel2: z.string().trim().min(1).nullable(),
     ibgeMunicipalityCode: z
       .string()
       .regex(/^\d{7}$/)
       .nullable(),
+    placeName: z.string().trim().min(1).nullable(),
     locationPrecision: locationPrecisionSchema,
     coordinates: coordinatesSchema.nullable(),
     hynekScale: hynekScaleSchema.nullable(),

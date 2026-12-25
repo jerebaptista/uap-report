@@ -1,4 +1,6 @@
 import { ChartCard } from "@/components/chart-card";
+import { HistoricalSeries } from "@/components/historical-series";
+import { MetricsFilters } from "@/components/metrics-filters";
 import { PageShell } from "@/components/page-shell";
 import { RetryMetricsButton } from "@/components/retry-metrics-button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +22,9 @@ import {
 import { loadMetricsCases } from "@/db/metrics-cases";
 import type { MetricsCaseFailure } from "@/domain";
 import { getRequestDictionary } from "@/i18n/server";
+import { aggregateByYearOrDecade, type HistoryGrain } from "@/metrics/aggregate";
+import { applyMetricsFilters, ORIGIN_DIMENSIONS } from "@/metrics/filter";
+import { parseMetricsSearch } from "@/metrics/url";
 
 function fill(template: string, values: Record<string, string>) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
@@ -34,17 +39,24 @@ function excludedCaseCount(failures: MetricsCaseFailure[]) {
   ).size;
 }
 
-export async function MetricsPage() {
+export async function MetricsPage({
+  searchParams = {},
+}: {
+  searchParams?: { [key: string]: string | string[] | undefined };
+} = {}) {
   const { dictionary } = await getRequestDictionary();
   const page = dictionary.pages.home;
   const copy = dictionary.metrics;
+  const parsed = parseMetricsSearch(searchParams);
 
   let casesCount = 0;
+  let cases: Awaited<ReturnType<typeof loadMetricsCases>>["cases"] = [];
   let failures: MetricsCaseFailure[] = [];
   let readFailed = false;
 
   try {
     const result = await loadMetricsCases();
+    cases = result.cases;
     casesCount = result.cases.length;
     failures = result.failures;
   } catch {
@@ -52,6 +64,15 @@ export async function MetricsPage() {
   }
 
   const excludedCount = excludedCaseCount(failures);
+  const filtered = applyMetricsFilters(cases, parsed.filters);
+  const grain: HistoryGrain = parsed.view.series === "decade" ? "decade" : "year";
+  const originCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension:
+      grain === "decade"
+        ? ORIGIN_DIMENSIONS.decadeSeries
+        : ORIGIN_DIMENSIONS.yearSeries,
+  });
+  const history = aggregateByYearOrDecade(originCases, grain);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -85,6 +106,22 @@ export async function MetricsPage() {
               <Badge variant="secondary">{casesCount}</Badge>
             </CardContent>
           </Card>
+
+          {casesCount > 0 ? (
+            <>
+              <MetricsFilters
+                cases={cases}
+                filters={parsed.filters}
+                view={parsed.view}
+              />
+              <p className="text-sm text-muted-foreground">
+                {fill(copy.resultCount, {
+                  visible: String(filtered.length),
+                  total: String(casesCount),
+                })}
+              </p>
+            </>
+          ) : null}
 
           <section
             aria-label={copy.gridLabel}
@@ -134,6 +171,14 @@ export async function MetricsPage() {
                 </Table>
               }
             />
+            {casesCount > 0 ? (
+              <HistoricalSeries
+                grain={grain}
+                result={history}
+                filters={parsed.filters}
+                view={parsed.view}
+              />
+            ) : null}
           </section>
         </div>
       )}

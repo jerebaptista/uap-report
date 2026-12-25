@@ -130,8 +130,8 @@ describe.each(locales)("route shells in %s", (locale) => {
 });
 
 describe("analytics redirect", () => {
-  it("redirects /analytics to /", () => {
-    AnalyticsPage();
+  it("redirects /analytics to /", async () => {
+    await AnalyticsPage({ searchParams: Promise.resolve({}) });
 
     expect(redirect).toHaveBeenCalledWith("/");
   });
