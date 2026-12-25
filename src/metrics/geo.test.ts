@@ -74,16 +74,26 @@ describe("casePins", () => {
 });
 
 describe("ufMapResult", () => {
-  it("lists the three exclusion buckets without dropping a counted case", () => {
-    const result = ufMapResult([minas, noUf, abroad, noPin]);
-    expect(result.total).toBe(4);
-    expect(result.denominator + result.unknownCount).toBe(4);
-    expect(result.excluded.map((group) => group.reason).sort()).toEqual([
-      "missingCoordinates",
-      "missingUf",
-      "outsideBrazil",
+  it("keeps choropleth and pin exclusions separate", () => {
+    const withPinNoUf = metricsCase({
+      slug: "open-sea",
+      adminLevel1: null,
+      adminLevel2: null,
+      ibgeMunicipalityCode: null,
+      placeName: null,
+      locationPrecision: "UNKNOWN",
+    });
+    const result = ufMapResult([minas, noUf, abroad, noPin, withPinNoUf]);
+    expect(result.total).toBe(5);
+    expect(result.denominator + result.unknownCount).toBe(5);
+    expect(result.excluded).toEqual([
+      { reason: "missingUf", count: 2 },
+      { reason: "outsideBrazil", count: 1 },
     ]);
-    expect(result.pins).toHaveLength(2);
+    expect(result.pinExcluded).toEqual([{ reason: "missingCoordinates", count: 2 }]);
+    expect(result.pins.map((pin) => pin.slug)).toEqual(["minas", "abroad", "open-sea"]);
+    expect(result.unknownCount).toBe(3);
+    expect(result.pinUnknownCount).toBe(2);
   });
 });
 

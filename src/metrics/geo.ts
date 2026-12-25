@@ -17,6 +17,7 @@ export type UfMapResult = {
   buckets: SeriesBucket[];
   pins: MapPin[];
   excluded: ExcludedGroup[];
+  pinExcluded: ExcludedGroup[];
   unknownCount: number;
   pinUnknownCount: number;
   total: number;
@@ -106,16 +107,11 @@ export function casePins(cases: readonly MetricsCase[]): {
 export function ufMapResult(cases: readonly MetricsCase[]): UfMapResult {
   const choropleth = ufChoropleth(cases);
   const pinResult = casePins(cases);
-  const excluded = [...choropleth.excluded];
-  for (const group of pinResult.excluded) {
-    if (!excluded.some((item) => item.reason === group.reason)) {
-      excluded.push(group);
-    }
-  }
   return {
     buckets: choropleth.buckets,
     pins: pinResult.pins,
-    excluded,
+    excluded: choropleth.excluded,
+    pinExcluded: pinResult.excluded,
     unknownCount: choropleth.unknownCount,
     pinUnknownCount: pinResult.unknownCount,
     total: choropleth.total,

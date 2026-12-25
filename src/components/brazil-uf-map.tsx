@@ -125,20 +125,41 @@ function fillColor(theme: MapTheme, geo: GeoView) {
   ];
 }
 
+function pinsFromClick(
+  map: MapLibreMap,
+  event: MapLayerMouseEvent,
+  known: readonly MapPin[],
+): MapPin[] {
+  const rendered = map.queryRenderedFeatures(event.point, { layers: [PIN_LAYER] });
+  const features = rendered.length > 0 ? rendered : (event.features ?? []);
+  const lookup = new Map(known.map((pin) => [pin.slug, pin]));
+  const seen = new Set<string>();
+  const pins: MapPin[] = [];
+  for (const feature of features) {
+    const slug = feature.properties?.slug;
+    if (typeof slug !== "string" || slug === "" || seen.has(slug)) continue;
+    const pin = lookup.get(slug);
+    if (!pin) continue;
+    seen.add(slug);
+    pins.push(pin);
+  }
+  return pins;
+}
+
 export function BrazilUfMap({
   buckets,
   pins,
   geo,
   selectedUfs,
   onSelectUf,
-  onOpenCase,
+  onOpenPins,
 }: {
   buckets: SeriesBucket[];
   pins: MapPin[];
   geo: GeoView;
   selectedUfs: readonly string[];
   onSelectUf: (uf: string) => void;
-  onOpenCase: (slug: string) => void;
+  onOpenPins: (pins: MapPin[]) => void;
 }) {
   const { dictionary } = useI18n();
   const { resolvedTheme } = useTheme();
@@ -147,6 +168,8 @@ export function BrazilUfMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const geojsonRef = useRef<FeatureCollection | null>(null);
+  const appliedTheme = useRef<MapTheme>(theme);
+  const paintRef = useRef<() => void>(() => {});
   const latest = useRef({
     buckets,
     pins,
@@ -154,7 +177,7 @@ export function BrazilUfMap({
     selectedUfs,
     theme,
     onSelectUf,
-    onOpenCase,
+    onOpenPins,
   });
 
   useEffect(() => {
@@ -165,7 +188,7 @@ export function BrazilUfMap({
       selectedUfs,
       theme,
       onSelectUf,
-      onOpenCase,
+      onOpenPins,
     };
   });
 
@@ -186,6 +209,7 @@ export function BrazilUfMap({
       if (cancelled) return;
       geojsonRef.current = geojson;
       const initial = latest.current;
+      appliedTheme.current = initial.theme;
       const created = new MapConstructor({
         container,
         style: blankStyle(initial.theme),
@@ -197,10 +221,22 @@ export function BrazilUfMap({
       mapRef.current = created;
       created.addControl(new NavigationControl({ showCompass: false }), "top-right");
 
+      let waitingForStyle = false;
       const paint = () => {
         const current = latest.current;
         const sourceGeojson = geojsonRef.current;
         if (!sourceGeojson) return;
+        if (!created.isStyleLoaded()) {
+          if (waitingForStyle) return;
+          waitingForStyle = true;
+          const retry = () => {
+            waitingForStyle = false;
+            paint();
+          };
+          created.once("style.load", retry);
+          created.once("idle", retry);
+          return;
+        }
         const colors = COLORS[current.theme];
         if (!created.getSource(UF_SOURCE)) {
           created.addSource(UF_SOURCE, {
@@ -272,18 +308,18 @@ export function BrazilUfMap({
         created.setPaintProperty("background", "background-color", colors.background);
       };
 
+      paintRef.current = paint;
       created.on("style.load", paint);
 
       created.on("click", UF_FILL, (event: MapLayerMouseEvent) => {
-        if (latest.current.geo !== "uf") return;
         const pinHits = created.queryRenderedFeatures(event.point, { layers: [PIN_LAYER] });
         if (pinHits.length > 0) return;
         const uf = event.features?.[0]?.properties?.uf;
         if (typeof uf === "string" && uf !== "") latest.current.onSelectUf(uf);
       });
       created.on("click", PIN_LAYER, (event: MapLayerMouseEvent) => {
-        const slug = event.features?.[0]?.properties?.slug;
-        if (typeof slug === "string" && slug !== "") latest.current.onOpenCase(slug);
+        const clicked = pinsFromClick(created, event, latest.current.pins);
+        if (clicked.length > 0) latest.current.onOpenPins(clicked);
       });
       for (const layer of [UF_FILL, PIN_LAYER]) {
         created.on("mouseenter", layer, () => {
@@ -293,38 +329,32 @@ export function BrazilUfMap({
           created.getCanvas().style.cursor = "";
         });
       }
+
+      if (latest.current.theme !== appliedTheme.current) {
+        appliedTheme.current = latest.current.theme;
+        created.setStyle(blankStyle(latest.current.theme));
+      } else {
+        paint();
+      }
     });
 
     return () => {
       cancelled = true;
       mapRef.current = null;
+      paintRef.current = () => {};
       map?.remove();
     };
   }, []);
 
   useEffect(() => {
     const map = mapRef.current;
-    const geojson = geojsonRef.current;
-    if (!map || !geojson || !map.isStyleLoaded()) return;
+    if (!map || appliedTheme.current === theme) return;
+    appliedTheme.current = theme;
     map.setStyle(blankStyle(theme));
   }, [theme]);
 
   useEffect(() => {
-    const map = mapRef.current;
-    const geojson = geojsonRef.current;
-    if (!map || !geojson || !map.isStyleLoaded()) return;
-    const ufSource = map.getSource(UF_SOURCE) as GeoJSONSource | undefined;
-    const pinSource = map.getSource(PIN_SOURCE) as GeoJSONSource | undefined;
-    ufSource?.setData(ufCollection(geojson, buckets));
-    pinSource?.setData(pinCollection(pins));
-    map.setPaintProperty(UF_FILL, "fill-color", fillColor(theme, geo) as never);
-    map.setLayoutProperty(PIN_LAYER, "visibility", "visible");
-    map.setPaintProperty(UF_LINE, "line-width", [
-      "case",
-      ["in", ["get", "uf"], ["literal", [...selectedUfs]]],
-      2.5,
-      0.8,
-    ]);
+    paintRef.current();
   }, [buckets, pins, geo, selectedUfs, theme]);
 
   return (
