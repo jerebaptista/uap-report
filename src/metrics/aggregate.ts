@@ -20,7 +20,9 @@ export type ExclusionReason =
   | "missingPeriod"
   | "missingHour"
   | "missingEffect"
-  | "missingEnvironment";
+  | "missingEnvironment"
+  | "missingObjects"
+  | "missingBeings";
 
 export type ExcludedGroup = {
   reason: ExclusionReason;
@@ -853,4 +855,64 @@ export function environmentHynekGrid(
       count: counts.get(`${environment}\t${hynek}`) ?? 0,
     })),
   }));
+}
+
+export type ObjectBeingCounts = {
+  objectCount: number;
+  beingCount: number;
+};
+
+export const OBJECT_COUNT_ORDER = ["single", "multiple"] as const;
+
+export function objectCountSeries(
+  records: readonly ObjectBeingCounts[],
+): SeriesResult {
+  let single = 0;
+  let multiple = 0;
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of records) {
+    if (record.objectCount < 1) {
+      reasons.push("missingObjects");
+      continue;
+    }
+    reasons.push(null);
+    if (record.objectCount === 1) single += 1;
+    else multiple += 1;
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = records.length;
+  return {
+    buckets: [
+      { key: "single", count: single },
+      { key: "multiple", count: multiple },
+    ],
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
+}
+
+export function beingsSeries(
+  records: readonly ObjectBeingCounts[],
+): SeriesResult {
+  let withBeings = 0;
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of records) {
+    if (record.beingCount < 1) {
+      reasons.push("missingBeings");
+      continue;
+    }
+    reasons.push(null);
+    withBeings += 1;
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = records.length;
+  return {
+    buckets: [{ key: "withBeings", count: withBeings }],
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
 }

@@ -25,6 +25,10 @@ vi.mock("@/db/metrics-cases", () => ({
   loadMetricsCases: () => loadMetricsCases(),
 }));
 
+vi.mock("@/db/metrics-children", () => ({
+  loadMetricsChildren: async () => [],
+}));
+
 vi.mock("@/db/wiki-cases", () => ({
   loadWikiList: () => loadWikiList(),
 }));

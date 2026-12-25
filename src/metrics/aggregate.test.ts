@@ -34,6 +34,8 @@ import {
   yearMonthGrid,
   yearMonthMatrix,
   yearSeries,
+  beingsSeries,
+  objectCountSeries,
 } from "./aggregate";
 import { metricsCase } from "./test-fixture";
 
@@ -1096,6 +1098,58 @@ describe("aggregateHourOfDay", () => {
     ]);
     expect(result.denominator).toBe(5);
     expect(result.unknownCount).toBe(0);
+    expectInvariant(result);
+  });
+});
+
+describe("objectCountSeries", () => {
+  it("splits single and multiple objects and treats zero child rows as missing", () => {
+    const result = objectCountSeries([
+      { objectCount: 1, beingCount: 0 },
+      { objectCount: 2, beingCount: 0 },
+      { objectCount: 0, beingCount: 0 },
+      { objectCount: 0, beingCount: 0 },
+    ]);
+
+    expect(result.buckets).toEqual([
+      { key: "single", count: 1 },
+      { key: "multiple", count: 1 },
+    ]);
+    expect(result.denominator).toBe(2);
+    expect(result.unknownCount).toBe(2);
+    expect(result.total).toBe(4);
+    expect(result.excluded).toEqual([{ reason: "missingObjects", count: 2 }]);
+    expectInvariant(result);
+  });
+
+  it("never counts a case without object rows as zero objects", () => {
+    const result = objectCountSeries([{ objectCount: 0, beingCount: 0 }]);
+
+    expect(result.buckets).toEqual([
+      { key: "single", count: 0 },
+      { key: "multiple", count: 0 },
+    ]);
+    expect(result.denominator).toBe(0);
+    expect(result.unknownCount).toBe(1);
+    expect(result.excluded).toEqual([{ reason: "missingObjects", count: 1 }]);
+    expectInvariant(result);
+  });
+});
+
+describe("beingsSeries", () => {
+  it("counts cases with beings and treats missing child rows as unregistered", () => {
+    const result = beingsSeries([
+      { objectCount: 1, beingCount: 2 },
+      { objectCount: 0, beingCount: 0 },
+      { objectCount: 0, beingCount: 0 },
+    ]);
+
+    expect(result.buckets).toEqual([{ key: "withBeings", count: 1 }]);
+    expect(result.denominator).toBe(1);
+    expect(result.unknownCount).toBe(2);
+    expect(result.total).toBe(3);
+    expect(result.excluded).toEqual([{ reason: "missingBeings", count: 2 }]);
+    expect(shareOfDenominator(1, result.total)).toBeCloseTo(33.333, 2);
     expectInvariant(result);
   });
 });
