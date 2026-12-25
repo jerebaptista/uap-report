@@ -38,6 +38,8 @@ export const ORIGIN_DIMENSIONS = {
   hynekMatrix: ["hynek", "vallee"] as const,
   effectSeries: ["effect"] as const,
   effectMatrix: ["effect", "hynek"] as const,
+  environmentSeries: ["environment"] as const,
+  environmentMatrix: ["environment", "hynek"] as const,
   documentaryBacking: ["decade"] as const,
   periodSeries: ["period"] as const,
   hourSeries: ["hour"] as const,

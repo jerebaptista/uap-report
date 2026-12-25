@@ -17,6 +17,10 @@ import {
   effectHynekGrid,
   effectHynekMatrix,
   effectSeries,
+  ENVIRONMENT_ORDER,
+  environmentHynekGrid,
+  environmentHynekMatrix,
+  environmentSeries,
   hynekSeries,
   hynekValleeGrid,
   hynekValleeMatrix,
@@ -774,6 +778,145 @@ describe("effectHynekMatrix", () => {
     expect(matrix.cells).toEqual([
       { row: "GROUND_MARKS", column: "CE_II", count: 1 },
     ]);
+    expect(matrix.denominator).toBe(1);
+    expectInvariant(matrix);
+  });
+});
+
+describe("environmentSeries", () => {
+  it("fills the eight environment bars and treats an empty list as missing", () => {
+    const withTags = metricsCase({
+      slug: "rural-urban",
+      environmentTags: ["RURAL", "URBAN"],
+    });
+    const empty = metricsCase({ slug: "empty", environmentTags: [] });
+    const result = environmentSeries([withTags, empty]);
+
+    expect(result.buckets.map((bucket) => bucket.key)).toEqual([
+      ...ENVIRONMENT_ORDER,
+    ]);
+    expect(result.buckets.find((bucket) => bucket.key === "RURAL")?.count).toBe(
+      1,
+    );
+    expect(result.buckets.find((bucket) => bucket.key === "URBAN")?.count).toBe(
+      1,
+    );
+    expect(
+      result.buckets.find((bucket) => bucket.key === "AERIAL")?.count,
+    ).toBe(0);
+    expect(result.denominator).toBe(1);
+    expect(result.unknownCount).toBe(1);
+    expect(result.excluded).toEqual([
+      { reason: "missingEnvironment", count: 1 },
+    ]);
+    expect(
+      result.buckets.reduce((sum, bucket) => sum + bucket.count, 0),
+    ).toBeGreaterThan(result.denominator);
+    expect(shareOfDenominator(1, result.denominator)).toBe(100);
+    expectInvariant(result);
+  });
+
+  it("counts each environment once per case and ignores values outside the enum", () => {
+    const result = environmentSeries([
+      metricsCase({
+        slug: "multi",
+        environmentTags: ["HIGHWAY", "MILITARY_FACILITY"],
+      }),
+      metricsCase({
+        slug: "coastal",
+        environmentTags: ["COASTAL"],
+      }),
+      metricsCase({
+        slug: "invalid-only",
+        environmentTags: ["RIVERINE" as never],
+      }),
+    ]);
+    expect(result.denominator).toBe(2);
+    expect(
+      result.buckets.find((bucket) => bucket.key === "HIGHWAY")?.count,
+    ).toBe(1);
+    expect(
+      result.buckets.find((bucket) => bucket.key === "MILITARY_FACILITY")
+        ?.count,
+    ).toBe(1);
+    expect(
+      result.buckets.find((bucket) => bucket.key === "COASTAL")?.count,
+    ).toBe(1);
+    expect(result.buckets.some((bucket) => bucket.key === "RIVERINE")).toBe(
+      false,
+    );
+    expect(result.excluded).toEqual([
+      { reason: "missingEnvironment", count: 1 },
+    ]);
+    expectInvariant(result);
+  });
+
+  it("counts a duplicated environment once per case", () => {
+    const result = environmentSeries([
+      metricsCase({
+        slug: "duplicate",
+        environmentTags: ["RURAL", "RURAL"],
+      }),
+    ]);
+    expect(result.denominator).toBe(1);
+    expect(result.buckets.find((bucket) => bucket.key === "RURAL")?.count).toBe(
+      1,
+    );
+    expectInvariant(result);
+  });
+});
+
+describe("environmentHynekMatrix", () => {
+  it("crosses each environment with Hynek and excludes empty tags before missing Hynek", () => {
+    const crossed = metricsCase({
+      slug: "crossed",
+      hynekScale: "CE_II",
+      environmentTags: ["RURAL", "HIGHWAY"],
+    });
+    const emptyTags = metricsCase({
+      slug: "empty-tags",
+      hynekScale: "NL",
+      environmentTags: [],
+    });
+    const missingHynek = metricsCase({
+      slug: "no-hynek",
+      hynekScale: null,
+      environmentTags: ["URBAN"],
+    });
+    const matrix = environmentHynekMatrix([crossed, emptyTags, missingHynek]);
+
+    expect(matrix.cells).toEqual([
+      { row: "HIGHWAY", column: "CE_II", count: 1 },
+      { row: "RURAL", column: "CE_II", count: 1 },
+    ]);
+    expect(matrix.denominator).toBe(1);
+    expect(matrix.unknownCount).toBe(2);
+    expect(matrix.excluded).toEqual(
+      expect.arrayContaining([
+        { reason: "missingEnvironment", count: 1 },
+        { reason: "missingHynek", count: 1 },
+      ]),
+    );
+    expectInvariant(matrix);
+
+    const grid = environmentHynekGrid(matrix);
+    expect(grid.map((row) => row.environment)).toEqual([...ENVIRONMENT_ORDER]);
+    expect(
+      grid
+        .find((row) => row.environment === "RURAL")
+        ?.cells.find((cell) => cell.hynek === "CE_II")?.count,
+    ).toBe(1);
+  });
+
+  it("counts a duplicated environment once in a matrix cell", () => {
+    const matrix = environmentHynekMatrix([
+      metricsCase({
+        slug: "duplicate-cell",
+        hynekScale: "CE_II",
+        environmentTags: ["RURAL", "RURAL"],
+      }),
+    ]);
+    expect(matrix.cells).toEqual([{ row: "RURAL", column: "CE_II", count: 1 }]);
     expect(matrix.denominator).toBe(1);
     expectInvariant(matrix);
   });
