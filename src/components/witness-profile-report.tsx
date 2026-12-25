@@ -80,7 +80,7 @@ function ProfileCard({
     ...bucket,
     label: labelOf(bucket.key),
   }));
-  const empty = result.denominator === 0;
+  const empty = result.total === 0;
 
   return (
     <ChartCard

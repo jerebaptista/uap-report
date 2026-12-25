@@ -110,6 +110,60 @@ describe("WitnessProfileReport", () => {
     expect(screen.getAllByText(copy.witnessProfileEmpty).length).toBe(3);
   });
 
+  it("keeps recorded witnesses visible when every row is missing a field", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    const missing: WitnessProfileRecord[] = [
+      {
+        sex: "UNKNOWN",
+        personSex: "UNKNOWN",
+        ageYears: null,
+        ageBracket: null,
+        occupation: null,
+        redactedAt: null,
+        personRedactedAt: null,
+      },
+      {
+        sex: "MALE",
+        personSex: "MALE",
+        ageYears: null,
+        ageBracket: null,
+        occupation: null,
+        redactedAt: new Date("2020-01-01T00:00:00.000Z"),
+        personRedactedAt: null,
+      },
+    ];
+    renderReport(missing, defaultLocale, {
+      witnesses: 2,
+      cases: 1,
+      total: 2,
+    });
+
+    expect(screen.queryByText(copy.witnessProfileEmpty)).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText(
+        copy.witnessProfileCoverage
+          .replace("{witnesses}", "2")
+          .replace("{cases}", "1")
+          .replace("{total}", "2"),
+      ).length,
+    ).toBe(3);
+
+    const tableToggles = screen.getAllByRole("radio", { name: copy.tableView });
+    await user.click(tableToggles[1]!);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        copy.witnessProfileExcluded
+          .replace("{count}", "2")
+          .replace(
+            "{reasons}",
+            `${copy.witnessProfileReasons.missingAge} 1, ${copy.witnessProfileReasons.redactedWitness} 1`,
+          ),
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("renders only aggregated buckets and never a witness name or slug", async () => {
     const user = userEvent.setup();
     const copy = getDictionary(defaultLocale).metrics;
