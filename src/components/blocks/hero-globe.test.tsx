@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import {
   hasReducedMotionListener,
   prefersReducedMotion,
@@ -141,7 +141,7 @@ describe("HeroGlobe with prefers-reduced-motion", () => {
     forceInView.current = false;
   });
 
-  it("renders the hero and jumps NumberTicker to the final counts", async () => {
+  it("renders the hero and jumps NumberTicker to the final counts", () => {
     const { container } = renderHero(defaultLocale);
     const copy = getDictionary(defaultLocale).metrics;
 
@@ -153,13 +153,12 @@ describe("HeroGlobe with prefers-reduced-motion", () => {
     ).toBeInTheDocument();
     expect(container.querySelectorAll("[data-slot='blur-fade']")).toHaveLength(2);
 
-    await waitFor(() => {
-      const tickers = container.querySelectorAll(
-        "[data-slot='number-ticker'] span[aria-hidden]",
-      );
-      expect(tickers).toHaveLength(2);
-      expect(tickers[0]).toHaveTextContent("2");
-      expect(tickers[1]).toHaveTextContent("1");
-    });
+    // Assert immediately: a count-up would still show 0 right after render.
+    const tickers = container.querySelectorAll(
+      "[data-slot='number-ticker'] span[aria-hidden]",
+    );
+    expect(tickers).toHaveLength(2);
+    expect(tickers[0]).toHaveTextContent("2");
+    expect(tickers[1]).toHaveTextContent("1");
   });
 });
