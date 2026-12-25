@@ -6,8 +6,8 @@ export const ptBR = {
   },
   navigation: {
     label: "Navegação principal",
-    home: "Mapa",
-    cases: "Casos",
+    home: "Métricas",
+    cases: "Wiki",
     people: "Pessoas",
     analytics: "Análises",
     about: "Sobre",
@@ -109,14 +109,30 @@ export const ptBR = {
     locationPrecision: "Precisão do local",
     clear: "Limpar busca e filtros",
   },
+  metrics: {
+    coverageLabel: "Casos na base",
+    coverage: "{count} casos lidos, sem filtro de status.",
+    emptyTitle: "Nenhum caso para mostrar",
+    emptyDescription:
+      "Quando a base estiver disponível, a contagem aparece aqui.",
+    errorTitle: "Não foi possível ler os casos",
+    errorDescription:
+      "A leitura da base falhou. Tente de novo em instantes.",
+    retry: "Tentar de novo",
+    failuresTitle: "Casos fora da métrica",
+    failuresDescription:
+      "Estes registros falharam na validação e não entram na contagem.",
+    failureItem: "{caseCode}: {field}",
+    unknownCaseCode: "sem código",
+  },
   pages: {
     home: {
-      title: "Mapa de casos",
+      title: "Métricas",
       description:
-        "Explore os casos registrados no mapa, com localização, data e fontes de cada relato.",
+        "Números de todos os casos da base, sem filtro de status.",
     },
     cases: {
-      title: "Casos",
+      title: "Wiki",
       description:
         "Lista completa de casos, com filtros por período, região e tipo de ocorrência.",
     },

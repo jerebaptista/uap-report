@@ -53,11 +53,11 @@ describe("SiteHeader", () => {
     pathname = "/cases";
     renderWithProviders(<SiteHeader />, "pt-BR");
 
-    expect(screen.getByRole("link", { name: "Casos" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Wiki" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Mapa" })).not.toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Métricas" })).not.toHaveAttribute(
       "aria-current",
     );
   });

@@ -10,15 +10,10 @@ import type { PageKey } from "@/lib/page-metadata";
 import { renderWithProviders } from "@/test-utils";
 
 let currentLocale: Locale = defaultLocale;
+const loadMetricsCases = vi.fn();
 
-vi.mock("@/db/map-points", () => ({ loadMapPoints: async () => [] }));
-vi.mock("maplibre-gl", () => ({
-  Map: class {
-    on() {}
-    addControl() {}
-    remove() {}
-  },
-  NavigationControl: class {},
+vi.mock("@/db/metrics-cases", () => ({
+  loadMetricsCases: () => loadMetricsCases(),
 }));
 
 vi.mock("@/i18n/server", () => ({
@@ -28,11 +23,13 @@ vi.mock("@/i18n/server", () => ({
   }),
 }));
 
-const sectionKeys: PageKey[] = ["cases", "people", "analytics"];
+const sectionKeys: PageKey[] = ["cases", "people"];
 const institutionalKeys = ["about", "privacy"] as const;
 
 beforeEach(() => {
   currentLocale = defaultLocale;
+  loadMetricsCases.mockReset();
+  loadMetricsCases.mockResolvedValue({ cases: [], failures: [] });
 });
 
 afterEach(() => vi.unstubAllEnvs());
@@ -42,17 +39,18 @@ describe.each(locales)("route shells in %s", (locale) => {
     currentLocale = locale;
   });
 
-  it("renders the home map with its empty state when there are no cases", async () => {
+  it("renders the metrics landing page with its empty state", async () => {
     renderWithProviders(await HomePage(), locale);
-    const page = getDictionary(locale).pages.home;
+    const dictionary = getDictionary(locale);
 
     expect(
-      screen.getByRole("heading", { level: 1, name: page.title }),
+      screen.getByRole("heading", {
+        level: 1,
+        name: dictionary.pages.home.title,
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByText(page.description)).toBeInTheDocument();
-    const { map } = getDictionary(locale);
-    expect(screen.getByRole("region", { name: map.label })).toBeInTheDocument();
-    expect(screen.getByText(map.empty.title)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.pages.home.description)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.emptyTitle)).toBeInTheDocument();
   });
 
   it.each(sectionKeys)("renders the %s shell with translated copy", async (key) => {
