@@ -261,11 +261,25 @@ export function hynekSeries(cases: readonly MetricsCase[]): SeriesResult {
   );
 }
 
+const YEAR_MONTH_COLUMNS = Array.from({ length: 12 }, (_, index) => pad(index + 1));
+
+function yearMonthReason(record: MetricsCase): ExclusionReason | null {
+  if (record.datePrecision === "APPROXIMATE") return "approximate";
+  if (!Number.isInteger(record.occurredYear)) return "missingYear";
+  if (
+    (record.datePrecision === "EXACT" || record.datePrecision === "MONTH") &&
+    hasValidMonth(record)
+  ) {
+    return null;
+  }
+  return "missingMonth";
+}
+
 export function yearMonthMatrix(cases: readonly MetricsCase[]): MatrixResult {
   const counts = new Map<string, number>();
   const reasons: Array<ExclusionReason | null> = [];
   for (const record of cases) {
-    const reason = monthReason(record) ?? yearReason(record);
+    const reason = yearMonthReason(record);
     reasons.push(reason);
     if (reason !== null || record.occurredMonth === null) continue;
     const key = `${record.occurredYear}\t${pad(record.occurredMonth)}`;
@@ -285,6 +299,43 @@ export function yearMonthMatrix(cases: readonly MetricsCase[]): MatrixResult {
     total,
     denominator: total - unknownCount,
   };
+}
+
+export type YearMonthGridCell = {
+  month: string;
+  count: number;
+};
+
+export type YearMonthGridRow = {
+  year: string;
+  cells: YearMonthGridCell[];
+};
+
+export function yearMonthGrid(result: MatrixResult): YearMonthGridRow[] {
+  if (result.cells.length === 0) return [];
+  const years = result.cells.map((cell) => Number(cell.row));
+  const min = Math.min(...years);
+  const max = Math.max(...years);
+  const counts = new Map(
+    result.cells.map((cell) => [`${cell.row}\t${cell.column}`, cell.count]),
+  );
+  const rows: YearMonthGridRow[] = [];
+  for (let year = min; year <= max; year += 1) {
+    const row = String(year);
+    rows.push({
+      year: row,
+      cells: YEAR_MONTH_COLUMNS.map((month) => ({
+        month,
+        count: counts.get(`${row}\t${month}`) ?? 0,
+      })),
+    });
+  }
+  return rows;
+}
+
+export function meshLevel(count: number, maxCount: number): 0 | 1 | 2 | 3 | 4 {
+  if (count <= 0 || maxCount <= 0) return 0;
+  return Math.min(4, Math.max(1, Math.ceil((count / maxCount) * 4))) as 1 | 2 | 3 | 4;
 }
 
 export function hynekValleeMatrix(cases: readonly MetricsCase[]): MatrixResult {

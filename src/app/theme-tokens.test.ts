@@ -83,6 +83,13 @@ describe("pastel zen theme tokens", () => {
     }
   });
 
+  it("covers the five mesh levels in light and dark", () => {
+    for (let i = 0; i <= 4; i++) {
+      expect(light.has(`mesh-${i}`)).toBe(true);
+      expect(dark.has(`mesh-${i}`)).toBe(true);
+    }
+  });
+
   it.each([
     ["light", light],
     ["dark", dark],

@@ -90,6 +90,7 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     ).toBeGreaterThan(0);
     expect(screen.getByText(dictionary.metrics.historyTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.seasonalityTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.matrixTitle)).toBeInTheDocument();
   });
 
   it("shows the year series and the missing-year badge from the URL grain", async () => {
@@ -137,10 +138,58 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     const user = userEvent.setup();
 
     expect(screen.getByText(copy.seasonalityTitle)).toBeInTheDocument();
-    const tableToggles = screen.getAllByRole("radio", { name: copy.tableView });
-    await user.click(tableToggles[tableToggles.length - 1]);
+    const seasonalityCard = screen
+      .getByText(copy.seasonalityTitle)
+      .closest("[data-slot='card']");
+    expect(seasonalityCard).not.toBeNull();
+    await user.click(
+      seasonalityCard!.querySelector(
+        `[aria-label='${copy.tableView}']`,
+      ) as HTMLElement,
+    );
     expect(screen.getByRole("button", { name: copy.months["1"] })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: copy.months["6"] })).toBeInTheDocument();
+  });
+
+  it("keeps every year-month cell when ym is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "january",
+          occurredYear: 1996,
+          occurredMonth: 1,
+        }),
+        metricsCase({
+          slug: "june",
+          datePrecision: "MONTH",
+          occurredYear: 1960,
+          occurredMonth: 6,
+          occurredDay: null,
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ ym: "1996-01" });
+    const copy = getDictionary(locale).metrics;
+
+    expect(screen.getByText(copy.matrixTitle)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.matrixCell
+          .replace("{month}", copy.months["1"])
+          .replace("{year}", "1996")
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.matrixCell
+          .replace("{month}", copy.months["6"])
+          .replace("{year}", "1960")
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
   });
 
   it("shows the empty state when the reader returns no cases", async () => {
