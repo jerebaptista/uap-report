@@ -42,7 +42,7 @@ async function listArticleSlugs(): Promise<string[]> {
   const db = getServerDatabase();
   if (db === null) return [];
   const rows = await db.case.findMany({
-    where: { editorialArticles: { some: {} } },
+    where: { editorialArticles: { some: { editorialStatus: { not: "superseded" } } } },
     select: { slug: true },
     orderBy: { slug: "asc" },
   });
