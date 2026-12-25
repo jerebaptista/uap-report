@@ -11,6 +11,8 @@ export const BRAZIL_REGIONS = {
 export type BrazilRegion = keyof typeof BRAZIL_REGIONS;
 export type BrazilUf = (typeof BRAZIL_REGIONS)[BrazilRegion][number];
 
+export const BRAZIL_UFS: readonly BrazilUf[] = Object.values(BRAZIL_REGIONS).flat();
+
 const REGION_ALIASES: Record<string, BrazilRegion> = {
   norte: "norte",
   n: "norte",

@@ -13,6 +13,7 @@ export type ExclusionReason =
   | "approximate"
   | "missingUf"
   | "outsideBrazil"
+  | "missingCoordinates"
   | "missingCity"
   | "missingHynek"
   | "missingVallee";

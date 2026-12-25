@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MetricsLoading } from "@/components/metrics-loading";
 import { MetricsPage } from "@/components/metrics-page";
@@ -15,6 +15,30 @@ let currentLocale: Locale = defaultLocale;
 const loadMetricsCases = vi.fn<() => Promise<MetricsCaseList>>();
 const replace = vi.fn();
 const refresh = vi.fn();
+const push = vi.fn();
+
+vi.mock("maplibre-gl", () => {
+  class FakeMap {
+    addControl = vi.fn();
+    setStyle = vi.fn();
+    setPaintProperty = vi.fn();
+    setLayoutProperty = vi.fn();
+    getCanvas = () => document.createElement("canvas");
+    isStyleLoaded = () => true;
+    on() {}
+    addSource() {}
+    addLayer() {}
+    getSource() {
+      return { setData: vi.fn() };
+    }
+    queryRenderedFeatures() {
+      return [];
+    }
+    remove() {}
+  }
+  class NavigationControl {}
+  return { Map: FakeMap, NavigationControl };
+});
 
 vi.mock("@/db/metrics-cases", () => ({
   loadMetricsCases: () => loadMetricsCases(),
@@ -28,7 +52,7 @@ vi.mock("@/i18n/server", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace, refresh }),
+  useRouter: () => ({ replace, refresh, push }),
 }));
 
 beforeEach(() => {
@@ -36,6 +60,18 @@ beforeEach(() => {
   loadMetricsCases.mockReset();
   replace.mockReset();
   refresh.mockReset();
+  push.mockReset();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ type: "FeatureCollection", features: [] }),
+    })),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 async function renderMetricsPage(
@@ -92,6 +128,38 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByText(dictionary.metrics.seasonalityTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.matrixTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.dailyTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.mapTitle)).toBeInTheDocument();
+  });
+
+  it("keeps every UF on the origin map when uf is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({ slug: "minas", adminLevel1: "MG" }),
+        metricsCase({ slug: "paulo", adminLevel1: "SP" }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ uf: "MG" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+
+    expect(screen.getByText(copy.mapTitle)).toBeInTheDocument();
+    const mapCard = screen.getByText(copy.mapTitle).closest("[data-slot='card']");
+    expect(mapCard).not.toBeNull();
+    await user.click(
+      mapCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.mapUfLabel.replace("{uf}", "MG").replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.mapUfLabel.replace("{uf}", "SP").replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
   });
 
   it("shows the year series and the missing-year badge from the URL grain", async () => {
