@@ -93,7 +93,9 @@ export function HistoricalSeries({
       controls={
         <ToggleGroup
           type="single"
-          value={grain}
+          value={
+            view.series === "year" || view.series === "decade" ? view.series : ""
+          }
           onValueChange={(value) => {
             if (value === "year" || value === "decade") {
               go(filters, { ...view, series: value });
