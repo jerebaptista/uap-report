@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import type { MetricsCase } from "@/domain";
+import { physicalEffectSchema } from "@/domain";
 import { useI18n } from "@/i18n/provider";
 import { listFilterChips } from "@/metrics/chips";
 import {
@@ -201,6 +202,15 @@ export function MetricsFilters({
         .map(String),
     [cases],
   );
+  const effects = useMemo(
+    () =>
+      uniqueSorted(
+        cases.flatMap((record) => record.physicalEffects),
+      ).filter((value) =>
+        (physicalEffectSchema.options as readonly string[]).includes(value),
+      ),
+    [cases],
+  );
 
   function go(nextFilters: FilterState, nextView: ViewState = view) {
     router.replace(metricsHref(nextFilters, nextView), { scroll: false });
@@ -311,6 +321,16 @@ export function MetricsFilters({
             selected={filters.hour.map(String)}
             onToggle={(value) => onSelect("hour", value)}
           />
+          <FilterMenu
+            label={copy.effect}
+            options={effects}
+            selected={filters.effect}
+            optionLabel={(value) =>
+              copy.physicalEffects[value as keyof typeof copy.physicalEffects] ??
+              value
+            }
+            onToggle={(value) => onSelect("effect", value)}
+          />
         </div>
       </form>
 
@@ -360,9 +380,13 @@ export function MetricsFilters({
                       : chip.dimension === "period"
                         ? (copy.periods[chip.value as keyof typeof copy.periods] ??
                           chip.value)
-                        : chip.dimension === "city"
-                          ? cityChipLabel(cases, chip.value)
-                          : chip.value,
+                        : chip.dimension === "effect"
+                          ? (copy.physicalEffects[
+                              chip.value as keyof typeof copy.physicalEffects
+                            ] ?? chip.value)
+                          : chip.dimension === "city"
+                            ? cityChipLabel(cases, chip.value)
+                            : chip.value,
                   )}
               </button>
             </Badge>

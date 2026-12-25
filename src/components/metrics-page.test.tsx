@@ -624,7 +624,14 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
 
     expect(screen.getByText(copy.hynekMatrixTitle)).toBeInTheDocument();
     expect(
-      screen.getByText(copy.hynekMatrixExcludedSummary.replace("{count}", "1")),
+      screen.getByLabelText(
+        copy.hynekMatrixExcluded
+          .replace("{count}", "1")
+          .replace(
+            "{reasons}",
+            `${copy.hynekMatrixReasons.missingVallee} 1`,
+          ),
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {

@@ -16,7 +16,8 @@ export type ExclusionReason =
   | "missingCoordinates"
   | "missingCity"
   | "missingHynek"
-  | "missingVallee";
+  | "missingVallee"
+  | "missingEffect";
 
 export type ExcludedGroup = {
   reason: ExclusionReason;
@@ -568,4 +569,109 @@ export function documentaryBackingGrid(
     });
   }
   return rows;
+}
+
+export const PHYSICAL_EFFECT_ORDER = [
+  "VEHICLE_FAILURE",
+  "ELECTRICAL_FAILURE",
+  "RADIO_RADAR_INTERFERENCE",
+  "GROUND_MARKS",
+  "VEGETATION_CHANGE",
+  "ANIMAL_REACTION",
+  "PHYSIOLOGICAL_EFFECT",
+] as const;
+
+const PHYSICAL_EFFECT_SET = new Set<string>(PHYSICAL_EFFECT_ORDER);
+
+function uniquePhysicalEffects(record: MetricsCase): string[] {
+  return [...new Set(record.physicalEffects.filter((effect) => PHYSICAL_EFFECT_SET.has(effect)))];
+}
+
+export function effectSeries(cases: readonly MetricsCase[]): SeriesResult {
+  const counts = new Map<string, number>(
+    PHYSICAL_EFFECT_ORDER.map((key) => [key, 0]),
+  );
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of cases) {
+    const effects = uniquePhysicalEffects(record);
+    if (effects.length === 0) {
+      reasons.push("missingEffect");
+      continue;
+    }
+    reasons.push(null);
+    for (const effect of effects) {
+      counts.set(effect, (counts.get(effect) ?? 0) + 1);
+    }
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = cases.length;
+  return {
+    buckets: PHYSICAL_EFFECT_ORDER.map((key) => ({
+      key,
+      count: counts.get(key) ?? 0,
+    })),
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
+}
+
+export function effectHynekMatrix(cases: readonly MetricsCase[]): MatrixResult {
+  const counts = new Map<string, number>();
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of cases) {
+    const effects = uniquePhysicalEffects(record);
+    if (effects.length === 0) {
+      reasons.push("missingEffect");
+      continue;
+    }
+    if (record.hynekScale === null) {
+      reasons.push("missingHynek");
+      continue;
+    }
+    reasons.push(null);
+    for (const effect of effects) {
+      const key = `${effect}\t${record.hynekScale}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = cases.length;
+  return {
+    cells: [...counts.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, count]) => {
+        const [row, column] = key.split("\t");
+        return { row, column, count };
+      }),
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
+}
+
+export type EffectHynekGridCell = {
+  hynek: string;
+  count: number;
+};
+
+export type EffectHynekGridRow = {
+  effect: string;
+  cells: EffectHynekGridCell[];
+};
+
+export function effectHynekGrid(result: MatrixResult): EffectHynekGridRow[] {
+  const counts = new Map(
+    result.cells.map((cell) => [`${cell.row}\t${cell.column}`, cell.count]),
+  );
+  const columns = hynekKeys(result.cells.map((cell) => cell.column));
+  return PHYSICAL_EFFECT_ORDER.map((effect) => ({
+    effect,
+    cells: columns.map((hynek) => ({
+      hynek,
+      count: counts.get(`${effect}\t${hynek}`) ?? 0,
+    })),
+  }));
 }

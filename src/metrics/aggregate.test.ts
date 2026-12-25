@@ -11,10 +11,14 @@ import {
   LEAP_YEAR_MONTH_DAYS,
   documentaryBackingGrid,
   documentaryBackingMatrix,
+  effectHynekGrid,
+  effectHynekMatrix,
+  effectSeries,
   hynekSeries,
   hynekValleeGrid,
   hynekValleeMatrix,
   HYNEK_REPORT_SCALES,
+  PHYSICAL_EFFECT_ORDER,
   VALLEE_CLASS_ORDER,
   monthSeries,
   shareOfDenominator,
@@ -642,6 +646,133 @@ describe("hynekValleeMatrix", () => {
       { vallee: "FB", count: 0 },
       { vallee: "CE", count: 1 },
     ]);
+  });
+});
+
+describe("effectSeries", () => {
+  it("fills the seven physical-effect bars and treats an empty list as missing", () => {
+    const withEffects = metricsCase({
+      slug: "marks",
+      physicalEffects: ["GROUND_MARKS", "VEHICLE_FAILURE"],
+    });
+    const empty = metricsCase({ slug: "empty", physicalEffects: [] });
+    const result = effectSeries([withEffects, empty]);
+
+    expect(result.buckets.map((bucket) => bucket.key)).toEqual([
+      ...PHYSICAL_EFFECT_ORDER,
+    ]);
+    expect(result.buckets.find((bucket) => bucket.key === "GROUND_MARKS")?.count).toBe(
+      1,
+    );
+    expect(
+      result.buckets.find((bucket) => bucket.key === "VEHICLE_FAILURE")?.count,
+    ).toBe(1);
+    expect(
+      result.buckets.find((bucket) => bucket.key === "PHYSIOLOGICAL_EFFECT")?.count,
+    ).toBe(0);
+    expect(result.denominator).toBe(1);
+    expect(result.unknownCount).toBe(1);
+    expect(result.excluded).toEqual([{ reason: "missingEffect", count: 1 }]);
+    expect(
+      result.buckets.reduce((sum, bucket) => sum + bucket.count, 0),
+    ).toBeGreaterThan(result.denominator);
+    expect(shareOfDenominator(1, result.denominator)).toBe(100);
+    expectInvariant(result);
+  });
+
+  it("counts each effect once per case without inventing old taxonomy values", () => {
+    const result = effectSeries([
+      metricsCase({
+        slug: "multi",
+        physicalEffects: ["ANIMAL_REACTION", "PHYSIOLOGICAL_EFFECT"],
+      }),
+      metricsCase({
+        slug: "radio",
+        physicalEffects: ["RADIO_RADAR_INTERFERENCE"],
+      }),
+    ]);
+    expect(result.denominator).toBe(2);
+    expect(
+      result.buckets.find((bucket) => bucket.key === "ANIMAL_REACTION")?.count,
+    ).toBe(1);
+    expect(
+      result.buckets.find((bucket) => bucket.key === "RADIO_RADAR_INTERFERENCE")
+        ?.count,
+    ).toBe(1);
+    expect(result.buckets.some((bucket) => bucket.key === "burn")).toBe(false);
+    expect(result.buckets.some((bucket) => bucket.key === "paralysis")).toBe(false);
+  });
+
+  it("counts a duplicated effect once per case", () => {
+    const result = effectSeries([
+      metricsCase({
+        slug: "duplicate",
+        physicalEffects: ["GROUND_MARKS", "GROUND_MARKS"],
+      }),
+    ]);
+    expect(result.denominator).toBe(1);
+    expect(result.buckets.find((bucket) => bucket.key === "GROUND_MARKS")?.count).toBe(
+      1,
+    );
+    expectInvariant(result);
+  });
+});
+
+describe("effectHynekMatrix", () => {
+  it("crosses each effect with Hynek and excludes empty effects before missing Hynek", () => {
+    const crossed = metricsCase({
+      slug: "crossed",
+      hynekScale: "CE_II",
+      physicalEffects: ["GROUND_MARKS", "VEGETATION_CHANGE"],
+    });
+    const emptyEffects = metricsCase({
+      slug: "empty-effects",
+      hynekScale: "NL",
+      physicalEffects: [],
+    });
+    const missingHynek = metricsCase({
+      slug: "no-hynek",
+      hynekScale: null,
+      physicalEffects: ["ELECTRICAL_FAILURE"],
+    });
+    const matrix = effectHynekMatrix([crossed, emptyEffects, missingHynek]);
+
+    expect(matrix.cells).toEqual([
+      { row: "GROUND_MARKS", column: "CE_II", count: 1 },
+      { row: "VEGETATION_CHANGE", column: "CE_II", count: 1 },
+    ]);
+    expect(matrix.denominator).toBe(1);
+    expect(matrix.unknownCount).toBe(2);
+    expect(matrix.excluded).toEqual(
+      expect.arrayContaining([
+        { reason: "missingEffect", count: 1 },
+        { reason: "missingHynek", count: 1 },
+      ]),
+    );
+    expectInvariant(matrix);
+
+    const grid = effectHynekGrid(matrix);
+    expect(grid.map((row) => row.effect)).toEqual([...PHYSICAL_EFFECT_ORDER]);
+    expect(
+      grid.find((row) => row.effect === "GROUND_MARKS")?.cells.find(
+        (cell) => cell.hynek === "CE_II",
+      )?.count,
+    ).toBe(1);
+  });
+
+  it("counts a duplicated effect once in a matrix cell", () => {
+    const matrix = effectHynekMatrix([
+      metricsCase({
+        slug: "duplicate-cell",
+        hynekScale: "CE_II",
+        physicalEffects: ["GROUND_MARKS", "GROUND_MARKS"],
+      }),
+    ]);
+    expect(matrix.cells).toEqual([
+      { row: "GROUND_MARKS", column: "CE_II", count: 1 },
+    ]);
+    expect(matrix.denominator).toBe(1);
+    expectInvariant(matrix);
   });
 });
 
