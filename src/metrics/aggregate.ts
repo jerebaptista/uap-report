@@ -491,3 +491,81 @@ export function hynekValleeGrid(result: MatrixResult): HynekValleeGridRow[] {
     })),
   }));
 }
+
+export const DOCUMENTARY_COLUMNS = ["cases", "withSource", "withMedia"] as const;
+export type DocumentaryColumn = (typeof DOCUMENTARY_COLUMNS)[number];
+
+export type DocumentaryBackingGridRow = {
+  decade: string;
+  cases: number;
+  withSource: number;
+  withMedia: number;
+};
+
+export function documentaryBackingMatrix(
+  cases: readonly MetricsCase[],
+): MatrixResult {
+  const counts = new Map<string, number>();
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of cases) {
+    if (!Number.isInteger(record.occurredYear)) {
+      reasons.push("missingYear");
+      continue;
+    }
+    reasons.push(null);
+    const decade = String(Math.floor(record.occurredYear / 10) * 10);
+    const bump = (column: DocumentaryColumn, amount: number) => {
+      const key = `${decade}\t${column}`;
+      counts.set(key, (counts.get(key) ?? 0) + amount);
+    };
+    bump("cases", 1);
+    bump("withSource", record.sourceCount > 0 ? 1 : 0);
+    bump("withMedia", record.mediaCount > 0 ? 1 : 0);
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = cases.length;
+  return {
+    cells: [...counts.entries()]
+      .sort(([a], [b]) => {
+        const [decadeA, columnA] = a.split("\t") as [string, DocumentaryColumn];
+        const [decadeB, columnB] = b.split("\t") as [string, DocumentaryColumn];
+        const decadeOrder = Number(decadeA) - Number(decadeB);
+        if (decadeOrder !== 0) return decadeOrder;
+        return (
+          DOCUMENTARY_COLUMNS.indexOf(columnA) -
+          DOCUMENTARY_COLUMNS.indexOf(columnB)
+        );
+      })
+      .map(([key, count]) => {
+        const [row, column] = key.split("\t");
+        return { row, column, count };
+      }),
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
+}
+
+export function documentaryBackingGrid(
+  result: MatrixResult,
+): DocumentaryBackingGridRow[] {
+  if (result.cells.length === 0) return [];
+  const decades = result.cells.map((cell) => Number(cell.row));
+  const min = Math.min(...decades);
+  const max = Math.max(...decades);
+  const counts = new Map(
+    result.cells.map((cell) => [`${cell.row}\t${cell.column}`, cell.count]),
+  );
+  const rows: DocumentaryBackingGridRow[] = [];
+  for (let decade = min; decade <= max; decade += 10) {
+    const key = String(decade);
+    rows.push({
+      decade: key,
+      cases: counts.get(`${key}\tcases`) ?? 0,
+      withSource: counts.get(`${key}\twithSource`) ?? 0,
+      withMedia: counts.get(`${key}\twithMedia`) ?? 0,
+    });
+  }
+  return rows;
+}

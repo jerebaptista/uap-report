@@ -1,6 +1,7 @@
 import { ChartCard } from "@/components/chart-card";
 import { CityRanking } from "@/components/city-ranking";
 import { DailySeries } from "@/components/daily-series";
+import { DocumentaryBacking } from "@/components/documentary-backing";
 import { HistoricalSeries } from "@/components/historical-series";
 import { HynekReport } from "@/components/hynek-report";
 import { MetricsFilters } from "@/components/metrics-filters";
@@ -32,6 +33,7 @@ import {
   aggregateByYearOrDecade,
   aggregateDailyDistribution,
   aggregateSeasonality,
+  documentaryBackingMatrix,
   hynekSeries,
   hynekValleeMatrix,
   yearMonthMatrix,
@@ -115,6 +117,10 @@ export async function MetricsPage({
   });
   const hynekBars = hynekSeries(hynekCases);
   const hynekMatrix = hynekValleeMatrix(hynekCases);
+  const documentaryCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.documentaryBacking,
+  });
+  const documentary = documentaryBackingMatrix(documentaryCases);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -270,6 +276,15 @@ export async function MetricsPage({
                   series={hynekBars}
                   matrix={hynekMatrix}
                   hynekView={parsed.view.hynekView}
+                  filters={parsed.filters}
+                  view={parsed.view}
+                />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <DocumentaryBacking
+                  result={documentary}
                   filters={parsed.filters}
                   view={parsed.view}
                 />

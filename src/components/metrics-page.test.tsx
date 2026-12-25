@@ -131,6 +131,61 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByText(dictionary.metrics.mapTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.cityRankingTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.hynekTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText(dictionary.metrics.documentaryTitle),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(dictionary.metrics.documentarySourceClassNote, {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps every documentary backing decade when decade is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "fifties",
+          occurredYear: 1954,
+          sourceCount: 1,
+          mediaCount: 1,
+        }),
+        metricsCase({
+          slug: "seventies",
+          occurredYear: 1977,
+          sourceCount: 1,
+          mediaCount: 0,
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ decade: "1950" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+    const backingCard = screen
+      .getByText(copy.documentaryTitle)
+      .closest("[data-slot='card']");
+    expect(backingCard).not.toBeNull();
+    await user.click(
+      backingCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.documentaryDecadeLabel
+          .replace("{decade}", "1950")
+          .replace("{withSource}", "1")
+          .replace("{withMedia}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.documentaryDecadeLabel
+          .replace("{decade}", "1970")
+          .replace("{withSource}", "1")
+          .replace("{withMedia}", "0"),
+      }),
+    ).toBeInTheDocument();
   });
 
   it("slices the city ranking by UF and keeps every city when city is already in the URL", async () => {

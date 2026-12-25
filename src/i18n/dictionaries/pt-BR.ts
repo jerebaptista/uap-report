@@ -301,6 +301,18 @@ export const ptBR = {
     hynekMatrixCell: "{hynek} e {vallee}: {count} casos",
     hynekMatrixGridLabel: "Cruzamento de casos por Hynek e Vallée",
     hynekMatrixEmpty: "Nenhum caso com Hynek e Vallée neste recorte.",
+    documentaryTitle: "Lastro documental",
+    documentaryCoverage:
+      "{withSource} de {total} casos com fonte e {withMedia} com mídia.",
+    documentaryMediaNote: "Mídia sem aprovação entra na contagem.",
+    documentarySourceClassNote:
+      "A classe de fonte primária ainda não está definida.",
+    documentaryExcluded: "{count} sem década",
+    documentaryDecadeLabel:
+      "{decade}: {withSource} com fonte e {withMedia} com mídia",
+    documentaryEmpty: "Nenhum caso neste recorte.",
+    tableWithSource: "Com fonte",
+    tableWithMedia: "Com mídia",
     tableHynek: "Hynek",
     tableVallee: "Vallée",
     hynekScales: {

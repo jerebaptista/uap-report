@@ -303,6 +303,18 @@ export const ptPT: Dictionary = {
     hynekMatrixCell: "{hynek} e {vallee}: {count} casos",
     hynekMatrixGridLabel: "Cruzamento de casos por Hynek e Vallée",
     hynekMatrixEmpty: "Nenhum caso com Hynek e Vallée neste recorte.",
+    documentaryTitle: "Lastro documental",
+    documentaryCoverage:
+      "{withSource} de {total} casos com fonte e {withMedia} com multimédia.",
+    documentaryMediaNote: "Multimédia sem aprovação entra na contagem.",
+    documentarySourceClassNote:
+      "A classe de fonte primária ainda não está definida.",
+    documentaryExcluded: "{count} sem década",
+    documentaryDecadeLabel:
+      "{decade}: {withSource} com fonte e {withMedia} com multimédia",
+    documentaryEmpty: "Nenhum caso neste recorte.",
+    tableWithSource: "Com fonte",
+    tableWithMedia: "Com multimédia",
     tableHynek: "Hynek",
     tableVallee: "Vallée",
     hynekScales: {
