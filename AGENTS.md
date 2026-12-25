@@ -8,9 +8,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# UAP Report — política de mídia (HEN-580)
+# UAP Report: política de mídia (HEN-580)
 
-Decisão editorial (25/12/2026): o UAP Report faz curadoria aberta de conteúdo já público na internet. A prioridade de segurança é impedir escrita, exclusão ou destruição do banco e do Storage — não ocultar mídia.
+Decisão editorial (25/12/2026): o UAP Report faz curadoria aberta de conteúdo já público na internet. A prioridade de segurança é impedir escrita, exclusão ou destruição do banco e do Storage, não ocultar mídia.
 
 - Mídias com `restricted_pending` permanecem visíveis na wiki v1.
 - Remoção sob demanda: se o autor reclamar, use `contato@uapreport.app`.

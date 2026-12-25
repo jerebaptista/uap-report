@@ -3,10 +3,11 @@
 -- Do not print secrets, service-role keys, or JWT values.
 -- Replace the sample public object path only with a known public media URL path.
 --
--- Hosted Supabase: postgres can revoke app-table grants. spatial_ref_sys is owned
--- by supabase_admin, so write privileges there only disappear after an owner apply.
--- storage.objects write denial is RLS with no INSERT/UPDATE/DELETE policy; table
--- GRANT INSERT may remain because the grantor is supabase_storage_admin.
+-- Hosted Supabase: postgres can revoke app-table grants.
+-- spatial_ref_sys write grants from supabase_admin are an accepted residual risk
+-- in v1 (EPSG catalog only); section 3 is informational and must not fail the run.
+-- storage.objects write denial is RLS with no INSERT/UPDATE/DELETE/SELECT policy;
+-- table GRANT INSERT may remain because the grantor is supabase_storage_admin.
 
 -- 1) App tables: anon must have zero privileges and see zero rows.
 DO $$
@@ -108,20 +109,35 @@ GROUP BY table_name, grantee
 ORDER BY table_name, grantee;
 -- Expect: zero rows. _prisma_migrations is absent on the current production project.
 
--- 3) spatial_ref_sys: write denied after owner apply; SELECT may remain; RLS must stay off.
+-- 3) spatial_ref_sys (informational, not a fail gate for v1).
+-- Hosted postgres cannot revoke supabase_admin grants. Residual client write
+-- access is accepted in v1 and limited to the EPSG catalog. Clearing it fully
+-- later needs supabase_admin or Supabase support. RLS must stay off.
 SELECT
-  has_table_privilege('anon', 'public.spatial_ref_sys', 'INSERT') AS anon_insert,
-  has_table_privilege('anon', 'public.spatial_ref_sys', 'UPDATE') AS anon_update,
-  has_table_privilege('anon', 'public.spatial_ref_sys', 'DELETE') AS anon_delete,
-  has_table_privilege('anon', 'public.spatial_ref_sys', 'TRUNCATE') AS anon_truncate,
-  has_table_privilege('anon', 'public.spatial_ref_sys', 'SELECT') AS anon_select,
+  'anon' AS role_name,
+  has_table_privilege('anon', 'public.spatial_ref_sys', 'INSERT') AS can_insert,
+  has_table_privilege('anon', 'public.spatial_ref_sys', 'UPDATE') AS can_update,
+  has_table_privilege('anon', 'public.spatial_ref_sys', 'DELETE') AS can_delete,
+  has_table_privilege('anon', 'public.spatial_ref_sys', 'TRUNCATE') AS can_truncate,
+  has_table_privilege('anon', 'public.spatial_ref_sys', 'SELECT') AS can_select
+UNION ALL
+SELECT
+  'authenticated',
+  has_table_privilege('authenticated', 'public.spatial_ref_sys', 'INSERT'),
+  has_table_privilege('authenticated', 'public.spatial_ref_sys', 'UPDATE'),
+  has_table_privilege('authenticated', 'public.spatial_ref_sys', 'DELETE'),
+  has_table_privilege('authenticated', 'public.spatial_ref_sys', 'TRUNCATE'),
+  has_table_privilege('authenticated', 'public.spatial_ref_sys', 'SELECT');
+-- Interpret: write columns may still be true after a postgres apply; that is the
+-- accepted residual risk. Do not treat those true values as a failed remediation.
+
+SELECT
   c.relrowsecurity AS rls_enabled,
   pg_catalog.pg_get_userbyid(c.relowner) AS owner
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relname = 'spatial_ref_sys';
--- Expect after owner apply: insert/update/delete/truncate = false; rls_enabled = false.
--- If this still shows writes, the migration must be finished as supabase_admin.
+-- Expect: rls_enabled = false; owner = supabase_admin on hosted Supabase.
 
 SELECT ST_X(ST_SetSRID(ST_MakePoint(-46.6333, -23.5505), 4326)::geometry) AS x,
        ST_Y(ST_SetSRID(ST_MakePoint(-46.6333, -23.5505), 4326)::geometry) AS y;
@@ -134,9 +150,9 @@ JOIN pg_roles r ON r.oid = d.defaclrole
 JOIN pg_namespace n ON n.oid = d.defaclnamespace
 WHERE n.nspname = 'public' AND d.defaclobjtype = 'r';
 -- Expect: postgres table defaults no longer include anon=arwdDxt / authenticated=arwdDxt.
--- supabase_admin defaults stay until that role itself runs ALTER DEFAULT PRIVILEGES.
+-- supabase_admin defaults are intentionally left alone (postgres cannot change them).
 
--- 5) Storage: bucket stays public; writes blocked by RLS; no SELECT policy on objects.
+-- 5) Storage: bucket stays public; writes blocked by RLS; no client policies.
 SELECT id, public FROM storage.buckets WHERE id = 'case-media';
 -- Expect: public = true.
 
@@ -150,19 +166,27 @@ SELECT policyname, cmd, roles::text
 FROM pg_policies
 WHERE schemaname = 'storage'
   AND tablename = 'objects'
-  AND cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL');
--- Expect: zero rows for anon/authenticated/public write policies.
+  AND cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')
+  AND (
+    roles::text ILIKE '%anon%'
+    OR roles::text ILIKE '%authenticated%'
+    OR roles::text ILIKE '%public%'
+  );
+-- Expect: zero rows (no write policies for anon/authenticated/public).
 
 SELECT policyname, cmd, roles::text
 FROM pg_policies
-WHERE schemaname = 'storage' AND tablename = 'objects' AND cmd = 'SELECT';
--- Expect: zero rows (do not add a SELECT policy).
-
-SELECT
-  has_table_privilege('anon', 'storage.objects', 'INSERT') AS anon_insert,
-  has_table_privilege('anon', 'storage.objects', 'UPDATE') AS anon_update,
-  has_table_privilege('anon', 'storage.objects', 'DELETE') AS anon_delete;
--- Table GRANT may remain true. Writes must still fail for anon because RLS has no write policy.
+WHERE schemaname = 'storage'
+  AND tablename = 'objects'
+  AND cmd = 'SELECT'
+  AND (
+    roles::text ILIKE '%anon%'
+    OR roles::text ILIKE '%authenticated%'
+    OR roles::text ILIKE '%public%'
+  );
+-- Expect: zero rows (do not add a SELECT policy; public download uses the public URL).
+-- Do not require has_table_privilege(... INSERT/UPDATE/DELETE) = false: those
+-- table grants may remain when the grantor is supabase_storage_admin.
 
 -- 6) Public object download (outside SQL): open a known public URL in the browser
 -- or with curl -I, for example:

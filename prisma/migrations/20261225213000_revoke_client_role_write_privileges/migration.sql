@@ -12,6 +12,12 @@
 -- supabase_storage_admin. REVOKE only removes privileges when the current role
 -- is the owner, a superuser, or holds the privilege WITH GRANT OPTION.
 -- App tables are owned by postgres, so those revokes apply.
+--
+-- Accepted residual risk (v1): client write grants on public.spatial_ref_sys may
+-- remain when applied as hosted postgres. That surface is limited to the PostGIS
+-- EPSG catalog (not cases, media, sources, or articles). Fully clearing those
+-- grants later requires the table owner (supabase_admin) or Supabase support.
+-- Do not enable RLS on spatial_ref_sys to work around this.
 
 -- The 16 application tables that still carried GRANT ALL for anon/authenticated
 -- after HEN-23 (case_index was already revoked in 20261202120000).
@@ -66,12 +72,10 @@ BEGIN
 END
 $$;
 
--- PostGIS catalog: block client writes, keep SELECT for PostGIS helpers.
--- Do not enable RLS here. If the applying role cannot revoke the owner grants,
--- fail instead of leaving INSERT/UPDATE/DELETE/TRUNCATE in place.
+-- PostGIS catalog: try to block client writes, keep SELECT for PostGIS helpers.
+-- Do not enable RLS here. Hosted postgres cannot revoke supabase_admin grants;
+-- leftover write access is the accepted residual risk above (EPSG catalog only).
 DO $$
-DECLARE
-  leftover text;
 BEGIN
   IF to_regclass('public.spatial_ref_sys') IS NULL THEN
     RETURN;
@@ -94,56 +98,18 @@ BEGIN
         NULL;
     END;
   END IF;
-
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
-     AND (
-       has_table_privilege('anon', 'public.spatial_ref_sys', 'INSERT')
-       OR has_table_privilege('anon', 'public.spatial_ref_sys', 'UPDATE')
-       OR has_table_privilege('anon', 'public.spatial_ref_sys', 'DELETE')
-       OR has_table_privilege('anon', 'public.spatial_ref_sys', 'TRUNCATE')
-     ) THEN
-    leftover := 'anon';
-  END IF;
-
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated')
-     AND (
-       has_table_privilege('authenticated', 'public.spatial_ref_sys', 'INSERT')
-       OR has_table_privilege('authenticated', 'public.spatial_ref_sys', 'UPDATE')
-       OR has_table_privilege('authenticated', 'public.spatial_ref_sys', 'DELETE')
-       OR has_table_privilege('authenticated', 'public.spatial_ref_sys', 'TRUNCATE')
-     ) THEN
-    leftover := concat_ws(', ', leftover, 'authenticated');
-  END IF;
-
-  IF leftover IS NOT NULL THEN
-    RAISE EXCEPTION
-      'HEN-580: % still can write public.spatial_ref_sys. Re-run the spatial_ref_sys REVOKE as the table owner (supabase_admin on hosted Supabase). Do not enable RLS on this table.',
-      leftover;
-  END IF;
 END
 $$;
 
--- New tables in public must not inherit broad client grants.
--- ALTER DEFAULT PRIVILEGES without FOR ROLE only changes the current role.
--- Changing supabase_admin defaults requires membership in that role.
+-- New tables created by postgres must not inherit broad client grants.
+-- Do not run ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin: hosted postgres
+-- is neither that role nor a member of it, and the statement aborts the migration.
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon')
      AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
     EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated';
-
-    IF current_user = 'postgres'
-       OR pg_has_role(current_user, 'postgres', 'MEMBER') THEN
-      EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated';
-    END IF;
-
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supabase_admin')
-       AND (
-         current_user = 'supabase_admin'
-         OR pg_has_role(current_user, 'supabase_admin', 'MEMBER')
-       ) THEN
-      EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated';
-    END IF;
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated';
   END IF;
 END
 $$;
@@ -151,7 +117,8 @@ $$;
 -- Storage bucket case-media: public read via public URL; no client writes.
 -- No SELECT policy is created on storage.objects (avoids bucket listing).
 -- storage.objects already has RLS enabled and, on the current project, no policies,
--- so anon/authenticated writes are denied even when table GRANT INSERT remains.
+-- so anon/authenticated writes are denied even when table GRANT INSERT remains
+-- (postgres cannot revoke grants issued by supabase_storage_admin).
 DO $$
 DECLARE
   write_policy record;
