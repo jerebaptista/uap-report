@@ -59,10 +59,12 @@ function renderHero(locale: Locale, cases = [brazil, paraguay, missing]) {
   return renderWithProviders(<HeroGlobe cases={cases} />, locale);
 }
 
-function stubReducedMotionMatchMedia() {
+function stubMatchMedia(reducedMotion: boolean) {
   window.matchMedia = ((query: string) => ({
     matches:
-      query.includes("prefers-reduced-motion") && query.includes("reduce"),
+      reducedMotion &&
+      query.includes("prefers-reduced-motion") &&
+      query.includes("reduce"),
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -71,6 +73,12 @@ function stubReducedMotionMatchMedia() {
     onchange: null,
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
+}
+
+function tickerValues(container: HTMLElement) {
+  return container.querySelectorAll(
+    "[data-slot='number-ticker'] span[aria-hidden]",
+  );
 }
 
 describe.each(locales)("HeroGlobe in %s", (locale) => {
@@ -130,7 +138,6 @@ describe("HeroGlobe with prefers-reduced-motion", () => {
     // Motion caches the preference after the first read across the process.
     hasReducedMotionListener.current = false;
     prefersReducedMotion.current = null;
-    stubReducedMotionMatchMedia();
     forceInView.current = true;
   });
 
@@ -142,6 +149,7 @@ describe("HeroGlobe with prefers-reduced-motion", () => {
   });
 
   it("renders the hero and jumps NumberTicker to the final counts", () => {
+    stubMatchMedia(true);
     const { container } = renderHero(defaultLocale);
     const copy = getDictionary(defaultLocale).metrics;
 
@@ -153,12 +161,19 @@ describe("HeroGlobe with prefers-reduced-motion", () => {
     ).toBeInTheDocument();
     expect(container.querySelectorAll("[data-slot='blur-fade']")).toHaveLength(2);
 
-    // Assert immediately: a count-up would still show 0 right after render.
-    const tickers = container.querySelectorAll(
-      "[data-slot='number-ticker'] span[aria-hidden]",
-    );
+    const tickers = tickerValues(container);
     expect(tickers).toHaveLength(2);
     expect(tickers[0]).toHaveTextContent("2");
     expect(tickers[1]).toHaveTextContent("1");
+  });
+
+  it("keeps NumberTicker at the start value when reduced motion is off", () => {
+    stubMatchMedia(false);
+    const { container } = renderHero(defaultLocale);
+    const tickers = tickerValues(container);
+
+    expect(tickers).toHaveLength(2);
+    expect(tickers[0]).toHaveTextContent("0");
+    expect(tickers[1]).toHaveTextContent("0");
   });
 });
