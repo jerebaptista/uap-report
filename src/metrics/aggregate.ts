@@ -16,7 +16,9 @@ export type ExclusionReason =
   | "missingCoordinates"
   | "missingCity"
   | "missingHynek"
-  | "missingVallee";
+  | "missingVallee"
+  | "missingPeriod"
+  | "missingHour";
 
 export type ExcludedGroup = {
   reason: ExclusionReason;
@@ -568,4 +570,66 @@ export function documentaryBackingGrid(
     });
   }
   return rows;
+}
+
+export const DAY_PERIOD_ORDER = [
+  "DAWN",
+  "MORNING",
+  "AFTERNOON",
+  "EVENING",
+  "NIGHT",
+] as const;
+
+const DAY_PERIOD_SET = new Set<string>(DAY_PERIOD_ORDER);
+
+function periodReason(record: MetricsCase): ExclusionReason | null {
+  if (record.dayPeriod === "UNKNOWN" || !DAY_PERIOD_SET.has(record.dayPeriod)) {
+    return "missingPeriod";
+  }
+  return null;
+}
+
+export function aggregateDayPeriod(cases: readonly MetricsCase[]): SeriesResult {
+  const result = seriesFrom(
+    cases,
+    (record) => record.dayPeriod,
+    periodReason,
+  );
+  const counts = new Map(result.buckets.map((bucket) => [bucket.key, bucket.count]));
+  return {
+    ...result,
+    buckets: DAY_PERIOD_ORDER.map((key) => ({
+      key,
+      count: counts.get(key) ?? 0,
+    })),
+  };
+}
+
+function hourReason(record: MetricsCase): ExclusionReason | null {
+  if (
+    record.timeOfDayHour === null ||
+    !Number.isInteger(record.timeOfDayHour) ||
+    record.timeOfDayHour < 0 ||
+    record.timeOfDayHour > 23
+  ) {
+    return "missingHour";
+  }
+  return null;
+}
+
+export function aggregateHourOfDay(cases: readonly MetricsCase[]): SeriesResult {
+  const result = seriesFrom(
+    cases,
+    (record) =>
+      record.timeOfDayHour === null ? null : String(record.timeOfDayHour),
+    hourReason,
+  );
+  const counts = new Map(result.buckets.map((bucket) => [bucket.key, bucket.count]));
+  return {
+    ...result,
+    buckets: Array.from({ length: 24 }, (_, hour) => ({
+      key: String(hour),
+      count: counts.get(String(hour)) ?? 0,
+    })),
+  };
 }
