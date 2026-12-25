@@ -1,0 +1,205 @@
+import { screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { WikiCasePage } from "@/components/wiki-case-page";
+import type { WikiCasePageData } from "@/db/wiki-cases";
+import { defaultLocale, locales, type Locale } from "@/i18n/config";
+import { getDictionary } from "@/i18n/dictionaries";
+import { renderWithProviders } from "@/test-utils";
+import { wikiCase } from "@/wiki/test-fixture";
+
+let currentLocale: Locale = defaultLocale;
+const loadWikiCasePage = vi.fn<(caseRef: string) => Promise<WikiCasePageData | null>>();
+
+vi.mock("@/db/wiki-cases", () => ({
+  loadWikiCasePage: (caseRef: string) => loadWikiCasePage(caseRef),
+}));
+
+vi.mock("@/i18n/server", () => ({
+  getRequestDictionary: async () => ({
+    locale: currentLocale,
+    dictionary: getDictionary(currentLocale),
+  }),
+}));
+
+beforeEach(() => {
+  currentLocale = defaultLocale;
+  loadWikiCasePage.mockReset();
+});
+
+const listed = [
+  wikiCase({ slug: "caso-itupeva", caseCode: "0905", title: "Caso Itupeva" }),
+  wikiCase({
+    slug: "horror-em-aracariguama",
+    caseCode: "6893",
+    title: "Horror em Araçariguama",
+  }),
+];
+
+function detail(overrides: Partial<WikiCasePageData> = {}): WikiCasePageData {
+  return {
+    ...wikiCase({
+      slug: "caso-itupeva",
+      caseCode: "0905",
+      title: "Caso Itupeva",
+      occurredYear: 1997,
+      occurredMonth: 4,
+    }),
+    id: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+    obsidianMarkdown: "---\nid: \"0905\"\n---\nVeja [[horror-em-aracariguama]]. Itupeva fica texto.",
+    openQuestions: null,
+    sources: [],
+    media: [],
+    tags: [],
+    article: null,
+    cases: listed,
+    ...overrides,
+  };
+}
+
+describe.each(locales)("WikiCasePage in %s", (locale) => {
+  beforeEach(() => {
+    currentLocale = locale;
+  });
+
+  it("shows the case Markdown when there is no article", async () => {
+    loadWikiCasePage.mockResolvedValue(detail());
+
+    renderWithProviders(await WikiCasePage({ caseRef: "caso-itupeva" }), locale);
+    const copy = getDictionary(locale).wiki;
+
+    expect(screen.getByRole("heading", { level: 1, name: "Caso Itupeva" })).toBeInTheDocument();
+    expect(screen.getByText(copy.caseBodyTitle)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "horror-em-aracariguama" })).toHaveAttribute(
+      "href",
+      "/cases/horror-em-aracariguama",
+    );
+    expect(screen.getByText(/Itupeva fica texto/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Itupeva" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/id: "0905"/)).not.toBeInTheDocument();
+  });
+
+  it("shows a draft article, sources, pending media, and a Drive document", async () => {
+    loadWikiCasePage.mockResolvedValue(
+      detail({
+        slug: "horror-em-aracariguama",
+        caseCode: "6893",
+        title: "Horror em Araçariguama",
+        occurredYear: 1946,
+        occurredMonth: 3,
+        obsidianMarkdown: "# ficha",
+        article: {
+          id: "11111111-1111-4111-8111-111111111111",
+          caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+          linearIssueIdentifier: "HEN-31",
+          title: "Horror em Araçariguama: o caso João Prestes Filho (1946)",
+          subtitle: null,
+          slug: "horror-em-aracariguama-joao-prestes-1946",
+          language: "pt-BR",
+          bodyMarkdown: "O artigo descreve o caso.",
+          summary: null,
+          editorialStatus: "draft",
+          version: 1,
+          authorAgent: "fixture",
+          researchedAt: null,
+          reviewedAt: null,
+          approvedAt: null,
+          approver: null,
+          editorialNotes: null,
+          createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+        },
+        sources: [
+          {
+            id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            sourceDocumentId: null,
+            kind: "ARTICLE",
+            title: "Fonte fixture",
+            url: "https://example.org/fonte",
+            archiveUrl: null,
+            publisher: null,
+            author: null,
+            referenceCode: null,
+            publishedOn: null,
+            position: 0,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+        ],
+        media: [
+          {
+            id: "bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            kind: "PHOTO",
+            storageUrl: "https://storage.example.org/pending.jpg",
+            sourceUrl: null,
+            archiveUrl: null,
+            authorOrCollection: null,
+            licenseType: "RESTRICTED_PENDING",
+            attributionText: null,
+            caption: "Foto pendente",
+            isApproved: false,
+            reviewedBy: null,
+            position: 0,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+          {
+            id: "cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            kind: "OFFICIAL_DOCUMENT",
+            storageUrl: "https://drive.google.com/file/d/fixture/view",
+            sourceUrl: null,
+            archiveUrl: null,
+            authorOrCollection: null,
+            licenseType: "RESTRICTED_PENDING",
+            attributionText: null,
+            caption: "PDF do Drive",
+            isApproved: false,
+            reviewedBy: null,
+            position: 1,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+        ],
+      }),
+    );
+
+    renderWithProviders(await WikiCasePage({ caseRef: "6893" }), locale);
+    const copy = getDictionary(locale).wiki;
+
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Horror em Araçariguama: o caso João Prestes Filho (1946)",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("O artigo descreve o caso.")).toBeInTheDocument();
+    expect(screen.getByText(copy.caseSheetTitle)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "ficha" })).toBeInTheDocument();
+    expect(screen.getByText(copy.sourcesTitle)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fonte fixture" })).toHaveAttribute(
+      "href",
+      "https://example.org/fonte",
+    );
+    expect(screen.getByRole("link", { name: "PDF do Drive" })).toHaveAttribute(
+      "href",
+      "https://drive.google.com/file/d/fixture/view",
+    );
+    expect(screen.getByRole("link", { name: "PDF do Drive" })).toHaveAttribute("target", "_blank");
+    expect(screen.queryByRole("img", { name: "PDF do Drive" })).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Foto pendente" })).toHaveAttribute(
+      "src",
+      "https://storage.example.org/pending.jpg",
+    );
+    expect(screen.getByText(copy.shareLabel)).toBeInTheDocument();
+  });
+
+  it("warns and returns to the list when the case does not exist", async () => {
+    loadWikiCasePage.mockResolvedValue(null);
+
+    renderWithProviders(await WikiCasePage({ caseRef: "caso-inexistente" }), locale);
+    const copy = getDictionary(locale).wiki;
+
+    expect(screen.getByRole("heading", { level: 1, name: copy.missingTitle })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: copy.backToList })).toHaveAttribute("href", "/cases");
+  });
+});
