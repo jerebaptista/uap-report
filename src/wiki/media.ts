@@ -10,7 +10,23 @@ export function isDriveUrl(url: string): boolean {
   }
 }
 
+// Detect audio by path extension before kind-based image/document classification.
+// Query strings are ignored; matching is case-insensitive. Enum media_kind is unchanged.
+export function isMp3StorageUrl(storageUrl: string): boolean {
+  try {
+    return /\.mp3$/i.test(new URL(storageUrl).pathname);
+  } catch {
+    const path = storageUrl.split(/[?#]/, 1)[0] ?? storageUrl;
+    return /\.mp3$/i.test(path);
+  }
+}
+
+export function isAudioMedia(media: Pick<MediaAssetRecord, "storageUrl">): boolean {
+  return isMp3StorageUrl(media.storageUrl);
+}
+
 export function isDocumentMedia(media: Pick<MediaAssetRecord, "kind" | "storageUrl">): boolean {
+  if (isAudioMedia(media)) return false;
   return (
     media.kind === "OFFICIAL_DOCUMENT" ||
     isDriveUrl(media.storageUrl) ||
@@ -19,6 +35,7 @@ export function isDocumentMedia(media: Pick<MediaAssetRecord, "kind" | "storageU
 }
 
 export function isImageMedia(media: Pick<MediaAssetRecord, "kind" | "storageUrl">): boolean {
+  if (isAudioMedia(media)) return false;
   return !isDocumentMedia(media) && !isDriveUrl(media.storageUrl);
 }
 

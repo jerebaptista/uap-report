@@ -114,6 +114,49 @@ describe("cityRanking", () => {
     expect(result.unknownCount).toBe(0);
   });
 
+  it("resolves Brazilian labels from geo_municipalities_br even without admin_level_2", () => {
+    const labels = new Map([
+      ["4106902", { name: "Curitiba", uf: "PR" }],
+      ["3170701", { name: "Varginha", uf: "MG" }],
+    ]);
+    const result = cityRanking([curitibaA, curitibaB, varginha], labels);
+
+    expect(result.buckets[0]).toMatchObject({
+      key: "4106902",
+      filterValue: "4106902",
+      municipality: "Curitiba",
+      uf: "PR",
+      count: 2,
+    });
+    expect(result.buckets[1]).toMatchObject({
+      key: "3170701",
+      municipality: "Varginha",
+      uf: "MG",
+      count: 1,
+    });
+  });
+
+  it("falls back to admin_level_2 when the IBGE code is absent from geo_municipalities_br", () => {
+    const result = cityRanking([varginha], new Map());
+
+    expect(result.buckets[0]).toMatchObject({
+      key: "3170701",
+      municipality: "Varginha",
+      uf: "MG",
+    });
+  });
+
+  it("falls back to the IBGE code when geo and admin_level_2 are both missing", () => {
+    const result = cityRanking([curitibaA, curitibaB], new Map());
+
+    expect(result.buckets[0]).toMatchObject({
+      key: "4106902",
+      municipality: null,
+      uf: "PR",
+      count: 2,
+    });
+  });
+
   it("uses a municipality name already stored on another case with the same IBGE code", () => {
     const result = cityRanking([rioUnnamed, rioNamed]);
 

@@ -9,6 +9,13 @@ export const CITY_RANKING_TOP = 10;
 
 const collator = new Intl.Collator("pt-BR");
 
+export type MunicipalityLabel = {
+  name: string;
+  uf: string;
+};
+
+export type MunicipalityLabelMap = ReadonlyMap<string, MunicipalityLabel>;
+
 export type CityRankingBucket = {
   key: string;
   filterValue: string;
@@ -62,7 +69,28 @@ function sortLabel(bucket: CityRankingBucket): string {
   return bucket.municipality ?? bucket.key;
 }
 
-export function cityRanking(cases: readonly MetricsCase[]): CityRankingResult {
+// Brazilian IBGE groups: geo_municipalities_br -> admin_level_2 -> IBGE code.
+// International groups keep the admin_level_2 / country fallback already in the bucket.
+function resolveBucketLabel(
+  group: RankingGroup,
+  municipalityLabels: MunicipalityLabelMap,
+): Pick<CityRankingBucket, "municipality" | "uf"> {
+  if (isIbgeCode(group.key)) {
+    const fromGeo = municipalityLabels.get(group.key);
+    if (fromGeo !== undefined) {
+      return { municipality: fromGeo.name, uf: fromGeo.uf };
+    }
+  }
+  return {
+    municipality: pickName(group.names),
+    uf: group.uf,
+  };
+}
+
+export function cityRanking(
+  cases: readonly MetricsCase[],
+  municipalityLabels: MunicipalityLabelMap = new Map(),
+): CityRankingResult {
   const groups = new Map<string, RankingGroup>();
   const reasons: Array<ExclusionReason | null> = [];
 
@@ -102,14 +130,17 @@ export function cityRanking(cases: readonly MetricsCase[]): CityRankingResult {
   }
 
   const buckets = [...groups.values()]
-    .map((group) => ({
-      key: group.key,
-      filterValue: group.filterValue,
-      municipality: pickName(group.names),
-      uf: group.uf,
-      countryCode: group.countryCode,
-      count: group.count,
-    }))
+    .map((group) => {
+      const label = resolveBucketLabel(group, municipalityLabels);
+      return {
+        key: group.key,
+        filterValue: group.filterValue,
+        municipality: label.municipality,
+        uf: label.uf,
+        countryCode: group.countryCode,
+        count: group.count,
+      };
+    })
     .sort((left, right) => {
       if (right.count !== left.count) return right.count - left.count;
       const byLabel = collator.compare(sortLabel(left), sortLabel(right));

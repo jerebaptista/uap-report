@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { isDocumentMedia, isDriveUrl, isImageMedia, mediaLabel } from "./media";
+import {
+  isAudioMedia,
+  isDocumentMedia,
+  isDriveUrl,
+  isImageMedia,
+  isMp3StorageUrl,
+  mediaLabel,
+} from "./media";
 
 describe("wiki media", () => {
   it("treats a Drive PDF as a document link, not an image", () => {
@@ -28,6 +35,38 @@ describe("wiki media", () => {
     };
     expect(isImageMedia(media)).toBe(true);
     expect(isDocumentMedia(media)).toBe(false);
+    expect(isAudioMedia(media)).toBe(false);
+  });
+
+  it("classifies a .mp3 stored as photo as audio, never as an image", () => {
+    const media = {
+      kind: "PHOTO" as const,
+      storageUrl: "https://storage.example.org/case-media/8351/entrevista.mp3",
+    };
+    expect(isMp3StorageUrl(media.storageUrl)).toBe(true);
+    expect(isAudioMedia(media)).toBe(true);
+    expect(isImageMedia(media)).toBe(false);
+    expect(isDocumentMedia(media)).toBe(false);
+  });
+
+  it("detects .mp3 with a query string and ignores case", () => {
+    const media = {
+      kind: "PHOTO" as const,
+      storageUrl: "https://storage.example.org/case-media/8351/entrevista.MP3?token=abc&x=1",
+    };
+    expect(isMp3StorageUrl(media.storageUrl)).toBe(true);
+    expect(isAudioMedia(media)).toBe(true);
+    expect(isImageMedia(media)).toBe(false);
+  });
+
+  it("keeps official_document .mp3 files accessible as audio", () => {
+    const media = {
+      kind: "OFFICIAL_DOCUMENT" as const,
+      storageUrl: "https://storage.example.org/case-media/audio/depoimento.mp3",
+    };
+    expect(isAudioMedia(media)).toBe(true);
+    expect(isDocumentMedia(media)).toBe(false);
+    expect(isImageMedia(media)).toBe(false);
   });
 
   it("uses the caption, then the author, then a fallback label", () => {

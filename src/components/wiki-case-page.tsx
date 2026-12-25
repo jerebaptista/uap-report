@@ -15,7 +15,7 @@ import { loadWikiCasePage, type WikiCasePageData } from "@/db/wiki-cases";
 import { getRequestDictionary } from "@/i18n/server";
 import { getSiteUrl } from "@/lib/site";
 import { buildCaseLinkIndex } from "@/wiki/markdown";
-import { isDocumentMedia, isImageMedia, mediaLabel } from "@/wiki/media";
+import { isAudioMedia, isDocumentMedia, isImageMedia, mediaLabel } from "@/wiki/media";
 import { isSafeHttpUrl } from "@/wiki/safe-url";
 import { caseHref } from "@/wiki/url";
 
@@ -29,6 +29,16 @@ function DocumentLink({ href, label }: { href: string; label: string }) {
     >
       {label}
     </a>
+  );
+}
+
+function AudioPlayer({ href, label }: { href: string; label: string }) {
+  return (
+    <audio controls preload="metadata" className="w-full" src={href}>
+      <a href={href} rel="noopener noreferrer" target="_blank">
+        {label}
+      </a>
+    </audio>
   );
 }
 
@@ -74,6 +84,7 @@ export async function WikiCasePage({ caseRef }: { caseRef: string }) {
   const article = data.article;
   const title = article?.title ?? data.title;
   const shareUrl = new URL(caseHref(data.slug), getSiteUrl()).toString();
+  const audios = data.media.filter(isAudioMedia);
   const documents = data.media.filter(isDocumentMedia);
   const images = data.media.filter(isImageMedia);
   const body = data.obsidianMarkdown;
@@ -151,33 +162,51 @@ export async function WikiCasePage({ caseRef }: { caseRef: string }) {
           </Card>
         ) : null}
 
-        {images.length > 0 ? (
+        {audios.length > 0 || images.length > 0 ? (
           <Card>
             <CardHeader>
               <CardTitle>{copy.mediaTitle}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <ul className="grid gap-4 sm:grid-cols-2">
-                {images.map((media) => {
-                  const label = mediaLabel(media, copy.mediaFallback);
-                  return (
-                    <li key={media.id} className="flex flex-col gap-2">
-                      {isSafeHttpUrl(media.storageUrl) ? (
-                        <>
-                          {/* Storage photos stay visible even when license is restricted_pending. */}
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={media.storageUrl}
-                            alt={label}
-                            className="h-auto w-full rounded-xl"
-                          />
-                        </>
-                      ) : null}
-                      <p className="text-sm text-muted-foreground">{label}</p>
-                    </li>
-                  );
-                })}
-              </ul>
+            <CardContent className="flex flex-col gap-4">
+              {audios.length > 0 ? (
+                <ul className="flex flex-col gap-4">
+                  {audios.map((media) => {
+                    const label = mediaLabel(media, copy.mediaFallback);
+                    return (
+                      <li key={media.id} className="flex flex-col gap-2">
+                        {/* restricted_pending audio stays visible, same as photos. */}
+                        {isSafeHttpUrl(media.storageUrl) ? (
+                          <AudioPlayer href={media.storageUrl} label={label} />
+                        ) : null}
+                        <p className="text-sm text-muted-foreground">{label}</p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+              {images.length > 0 ? (
+                <ul className="grid gap-4 sm:grid-cols-2">
+                  {images.map((media) => {
+                    const label = mediaLabel(media, copy.mediaFallback);
+                    return (
+                      <li key={media.id} className="flex flex-col gap-2">
+                        {isSafeHttpUrl(media.storageUrl) ? (
+                          <>
+                            {/* Storage photos stay visible even when license is restricted_pending. */}
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={media.storageUrl}
+                              alt={label}
+                              className="h-auto w-full rounded-xl"
+                            />
+                          </>
+                        ) : null}
+                        <p className="text-sm text-muted-foreground">{label}</p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
             </CardContent>
           </Card>
         ) : null}
