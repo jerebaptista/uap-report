@@ -216,11 +216,16 @@ export function Globe({
       raf = 0;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
       if (!drag) {
-        v.lng += v.vx;
-        v.lat += v.vy;
-        v.vx *= 0.9;
-        v.vy *= 0.9;
-        if (!reduced && !hover && !focus) v.lng -= speed * dt;
+        if (reduced) {
+          v.vx = 0;
+          v.vy = 0;
+        } else {
+          v.lng += v.vx;
+          v.lat += v.vy;
+          v.vx *= 0.9;
+          v.vy *= 0.9;
+          if (!hover && !focus) v.lng -= speed * dt;
+        }
       }
       v.lat = Math.max(-70, Math.min(70, v.lat));
       draw(now / 1000);
@@ -262,6 +267,10 @@ export function Globe({
     };
     const onUp = () => {
       drag = null;
+      if (reduced) {
+        v.vx = 0;
+        v.vy = 0;
+      }
       kick();
     };
     const onKey = (e: KeyboardEvent) => {

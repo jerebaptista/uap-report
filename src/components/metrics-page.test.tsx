@@ -89,6 +89,9 @@ describe("MetricsLoading", () => {
 
     expect(container.querySelector("[aria-busy='true']")).toBeInTheDocument();
     expect(
+      container.querySelector("[data-slot='hero-globe-loading']"),
+    ).toBeInTheDocument();
+    expect(
       container.querySelectorAll("[data-slot='skeleton']").length,
     ).toBeGreaterThan(0);
   });

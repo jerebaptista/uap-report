@@ -60,14 +60,15 @@ export function NumberTicker({
     return () => clearTimeout(timeout);
   }, [isInView, reducedMotion, motionValue, springValue, value, delay]);
 
-  useEffect(
-    () =>
-      springValue.on("change", (latest) => {
-        if (ref.current) ref.current.textContent = format(latest);
-      }),
+  useEffect(() => {
+    const write = (latest: number) => {
+      if (ref.current) ref.current.textContent = format(latest);
+    };
+    write(springValue.get());
+    return springValue.on("change", write);
+    // format closes over locale, prefix, suffix and decimalPlaces
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [springValue, prefix, suffix, decimalPlaces, locale]
-  );
+  }, [springValue, prefix, suffix, decimalPlaces, locale]);
 
   return (
     <span

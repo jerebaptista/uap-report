@@ -1,11 +1,15 @@
 "use client";
 
+import { useMemo } from "react";
+
 import { BlurFade } from "@/components/velora/blur-fade";
-import { Globe, type GlobeMarker } from "@/components/velora/globe";
+import { Globe, type GlobeArc, type GlobeMarker } from "@/components/velora/globe";
 import { NumberTicker } from "@/components/velora/number-ticker";
 import type { MetricsCase } from "@/domain";
 import { useI18n } from "@/i18n/provider";
 import { casePins } from "@/metrics/geo";
+
+const NO_ARCS: GlobeArc[] = [];
 
 function fill(template: string, values: Record<string, string>) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
@@ -19,11 +23,15 @@ function fill(template: string, values: Record<string, string>) {
 export function HeroGlobe({ cases }: { cases: readonly MetricsCase[] }) {
   const { locale, dictionary } = useI18n();
   const copy = dictionary.metrics;
-  const { pins, unknownCount } = casePins(cases);
-  const markers: GlobeMarker[] = pins.map((pin) => ({
-    lat: pin.latitude,
-    lng: pin.longitude,
-  }));
+  const { pins, unknownCount } = useMemo(() => casePins(cases), [cases]);
+  const markers = useMemo<GlobeMarker[]>(
+    () =>
+      pins.map((pin) => ({
+        lat: pin.latitude,
+        lng: pin.longitude,
+      })),
+    [pins],
+  );
 
   return (
     <section
@@ -73,7 +81,7 @@ export function HeroGlobe({ cases }: { cases: readonly MetricsCase[] }) {
         >
           <Globe
             markers={markers}
-            arcs={[]}
+            arcs={NO_ARCS}
             center={[-14, -52]}
             speed={5}
             className="max-w-[min(100%,34rem)]"
