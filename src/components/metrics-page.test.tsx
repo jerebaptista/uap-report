@@ -91,6 +91,7 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByText(dictionary.metrics.historyTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.seasonalityTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.matrixTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.dailyTitle)).toBeInTheDocument();
   });
 
   it("shows the year series and the missing-year badge from the URL grain", async () => {
@@ -188,6 +189,51 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
           .replace("{month}", copy.months["6"])
           .replace("{year}", "1960")
           .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps every occupied day on the daily chart when md is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "january",
+          occurredYear: 1996,
+          occurredMonth: 1,
+          occurredDay: 20,
+        }),
+        metricsCase({
+          slug: "june",
+          occurredYear: 1960,
+          occurredMonth: 6,
+          occurredDay: 12,
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ md: "01-20" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+
+    expect(screen.getByText(copy.dailyTitle)).toBeInTheDocument();
+    const dailyCard = screen.getByText(copy.dailyTitle).closest("[data-slot='card']");
+    expect(dailyCard).not.toBeNull();
+    await user.click(
+      dailyCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.dailyDayLabel
+          .replace("{day}", "20")
+          .replace("{month}", copy.months["1"]),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.dailyDayLabel
+          .replace("{day}", "12")
+          .replace("{month}", copy.months["6"]),
       }),
     ).toBeInTheDocument();
   });

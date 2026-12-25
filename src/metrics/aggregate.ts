@@ -6,6 +6,7 @@ import { caseUf } from "./regions";
 export type ExclusionReason =
   | "yearOnly"
   | "decadeOnly"
+  | "monthOnly"
   | "missingYear"
   | "missingMonth"
   | "missingDay"
@@ -231,6 +232,44 @@ export function daySeries(cases: readonly MetricsCase[]): SeriesResult {
         : `${pad(record.occurredMonth)}-${pad(record.occurredDay)}`,
     dayReason,
   );
+}
+
+const DAYS_IN_LEAP_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+export const LEAP_YEAR_MONTH_DAYS: readonly string[] = DAYS_IN_LEAP_MONTH.flatMap(
+  (days, monthIndex) =>
+    Array.from({ length: days }, (_, dayIndex) => `${pad(monthIndex + 1)}-${pad(dayIndex + 1)}`),
+);
+
+const LEAP_YEAR_MONTH_DAY_SET = new Set(LEAP_YEAR_MONTH_DAYS);
+
+function monthDayKey(record: MetricsCase): string | null {
+  if (record.occurredMonth === null || record.occurredDay === null) return null;
+  return `${pad(record.occurredMonth)}-${pad(record.occurredDay)}`;
+}
+
+function dailyReason(record: MetricsCase): ExclusionReason | null {
+  if (record.datePrecision === "APPROXIMATE") return "approximate";
+  if (record.datePrecision === "DECADE") return "decadeOnly";
+  if (record.datePrecision === "YEAR") return "yearOnly";
+  if (record.datePrecision === "MONTH") return "monthOnly";
+  if (record.datePrecision === "EXACT") {
+    const key = monthDayKey(record);
+    if (key !== null && LEAP_YEAR_MONTH_DAY_SET.has(key)) return null;
+  }
+  return "missingDay";
+}
+
+export function aggregateDailyDistribution(cases: readonly MetricsCase[]): SeriesResult {
+  const result = seriesFrom(cases, monthDayKey, dailyReason);
+  const counts = new Map(result.buckets.map((bucket) => [bucket.key, bucket.count]));
+  return {
+    ...result,
+    buckets: LEAP_YEAR_MONTH_DAYS.map((key) => ({
+      key,
+      count: counts.get(key) ?? 0,
+    })),
+  };
 }
 
 export function ufSeries(cases: readonly MetricsCase[]): SeriesResult {
