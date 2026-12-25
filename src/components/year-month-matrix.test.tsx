@@ -3,9 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { YearMonthMatrix } from "@/components/year-month-matrix";
+import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
+import { I18nProvider } from "@/i18n/provider";
 import { yearMonthMatrix } from "@/metrics/aggregate";
 import { metricsCase } from "@/metrics/test-fixture";
 import { EMPTY_FILTERS, EMPTY_VIEW } from "@/metrics/url";
@@ -60,6 +62,26 @@ const cases = [
   },
 ];
 
+function matrixTree(
+  records: typeof cases,
+  locale: Locale,
+  filters: typeof EMPTY_FILTERS,
+) {
+  return (
+    <ThemeProvider attribute="class" defaultTheme="light">
+      <I18nProvider locale={locale} dictionary={getDictionary(locale)}>
+        <TooltipProvider>
+          <YearMonthMatrix
+            result={yearMonthMatrix(records)}
+            filters={filters}
+            view={EMPTY_VIEW}
+          />
+        </TooltipProvider>
+      </I18nProvider>
+    </ThemeProvider>
+  );
+}
+
 function renderMatrix(
   records = cases,
   locale: Locale = defaultLocale,
@@ -75,6 +97,18 @@ function renderMatrix(
     </TooltipProvider>,
     locale,
   );
+}
+
+function cellName(
+  copy: ReturnType<typeof getDictionary>["metrics"],
+  month: keyof typeof copy.months,
+  year: string,
+  count: string,
+) {
+  return copy.matrixCell
+    .replace("{month}", copy.months[month])
+    .replace("{year}", year)
+    .replace("{count}", count);
 }
 
 function excludedDetail(
@@ -233,5 +267,99 @@ describe("YearMonthMatrix", () => {
       }),
     );
     expect(replace).toHaveBeenCalledWith("/", { scroll: false });
+  });
+
+  it("moves focus to an existing cell when the focused year leaves the grid", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    const view = renderWithProviders(
+      <TooltipProvider>
+        <YearMonthMatrix
+          result={yearMonthMatrix(cases)}
+          filters={EMPTY_FILTERS}
+          view={EMPTY_VIEW}
+        />
+      </TooltipProvider>,
+      defaultLocale,
+    );
+
+    screen.getByRole("button", { name: cellName(copy, "1", "1996", "1") }).focus();
+
+    view.rerender(
+      matrixTree(
+        [
+          metricsCase({
+            slug: "june",
+            datePrecision: "MONTH",
+            occurredYear: 1960,
+            occurredMonth: 6,
+            occurredDay: null,
+          }),
+        ],
+        defaultLocale,
+        EMPTY_FILTERS,
+      ),
+    );
+
+    const landing = screen.getByRole("button", {
+      name: cellName(copy, "1", "1960", "0"),
+    });
+    expect(landing).toHaveAttribute("tabindex", "0");
+    landing.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(
+      screen.getByRole("button", { name: cellName(copy, "2", "1960", "0") }),
+    ).toHaveFocus();
+  });
+
+  it("gives a cell tabIndex 0 when the empty mesh later gains rows", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    const view = renderWithProviders(
+      <TooltipProvider>
+        <YearMonthMatrix
+          result={yearMonthMatrix([
+            metricsCase({
+              slug: "year-only",
+              datePrecision: "YEAR",
+              occurredYear: 1954,
+              occurredMonth: null,
+              occurredDay: null,
+            }),
+          ])}
+          filters={EMPTY_FILTERS}
+          view={EMPTY_VIEW}
+        />
+      </TooltipProvider>,
+      defaultLocale,
+    );
+
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+
+    view.rerender(
+      matrixTree(
+        [
+          metricsCase({
+            slug: "june",
+            datePrecision: "MONTH",
+            occurredYear: 1960,
+            occurredMonth: 6,
+            occurredDay: null,
+          }),
+        ],
+        defaultLocale,
+        EMPTY_FILTERS,
+      ),
+    );
+
+    const landing = screen.getByRole("button", {
+      name: cellName(copy, "1", "1960", "0"),
+    });
+    expect(landing).toHaveAttribute("tabindex", "0");
+    landing.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(
+      screen.getByRole("button", { name: cellName(copy, "2", "1960", "0") }),
+    ).toHaveFocus();
   });
 });

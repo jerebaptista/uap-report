@@ -19,6 +19,7 @@ import {
   shareOfDenominator,
   yearMonthGrid,
   type MatrixResult,
+  type YearMonthGridRow,
 } from "@/metrics/aggregate";
 import { applySelection } from "@/metrics/filter";
 import { metricsHref, type FilterState, type ViewState } from "@/metrics/url";
@@ -48,6 +49,18 @@ function cellId(year: string, month: string) {
   return `mesh-${year}-${month}`;
 }
 
+function resolveMeshFocus(
+  rows: YearMonthGridRow[],
+  focus: { year: string; month: string },
+) {
+  if (rows.length === 0) return { year: "", month: "01" };
+  const row = rows.find((item) => item.year === focus.year) ?? rows[0];
+  const month = row.cells.some((cell) => cell.month === focus.month)
+    ? focus.month
+    : "01";
+  return { year: row.year, month };
+}
+
 export function YearMonthMatrix({
   result,
   filters,
@@ -66,6 +79,7 @@ export function YearMonthMatrix({
     0,
   );
   const [focus, setFocus] = useState({ year: rows[0]?.year ?? "", month: "01" });
+  const activeFocus = resolveMeshFocus(rows, focus);
   const gridRef = useRef<HTMLDivElement>(null);
 
   function go(nextFilters: FilterState) {
@@ -114,9 +128,9 @@ export function YearMonthMatrix({
   }
 
   function onGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const yearIndex = rows.findIndex((row) => row.year === focus.year);
+    const yearIndex = rows.findIndex((row) => row.year === activeFocus.year);
     const monthIndex = rows[yearIndex]?.cells.findIndex(
-      (cell) => cell.month === focus.month,
+      (cell) => cell.month === activeFocus.month,
     );
     if (yearIndex < 0 || monthIndex === undefined || monthIndex < 0) return;
 
@@ -209,7 +223,8 @@ export function YearMonthMatrix({
                   {row.cells.map((cell) => {
                     const selected = filters.ym.includes(`${row.year}-${cell.month}`);
                     const focused =
-                      focus.year === row.year && focus.month === cell.month;
+                      activeFocus.year === row.year &&
+                      activeFocus.month === cell.month;
                     return (
                       <div key={cell.month} role="gridcell">
                         <Button
