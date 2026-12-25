@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildCaseLinkIndex,
   parseMarkdown,
+  resolveCaseTarget,
+  stripFrontmatter,
   type MarkdownInline,
 } from "./markdown";
 
@@ -17,6 +19,42 @@ function collectCaseLinks(nodes: MarkdownInline[], found: string[]) {
     if (node.type === "caseLink") found.push(node.slug);
     if ("children" in node) collectCaseLinks(node.children, found);
   }
+}
+
+function collectLinks(nodes: MarkdownInline[], found: Array<{ href: string }>) {
+  for (const node of nodes) {
+    if (node.type === "link") found.push({ href: node.href });
+    if ("children" in node) collectLinks(node.children, found);
+  }
+}
+
+function links(markdown: string) {
+  const found: Array<{ href: string }> = [];
+  for (const block of parseMarkdown(markdown, index)) {
+    if (block.type === "list") {
+      for (const item of block.items) collectLinks(item, found);
+    } else if (block.type === "table") {
+      for (const cell of block.headers) collectLinks(cell, found);
+      for (const row of block.rows) {
+        for (const cell of row) collectLinks(cell, found);
+      }
+    } else if ("children" in block) {
+      collectLinks(block.children, found);
+    }
+  }
+  return found;
+}
+
+function plainText(markdown: string) {
+  const blocks = parseMarkdown(markdown, index);
+  return blocks
+    .map((block) => {
+      if (!("children" in block)) return "";
+      return block.children
+        .map((node) => (node.type === "text" ? node.value : ""))
+        .join("");
+    })
+    .join("");
 }
 
 function caseLinks(markdown: string) {
@@ -84,5 +122,35 @@ describe("parseMarkdown", () => {
       index,
     );
     expect(blocks.map((block) => block.type)).toEqual(["heading", "table"]);
+  });
+
+  it("does not treat a leading horizontal rule as YAML frontmatter", () => {
+    const source = "---\n\nTexto depois da linha.\n\n---\n";
+    expect(stripFrontmatter(source)).toBe(source);
+    const blocks = parseMarkdown(source, index);
+    expect(blocks.map((block) => block.type)).toEqual(["hr", "paragraph", "hr"]);
+  });
+
+  it("keeps balanced parentheses and optional titles in Markdown URLs", () => {
+    expect(links("[Varginha](https://pt.wikipedia.org/wiki/Caso_Varginha_(Brasil))")).toEqual([
+      { href: "https://pt.wikipedia.org/wiki/Caso_Varginha_(Brasil)" },
+    ]);
+    expect(links('[Fonte](https://example.org/fonte "Arquivo")')).toEqual([
+      { href: "https://example.org/fonte" },
+    ]);
+  });
+
+  it("does not turn a protocol-relative href into an external link", () => {
+    expect(links("[x](//evil.com)")).toEqual([]);
+    expect(plainText("[x](//evil.com)")).toBe("x");
+  });
+
+  it("keeps Object.prototype names as plain text", () => {
+    expect(resolveCaseTarget("toString", index)).toBeNull();
+    expect(resolveCaseTarget("constructor", index)).toBeNull();
+    expect(caseLinks("[[toString]]")).toEqual([]);
+    expect(plainText("[[toString]]")).toBe("toString");
+    expect(caseLinks("[x](constructor)")).toEqual([]);
+    expect(plainText("[x](constructor)")).toBe("x");
   });
 });

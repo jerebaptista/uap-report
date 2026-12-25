@@ -6,8 +6,8 @@ export type CaseLinkIndex = {
 export function buildCaseLinkIndex(
   cases: ReadonlyArray<{ slug: string; caseCode: string | null }>,
 ): CaseLinkIndex {
-  const slugs: Record<string, string> = {};
-  const codes: Record<string, string> = {};
+  const slugs: Record<string, string> = Object.create(null);
+  const codes: Record<string, string> = Object.create(null);
   for (const record of cases) {
     slugs[record.slug] = record.slug;
     if (record.caseCode !== null) codes[record.caseCode] = record.slug;
@@ -21,18 +21,22 @@ function stripCasePrefix(raw: string): string {
   return target;
 }
 
+function lookupCase(map: Record<string, string>, key: string): string | null {
+  return Object.hasOwn(map, key) ? map[key] : null;
+}
+
 export function resolveCaseTarget(raw: string, index: CaseLinkIndex): string | null {
   const target = stripCasePrefix(raw);
   if (target === "") return null;
-  if (/^\d{4}$/.test(target)) return index.codes[target] ?? null;
+  if (/^\d{4}$/.test(target)) return lookupCase(index.codes, target);
   if (target.startsWith("/cases/")) {
     return resolveCaseTarget(target.slice("/cases/".length), index);
   }
   const coded = /^(\d{4})[_-](.+)$/.exec(target);
   if (coded) {
-    return index.codes[coded[1]] ?? index.slugs[coded[2]] ?? null;
+    return lookupCase(index.codes, coded[1]) ?? lookupCase(index.slugs, coded[2]);
   }
-  return index.slugs[target] ?? null;
+  return lookupCase(index.slugs, target);
 }
 
 export type MarkdownInline =
@@ -53,14 +57,64 @@ export type MarkdownBlock =
 
 export function stripFrontmatter(source: string): string {
   const text = source.replace(/^\uFEFF/, "");
-  if (!text.startsWith("---")) return text;
-  const end = text.indexOf("\n---", 3);
-  if (end === -1) return text;
-  return text.slice(end + 4).replace(/^\s+/, "");
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  if (match === null) return text;
+  if (!/^[\t ]*[\w.-]+\s*:/m.test(match[1])) return text;
+  return text.slice(match[0].length).replace(/^\s+/, "");
 }
 
 function isSafeHref(href: string): boolean {
-  return /^(https?:\/\/|\/)/i.test(href);
+  return /^(https?:\/\/|\/(?!\/))/i.test(href);
+}
+
+function readMarkdownDestination(
+  source: string,
+  start: number,
+): { href: string; end: number } | null {
+  let i = start;
+  while (source[i] === " " || source[i] === "\t") i += 1;
+  if (i >= source.length) return null;
+
+  let href = "";
+  if (source[i] === "<") {
+    const close = source.indexOf(">", i + 1);
+    if (close === -1) return null;
+    href = source.slice(i + 1, close).trim();
+    i = close + 1;
+  } else {
+    let depth = 0;
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === " " || ch === "\t" || ch === "\n") break;
+      if (ch === "(") {
+        depth += 1;
+        href += ch;
+        i += 1;
+        continue;
+      }
+      if (ch === ")") {
+        if (depth === 0) break;
+        depth -= 1;
+        href += ch;
+        i += 1;
+        continue;
+      }
+      href += ch;
+      i += 1;
+    }
+  }
+  if (href === "") return null;
+
+  while (source[i] === " " || source[i] === "\t") i += 1;
+  if (source[i] === '"' || source[i] === "'") {
+    const quote = source[i];
+    const close = source.indexOf(quote, i + 1);
+    if (close === -1) return null;
+    i = close + 1;
+    while (source[i] === " " || source[i] === "\t") i += 1;
+  }
+  if (source[i] !== ")") return null;
+  return { href, end: i + 1 };
 }
 
 function parseInlines(source: string, index: CaseLinkIndex): MarkdownInline[] {
@@ -88,20 +142,23 @@ function parseInlines(source: string, index: CaseLinkIndex): MarkdownInline[] {
       continue;
     }
 
-    const mdLink = /^\[([^\]]+)\]\(([^)]+)\)/.exec(rest);
+    const mdLink = /^\[([^\]]+)\]\(/.exec(rest);
     if (mdLink) {
-      const href = mdLink[2].trim();
-      const children = parseInlines(mdLink[1], index);
-      const slug = resolveCaseTarget(href, index);
-      if (slug !== null) {
-        nodes.push({ type: "caseLink", slug, children });
-      } else if (isSafeHref(href)) {
-        nodes.push({ type: "link", href, children });
-      } else {
-        nodes.push(...children);
+      const destination = readMarkdownDestination(rest, mdLink[0].length);
+      if (destination !== null) {
+        const href = destination.href;
+        const children = parseInlines(mdLink[1], index);
+        const slug = resolveCaseTarget(href, index);
+        if (slug !== null) {
+          nodes.push({ type: "caseLink", slug, children });
+        } else if (isSafeHref(href)) {
+          nodes.push({ type: "link", href, children });
+        } else {
+          nodes.push(...children);
+        }
+        rest = rest.slice(destination.end);
+        continue;
       }
-      rest = rest.slice(mdLink[0].length);
-      continue;
     }
 
     const code = /^`([^`]+)`/.exec(rest);

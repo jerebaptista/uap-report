@@ -118,8 +118,8 @@ describeWithDatabase("wiki reads on PostgreSQL with PostGIS", () => {
     try {
       await expect(loadWikiList()).resolves.toMatchObject({
         tags: {
-          tags: [{ slug: "noite", labelPtBr: "Noite", labelPtPt: null }],
-          tagsBySlug: { "fixture-tagged-case": ["noite"] },
+          tags: [{ slug: "tema:noite", labelPtBr: "Noite", labelPtPt: null }],
+          tagsBySlug: { "fixture-tagged-case": ["tema:noite"] },
         },
       });
     } finally {

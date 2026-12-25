@@ -12,6 +12,38 @@ export type WikiTagIndex = {
   tagsBySlug: Record<string, string[]>;
 };
 
+export function wikiTagKey(namespace: string, slug: string): string {
+  return `${namespace}:${slug}`;
+}
+
+export function buildWikiTagIndex(
+  rows: ReadonlyArray<{
+    caseSlug: string;
+    namespace: string;
+    slug: string;
+    labelPtBr: string;
+    labelPtPt: string | null;
+  }>,
+): WikiTagIndex {
+  const tagsBySlug: Record<string, string[]> = {};
+  const tags = new Map<string, WikiTagIndex["tags"][number]>();
+  for (const row of rows) {
+    const key = wikiTagKey(row.namespace, row.slug);
+    tags.set(key, {
+      slug: key,
+      labelPtBr: row.labelPtBr,
+      labelPtPt: row.labelPtPt,
+    });
+    const assigned = tagsBySlug[row.caseSlug] ?? [];
+    if (!assigned.includes(key)) assigned.push(key);
+    tagsBySlug[row.caseSlug] = assigned;
+  }
+  return {
+    tags: [...tags.values()].sort((a, b) => a.slug.localeCompare(b.slug)),
+    tagsBySlug,
+  };
+}
+
 export const EMPTY_WIKI_TAGS: WikiTagIndex = { tags: [], tagsBySlug: {} };
 
 export function wikiHasTagData(index: WikiTagIndex): boolean {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyWikiFilters, wikiHasTagData } from "./filter";
+import { applyWikiFilters, buildWikiTagIndex, wikiHasTagData } from "./filter";
 import { wikiCase } from "./test-fixture";
 import { EMPTY_WIKI_FILTERS } from "./url";
 
@@ -75,6 +75,37 @@ describe("applyWikiFilters", () => {
       applyWikiFilters([yearOnly, january], { ...EMPTY_WIKI_FILTERS, tag: ["noite"] }, tags).map(
         (record) => record.slug,
       ),
+    ).toEqual(["varginha"]);
+  });
+
+  it("keeps tags with the same slug in different namespaces apart", () => {
+    const tags = buildWikiTagIndex([
+      {
+        caseSlug: "varginha",
+        namespace: "tema",
+        slug: "noite",
+        labelPtBr: "Noite",
+        labelPtPt: "Noite",
+      },
+      {
+        caseSlug: "year-only",
+        namespace: "fenomeno",
+        slug: "noite",
+        labelPtBr: "Noite lunar",
+        labelPtPt: null,
+      },
+    ]);
+    expect(tags.tags.map((tag) => tag.slug)).toEqual(["fenomeno:noite", "tema:noite"]);
+    expect(tags.tagsBySlug).toEqual({
+      varginha: ["tema:noite"],
+      "year-only": ["fenomeno:noite"],
+    });
+    expect(
+      applyWikiFilters(
+        [yearOnly, january],
+        { ...EMPTY_WIKI_FILTERS, tag: ["tema:noite"] },
+        tags,
+      ).map((record) => record.slug),
     ).toEqual(["varginha"]);
   });
 });

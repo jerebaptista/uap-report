@@ -97,6 +97,10 @@ export function WikiFilters({
     router.replace(wikiHref(showTags ? next : { ...next, tag: [] }), { scroll: false });
   }
 
+  function goKeepingQuery(next: Omit<WikiFilterState, "q">) {
+    go({ ...next, q: query.trim() });
+  }
+
   const chips: Array<{ key: string; label: string; clear: () => void }> = [];
   if (filters.q !== "") {
     chips.push({
@@ -109,7 +113,8 @@ export function WikiFilters({
     chips.push({
       key: `year:${year}`,
       label: copy.chip.replace("{label}", copy.year).replace("{value}", String(year)),
-      clear: () => go({ ...filters, year: filters.year.filter((item) => item !== year) }),
+      clear: () =>
+        goKeepingQuery({ ...filters, year: filters.year.filter((item) => item !== year) }),
     });
   }
   for (const month of filters.month) {
@@ -118,7 +123,8 @@ export function WikiFilters({
       label: copy.chip
         .replace("{label}", copy.month)
         .replace("{value}", copy.months[String(month) as keyof typeof copy.months]),
-      clear: () => go({ ...filters, month: filters.month.filter((item) => item !== month) }),
+      clear: () =>
+        goKeepingQuery({ ...filters, month: filters.month.filter((item) => item !== month) }),
     });
   }
   if (showTags) {
@@ -129,7 +135,8 @@ export function WikiFilters({
       chips.push({
         key: `tag:${tag}`,
         label: copy.chip.replace("{label}", copy.tag).replace("{value}", value),
-        clear: () => go({ ...filters, tag: filters.tag.filter((item) => item !== tag) }),
+        clear: () =>
+          goKeepingQuery({ ...filters, tag: filters.tag.filter((item) => item !== tag) }),
       });
     }
   }
@@ -157,7 +164,9 @@ export function WikiFilters({
             label={copy.year}
             options={years}
             selected={filters.year.map(String)}
-            onToggle={(value) => go({ ...filters, year: toggleWikiValue(filters.year, Number(value)) })}
+            onToggle={(value) =>
+              goKeepingQuery({ ...filters, year: toggleWikiValue(filters.year, Number(value)) })
+            }
           />
           <FilterMenu
             label={copy.month}
@@ -165,7 +174,10 @@ export function WikiFilters({
             selected={filters.month.map(String)}
             optionLabel={(value) => copy.months[value as keyof typeof copy.months]}
             onToggle={(value) =>
-              go({ ...filters, month: toggleWikiValue(filters.month, Number(value)) })
+              goKeepingQuery({
+                ...filters,
+                month: toggleWikiValue(filters.month, Number(value)),
+              })
             }
           />
           {showTags ? (
@@ -178,7 +190,9 @@ export function WikiFilters({
                 if (locale === "pt-PT") return record?.labelPtPt ?? record?.labelPtBr ?? value;
                 return record?.labelPtBr ?? value;
               }}
-              onToggle={(value) => go({ ...filters, tag: toggleWikiValue(filters.tag, value) })}
+              onToggle={(value) =>
+                goKeepingQuery({ ...filters, tag: toggleWikiValue(filters.tag, value) })
+              }
             />
           ) : null}
         </div>

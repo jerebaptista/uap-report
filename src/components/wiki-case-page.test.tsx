@@ -180,17 +180,140 @@ describe.each(locales)("WikiCasePage in %s", (locale) => {
       "href",
       "https://example.org/fonte",
     );
+    expect(screen.getByRole("link", { name: "Fonte fixture" })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
     expect(screen.getByRole("link", { name: "PDF do Drive" })).toHaveAttribute(
       "href",
       "https://drive.google.com/file/d/fixture/view",
     );
     expect(screen.getByRole("link", { name: "PDF do Drive" })).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "PDF do Drive" })).toHaveAttribute(
+      "rel",
+      "noopener noreferrer",
+    );
     expect(screen.queryByRole("img", { name: "PDF do Drive" })).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Foto pendente" })).toHaveAttribute(
       "src",
       "https://storage.example.org/pending.jpg",
     );
     expect(screen.getByText(copy.shareLabel)).toBeInTheDocument();
+  });
+
+  it("does not render javascript or data URLs as source links or images", async () => {
+    loadWikiCasePage.mockResolvedValue(
+      detail({
+        sources: [
+          {
+            id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            sourceDocumentId: null,
+            kind: "ARTICLE",
+            title: "Fonte javascript",
+            url: "javascript:alert(1)",
+            archiveUrl: null,
+            publisher: null,
+            author: null,
+            referenceCode: null,
+            publishedOn: null,
+            position: 0,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+          {
+            id: "bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            sourceDocumentId: null,
+            kind: "ARTICLE",
+            title: "Fonte data",
+            url: "data:text/html,fonte",
+            archiveUrl: null,
+            publisher: null,
+            author: null,
+            referenceCode: null,
+            publishedOn: null,
+            position: 1,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+        ],
+        media: [
+          {
+            id: "cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            kind: "PHOTO",
+            storageUrl: "javascript:alert(1)",
+            sourceUrl: null,
+            archiveUrl: null,
+            authorOrCollection: null,
+            licenseType: "RESTRICTED_PENDING",
+            attributionText: null,
+            caption: "Foto javascript",
+            isApproved: false,
+            reviewedBy: null,
+            position: 0,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+          {
+            id: "dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            kind: "PHOTO",
+            storageUrl: "data:image/png;base64,aaaa",
+            sourceUrl: null,
+            archiveUrl: null,
+            authorOrCollection: null,
+            licenseType: "RESTRICTED_PENDING",
+            attributionText: null,
+            caption: "Foto data",
+            isApproved: false,
+            reviewedBy: null,
+            position: 1,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+        ],
+      }),
+    );
+
+    renderWithProviders(await WikiCasePage({ caseRef: "caso-itupeva" }), locale);
+
+    expect(screen.getByText("Fonte javascript")).toBeInTheDocument();
+    expect(screen.getByText("Fonte data")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Fonte javascript" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Fonte data" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Foto javascript" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Foto data" })).not.toBeInTheDocument();
+    expect(screen.getByText("Foto javascript")).toBeInTheDocument();
+    expect(screen.getByText("Foto data")).toBeInTheDocument();
+  });
+
+  it("links a source to the archive URL when the original URL is missing", async () => {
+    loadWikiCasePage.mockResolvedValue(
+      detail({
+        sources: [
+          {
+            id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
+            sourceDocumentId: null,
+            kind: "ARTICLE",
+            title: "Fonte arquivada",
+            url: null,
+            archiveUrl: "https://archive.example.org/fonte",
+            publisher: null,
+            author: null,
+            referenceCode: null,
+            publishedOn: null,
+            position: 0,
+            createdAt: new Date("2026-12-01T00:00:00.000Z"),
+          },
+        ],
+      }),
+    );
+
+    renderWithProviders(await WikiCasePage({ caseRef: "caso-itupeva" }), locale);
+
+    expect(screen.getByRole("link", { name: "Fonte arquivada" })).toHaveAttribute(
+      "href",
+      "https://archive.example.org/fonte",
+    );
   });
 
   it("warns and returns to the list when the case does not exist", async () => {

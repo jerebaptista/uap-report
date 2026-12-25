@@ -1,5 +1,5 @@
 import type { CaseWikiDetail, MetricsCase, MetricsCaseFailure } from "@/domain";
-import { EMPTY_WIKI_TAGS, type WikiTagIndex } from "@/wiki/filter";
+import { buildWikiTagIndex, EMPTY_WIKI_TAGS, type WikiTagIndex } from "@/wiki/filter";
 
 import { loadCaseWikiDetail, loadMetricsCases } from "./metrics-cases";
 import { getServerDatabase } from "./runtime";
@@ -22,25 +22,18 @@ async function listWikiTags(): Promise<WikiTagIndex> {
     where: { tag: { status: "ACTIVE" } },
     select: {
       case: { select: { slug: true } },
-      tag: { select: { slug: true, labelPtBr: true, labelPtPt: true } },
+      tag: { select: { namespace: true, slug: true, labelPtBr: true, labelPtPt: true } },
     },
   });
-  const tagsBySlug: Record<string, string[]> = {};
-  const tags = new Map<string, WikiTagIndex["tags"][number]>();
-  for (const row of rows) {
-    tags.set(row.tag.slug, {
+  return buildWikiTagIndex(
+    rows.map((row) => ({
+      caseSlug: row.case.slug,
+      namespace: row.tag.namespace,
       slug: row.tag.slug,
       labelPtBr: row.tag.labelPtBr,
       labelPtPt: row.tag.labelPtPt,
-    });
-    const assigned = tagsBySlug[row.case.slug] ?? [];
-    if (!assigned.includes(row.tag.slug)) assigned.push(row.tag.slug);
-    tagsBySlug[row.case.slug] = assigned;
-  }
-  return {
-    tags: [...tags.values()].sort((a, b) => a.slug.localeCompare(b.slug)),
-    tagsBySlug,
-  };
+    })),
+  );
 }
 
 async function listArticleSlugs(): Promise<string[]> {

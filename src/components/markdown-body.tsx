@@ -32,18 +32,20 @@ function Inline({ nodes }: { nodes: MarkdownInline[] }) {
             {node.value}
           </code>
         );
-      case "link":
+      case "link": {
+        const external = /^https?:\/\//i.test(node.href);
         return (
           <a
             key={key}
             href={node.href}
             className="text-primary underline-offset-4 hover:underline"
-            rel={node.href.startsWith("http") ? "noreferrer" : undefined}
-            target={node.href.startsWith("http") ? "_blank" : undefined}
+            rel={external ? "noopener noreferrer" : undefined}
+            target={external ? "_blank" : undefined}
           >
             <Inline nodes={node.children} />
           </a>
         );
+      }
       case "caseLink":
         return (
           <Link
