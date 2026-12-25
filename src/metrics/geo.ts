@@ -67,6 +67,16 @@ export function caseWikiHref(slug: string): string {
   return `${CASE_WIKI_PATH_PREFIX}${encodeURIComponent(slug)}`;
 }
 
+export function pinsAtCoordinate(
+  pins: readonly MapPin[],
+  latitude: number,
+  longitude: number,
+): MapPin[] {
+  return pins.filter(
+    (pin) => pin.latitude === latitude && pin.longitude === longitude,
+  );
+}
+
 export function ufChoropleth(cases: readonly MetricsCase[]): SeriesResult {
   const counts = new Map<string, number>(BRAZIL_UFS.map((uf) => [uf, 0]));
   const reasons: Array<ExclusionReason | null> = [];

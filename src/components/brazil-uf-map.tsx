@@ -13,7 +13,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { useI18n } from "@/i18n/provider";
 import type { SeriesBucket } from "@/metrics/aggregate";
-import { colorLevel, type MapPin, UF_GEOJSON_PATH } from "@/metrics/geo";
+import {
+  colorLevel,
+  type MapPin,
+  pinsAtCoordinate,
+  UF_GEOJSON_PATH,
+} from "@/metrics/geo";
 import type { GeoView } from "@/metrics/url";
 
 type MapTheme = "light" | "dark";
@@ -133,17 +138,14 @@ function pinsFromClick(
   const rendered = map.queryRenderedFeatures(event.point, { layers: [PIN_LAYER] });
   const features = rendered.length > 0 ? rendered : (event.features ?? []);
   const lookup = new Map(known.map((pin) => [pin.slug, pin]));
-  const seen = new Set<string>();
-  const pins: MapPin[] = [];
   for (const feature of features) {
     const slug = feature.properties?.slug;
-    if (typeof slug !== "string" || slug === "" || seen.has(slug)) continue;
+    if (typeof slug !== "string" || slug === "") continue;
     const pin = lookup.get(slug);
     if (!pin) continue;
-    seen.add(slug);
-    pins.push(pin);
+    return pinsAtCoordinate(known, pin.latitude, pin.longitude);
   }
-  return pins;
+  return [];
 }
 
 export function BrazilUfMap({
@@ -159,7 +161,7 @@ export function BrazilUfMap({
   geo: GeoView;
   selectedUfs: readonly string[];
   onSelectUf: (uf: string) => void;
-  onOpenPins: (pins: MapPin[]) => void;
+  onOpenPins: (pins: MapPin[], point: { x: number; y: number }) => void;
 }) {
   const { dictionary } = useI18n();
   const { resolvedTheme } = useTheme();
@@ -322,7 +324,12 @@ export function BrazilUfMap({
       });
       created.on("click", PIN_LAYER, (event: MapLayerMouseEvent) => {
         const clicked = pinsFromClick(created, event, latest.current.pins);
-        if (clicked.length > 0) latest.current.onOpenPins(clicked);
+        if (clicked.length > 0) {
+          latest.current.onOpenPins(clicked, {
+            x: event.point?.x ?? 0,
+            y: event.point?.y ?? 0,
+          });
+        }
       });
       for (const layer of [UF_FILL, PIN_LAYER]) {
         created.on("mouseenter", layer, () => {
