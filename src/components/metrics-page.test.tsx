@@ -161,6 +161,7 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByText(dictionary.metrics.environmentTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.objectsTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.beingsTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.witnessesTitle)).toBeInTheDocument();
     expect(
       screen.getByText(dictionary.metrics.documentaryTitle),
     ).toBeInTheDocument();
@@ -819,6 +820,82 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
       environment.compareDocumentPosition(objects) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("joins witness counts on the server, counts redacted rows, and keeps URL filters", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({ slug: "with-witnesses", caseCode: "7383", occurredYear: 1954 }),
+        metricsCase({ slug: "later", caseCode: "2002", occurredYear: 1977 }),
+      ],
+      failures: [],
+    });
+    loadMetricsChildren.mockResolvedValue([
+      {
+        caseCode: "7383",
+        slug: "with-witnesses",
+        objectCount: 0,
+        beingCount: 0,
+        witnesses: [
+          {
+            sex: null,
+            personSex: "UNKNOWN",
+            ageYears: null,
+            ageBracket: null,
+            occupation: null,
+            redactedAt: new Date("2020-01-01T00:00:00.000Z"),
+            personRedactedAt: new Date("2020-01-01T00:00:00.000Z"),
+          },
+          {
+            sex: null,
+            personSex: "UNKNOWN",
+            ageYears: null,
+            ageBracket: null,
+            occupation: null,
+            redactedAt: null,
+            personRedactedAt: null,
+          },
+        ],
+      },
+      {
+        caseCode: "2002",
+        slug: "later",
+        objectCount: 0,
+        beingCount: 0,
+        witnesses: [],
+      },
+    ]);
+
+    await renderMetricsPage({ year: "1954" });
+    const copy = getDictionary(locale).metrics;
+
+    expect(
+      screen.getByText(
+        copy.witnessesCoverage.replace("{included}", "1").replace("{total}", "1"),
+      ),
+    ).toBeInTheDocument();
+    const objects = screen.getByText(copy.objectsTitle);
+    const witnesses = screen.getByText(copy.witnessesTitle);
+    expect(
+      objects.compareDocumentPosition(witnesses) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText(/zero testemunhas/i)).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    const witnessCard = witnesses.closest("[data-slot='card']");
+    expect(witnessCard).not.toBeNull();
+    await user.click(
+      witnessCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    const multipleRow = screen
+      .getByRole("cell", { name: copy.witnessCountBuckets.multiple })
+      .closest("tr");
+    const singleRow = screen
+      .getByRole("cell", { name: copy.witnessCountBuckets.single })
+      .closest("tr");
+    expect(multipleRow).toHaveTextContent("1");
+    expect(singleRow).toHaveTextContent("0");
   });
 
   it("keeps child counts for a metrics case whose caseCode is null", async () => {

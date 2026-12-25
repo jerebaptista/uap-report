@@ -13,6 +13,7 @@ import { MetricsFilters } from "@/components/metrics-filters";
 import { ObjectsBeingsReport } from "@/components/objects-beings-report";
 import { SeasonalSeries } from "@/components/seasonal-series";
 import { UfMapReport } from "@/components/uf-map-report";
+import { WitnessCountReport } from "@/components/witness-count-report";
 import { YearMonthMatrix } from "@/components/year-month-matrix";
 import { PageShell } from "@/components/page-shell";
 import { RetryMetricsButton } from "@/components/retry-metrics-button";
@@ -52,6 +53,7 @@ import {
   hynekSeries,
   hynekValleeMatrix,
   objectCountSeries,
+  witnessCountSeries,
   yearMonthMatrix,
   type HistoryGrain,
 } from "@/metrics/aggregate";
@@ -164,7 +166,7 @@ export async function MetricsPage({
   const childrenBySlug = new Map(
     children.map((row) => [row.slug, row] as const),
   );
-  const objectBeingRecords = filtered.map((record) => {
+  const childRecords = filtered.map((record) => {
     const child =
       (record.caseCode === null
         ? undefined
@@ -173,10 +175,12 @@ export async function MetricsPage({
     return {
       objectCount: child?.objectCount ?? 0,
       beingCount: child?.beingCount ?? 0,
+      witnessCount: child?.witnesses.length ?? 0,
     };
   });
-  const objects = objectCountSeries(objectBeingRecords);
-  const beings = beingsSeries(objectBeingRecords);
+  const objects = objectCountSeries(childRecords);
+  const beings = beingsSeries(childRecords);
+  const witnesses = witnessCountSeries(childRecords);
   const documentaryCases = applyMetricsFilters(cases, parsed.filters, {
     ignoreDimension: ORIGIN_DIMENSIONS.documentaryBacking,
   });
@@ -373,6 +377,11 @@ export async function MetricsPage({
             {casesCount > 0 ? (
               <div className="md:col-span-2">
                 <ObjectsBeingsReport objects={objects} beings={beings} />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <WitnessCountReport result={witnesses} />
               </div>
             ) : null}
             {casesCount > 0 ? (

@@ -22,7 +22,8 @@ export type ExclusionReason =
   | "missingEffect"
   | "missingEnvironment"
   | "missingObjects"
-  | "missingBeings";
+  | "missingBeings"
+  | "missingWitnesses";
 
 export type ExcludedGroup = {
   reason: ExclusionReason;
@@ -877,6 +878,39 @@ export function objectCountSeries(
     }
     reasons.push(null);
     if (record.objectCount === 1) single += 1;
+    else multiple += 1;
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = records.length;
+  return {
+    buckets: [
+      { key: "single", count: single },
+      { key: "multiple", count: multiple },
+    ],
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
+}
+
+export type WitnessCountRecord = {
+  witnessCount: number;
+};
+
+export function witnessCountSeries(
+  records: readonly WitnessCountRecord[],
+): SeriesResult {
+  let single = 0;
+  let multiple = 0;
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of records) {
+    if (record.witnessCount < 1) {
+      reasons.push("missingWitnesses");
+      continue;
+    }
+    reasons.push(null);
+    if (record.witnessCount === 1) single += 1;
     else multiple += 1;
   }
   const { unknownCount, excluded } = collectExcluded(reasons);

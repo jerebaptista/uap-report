@@ -36,6 +36,7 @@ import {
   yearSeries,
   beingsSeries,
   objectCountSeries,
+  witnessCountSeries,
 } from "./aggregate";
 import { metricsCase } from "./test-fixture";
 
@@ -1132,6 +1133,56 @@ describe("objectCountSeries", () => {
     expect(result.denominator).toBe(0);
     expect(result.unknownCount).toBe(1);
     expect(result.excluded).toEqual([{ reason: "missingObjects", count: 1 }]);
+    expectInvariant(result);
+  });
+});
+
+describe("witnessCountSeries", () => {
+  it("splits single and multiple witnesses and treats zero child rows as missing", () => {
+    const result = witnessCountSeries([
+      { witnessCount: 1 },
+      { witnessCount: 3 },
+      { witnessCount: 0 },
+      { witnessCount: 0 },
+    ]);
+
+    expect(result.buckets).toEqual([
+      { key: "single", count: 1 },
+      { key: "multiple", count: 1 },
+    ]);
+    expect(result.denominator).toBe(2);
+    expect(result.unknownCount).toBe(2);
+    expect(result.total).toBe(4);
+    expect(result.excluded).toEqual([{ reason: "missingWitnesses", count: 2 }]);
+    expectInvariant(result);
+  });
+
+  it("never counts a case without witness rows as zero witnesses", () => {
+    const result = witnessCountSeries([{ witnessCount: 0 }]);
+
+    expect(result.buckets).toEqual([
+      { key: "single", count: 0 },
+      { key: "multiple", count: 0 },
+    ]);
+    expect(result.denominator).toBe(0);
+    expect(result.unknownCount).toBe(1);
+    expect(result.excluded).toEqual([{ reason: "missingWitnesses", count: 1 }]);
+    expectInvariant(result);
+  });
+
+  it("keeps the unfiltered production split of one multi-witness case", () => {
+    const result = witnessCountSeries([
+      { witnessCount: 3 },
+      ...Array.from({ length: 162 }, () => ({ witnessCount: 0 })),
+    ]);
+
+    expect(result.buckets).toEqual([
+      { key: "single", count: 0 },
+      { key: "multiple", count: 1 },
+    ]);
+    expect(result.denominator).toBe(1);
+    expect(result.unknownCount).toBe(162);
+    expect(result.total).toBe(163);
     expectInvariant(result);
   });
 });

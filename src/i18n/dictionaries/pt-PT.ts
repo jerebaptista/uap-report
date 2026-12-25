@@ -412,6 +412,22 @@ export const ptPT: Dictionary = {
     beingsWithBeings: "Casos com seres registados",
     beingsEmpty: "Nenhum caso com seres registados neste recorte.",
     tableBeings: "Seres",
+    witnessesTitle: "Testemunha única e múltiplas testemunhas",
+    witnessesCoverage: "{included} de {total} casos com testemunhas registadas",
+    witnessesExcludedSummary: "{count} de fora",
+    witnessesExcluded: "{count} de fora: {reasons}",
+    witnessesExcludedItem: "{reason} {count}",
+    witnessesReasons: {
+      missingWitnesses: "testemunhas não registadas",
+    },
+    witnessesShareNote:
+      "A percentagem de cada barra é a parcela dos casos com testemunhas registadas.",
+    witnessesEmpty: "Nenhum caso com testemunhas registadas neste recorte.",
+    witnessCountBuckets: {
+      single: "Testemunha única",
+      multiple: "Múltiplas testemunhas",
+    },
+    tableWitnesses: "Testemunhas",
     documentaryTitle: "Lastro documental",
     documentaryCoverage:
       "{withSource} de {total} casos com fonte e {withMedia} com multimédia.",
