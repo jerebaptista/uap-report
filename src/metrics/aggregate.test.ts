@@ -10,6 +10,10 @@ import {
   daySeries,
   LEAP_YEAR_MONTH_DAYS,
   hynekSeries,
+  hynekValleeGrid,
+  hynekValleeMatrix,
+  HYNEK_REPORT_SCALES,
+  VALLEE_CLASS_ORDER,
   monthSeries,
   shareOfDenominator,
   meshLevel,
@@ -510,5 +514,107 @@ describe("other series invariants", () => {
     expect(hynekSeries([exact, missingHynek]).excluded).toEqual([
       { reason: "missingHynek", count: 1 },
     ]);
+  });
+
+  it("fills the eight Hynek bars in scale order, including empty CE V", () => {
+    const result = hynekSeries([
+      metricsCase({ slug: "nl", hynekScale: "NL" }),
+      metricsCase({ slug: "dd", hynekScale: "DD" }),
+      metricsCase({ slug: "ce-iii", hynekScale: "CE_III" }),
+    ]);
+    expect(result.buckets.map((bucket) => bucket.key)).toEqual([...HYNEK_REPORT_SCALES]);
+    expect(result.buckets.find((bucket) => bucket.key === "CE_V")).toEqual({
+      key: "CE_V",
+      count: 0,
+    });
+    expect(result.buckets.find((bucket) => bucket.key === "CE_III")?.count).toBe(1);
+    expect(result.denominator).toBe(3);
+    expectInvariant(result);
+  });
+
+  it("keeps a recorded CE III subtype on its own bar without inventing unused subtypes", () => {
+    const result = hynekSeries([
+      metricsCase({ slug: "ce-iii", hynekScale: "CE_III" }),
+      metricsCase({ slug: "ce-iii-a", hynekScale: "CE_III_A" }),
+    ]);
+    expect(result.buckets.map((bucket) => bucket.key)).toEqual([
+      "NL",
+      "DD",
+      "RV",
+      "CE_I",
+      "CE_II",
+      "CE_III",
+      "CE_III_A",
+      "CE_IV",
+      "CE_V",
+    ]);
+    expect(result.buckets.find((bucket) => bucket.key === "CE_III_A")?.count).toBe(1);
+  });
+});
+
+describe("hynekValleeMatrix", () => {
+  it("keeps 1475 in the Hynek bars and leaves it out of the matrix", () => {
+    const classified = metricsCase({
+      slug: "classified",
+      hynekScale: "DD",
+      valleeClassification: "AN",
+    });
+    const missingVallee = metricsCase({
+      slug: "o-dia-em-que-discos-voadores-assustaram-curitiba",
+      caseCode: "1475",
+      hynekScale: "DD",
+      valleeClassification: null,
+    });
+    const bars = hynekSeries([classified, missingVallee]);
+    const matrix = hynekValleeMatrix([classified, missingVallee]);
+
+    expect(bars.buckets.find((bucket) => bucket.key === "DD")?.count).toBe(2);
+    expect(bars.unknownCount).toBe(0);
+    expect(matrix.cells).toEqual([{ row: "DD", column: "AN", count: 1 }]);
+    expect(matrix.excluded).toEqual([{ reason: "missingVallee", count: 1 }]);
+    expect(matrix.denominator).toBe(1);
+    expect(matrix.unknownCount).toBe(1);
+    expectInvariant(matrix);
+  });
+
+  it("excludes a case without Hynek from the matrix before checking Vallée", () => {
+    const matrix = hynekValleeMatrix([
+      metricsCase({
+        slug: "no-hynek",
+        hynekScale: null,
+        valleeClassification: "CE",
+      }),
+    ]);
+    expect(matrix.excluded).toEqual([{ reason: "missingHynek", count: 1 }]);
+    expect(matrix.cells).toEqual([]);
+  });
+
+  it("builds a Hynek by Vallée grid with the four Vallée columns", () => {
+    const grid = hynekValleeGrid(
+      hynekValleeMatrix([
+        metricsCase({
+          slug: "an",
+          hynekScale: "NL",
+          valleeClassification: "AN",
+        }),
+        metricsCase({
+          slug: "ce",
+          hynekScale: "CE_III",
+          valleeClassification: "CE",
+        }),
+      ]),
+    );
+    expect(grid.map((row) => row.hynek)).toEqual([...HYNEK_REPORT_SCALES]);
+    expect(grid[0]?.cells.map((cell) => cell.vallee)).toEqual([...VALLEE_CLASS_ORDER]);
+    expect(grid.find((row) => row.hynek === "NL")?.cells).toEqual([
+      { vallee: "AN", count: 1 },
+      { vallee: "MA", count: 0 },
+      { vallee: "FB", count: 0 },
+      { vallee: "CE", count: 0 },
+    ]);
+    expect(
+      grid.find((row) => row.hynek === "CE_III")?.cells.find((cell) => cell.vallee === "CE")
+        ?.count,
+    ).toBe(1);
   });
 });

@@ -2,6 +2,7 @@ import { ChartCard } from "@/components/chart-card";
 import { CityRanking } from "@/components/city-ranking";
 import { DailySeries } from "@/components/daily-series";
 import { HistoricalSeries } from "@/components/historical-series";
+import { HynekReport } from "@/components/hynek-report";
 import { MetricsFilters } from "@/components/metrics-filters";
 import { SeasonalSeries } from "@/components/seasonal-series";
 import { UfMapReport } from "@/components/uf-map-report";
@@ -31,6 +32,8 @@ import {
   aggregateByYearOrDecade,
   aggregateDailyDistribution,
   aggregateSeasonality,
+  hynekSeries,
+  hynekValleeMatrix,
   yearMonthMatrix,
   type HistoryGrain,
 } from "@/metrics/aggregate";
@@ -104,6 +107,14 @@ export async function MetricsPage({
     ignoreDimension: ORIGIN_DIMENSIONS.citySeries,
   });
   const ranking = cityRanking(rankingCases);
+  const hynekCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension:
+      parsed.view.hynekView === "matrix"
+        ? ORIGIN_DIMENSIONS.hynekMatrix
+        : ORIGIN_DIMENSIONS.hynekSeries,
+  });
+  const hynekBars = hynekSeries(hynekCases);
+  const hynekMatrix = hynekValleeMatrix(hynekCases);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -248,6 +259,17 @@ export async function MetricsPage({
               <div className="md:col-span-2">
                 <CityRanking
                   result={ranking}
+                  filters={parsed.filters}
+                  view={parsed.view}
+                />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <HynekReport
+                  series={hynekBars}
+                  matrix={hynekMatrix}
+                  hynekView={parsed.view.hynekView}
                   filters={parsed.filters}
                   view={parsed.view}
                 />
