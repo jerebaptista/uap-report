@@ -353,6 +353,139 @@ describe("UfMapReport map interactions", () => {
       "/cases/vizinho",
     );
   });
+
+  it("lists every case at the clicked coordinate when only the top pin is returned", async () => {
+    const copy = getDictionary(defaultLocale).metrics;
+    const elsewhere = metricsCase({
+      slug: "longe",
+      title: "Caso longe",
+      coordinates: { latitude: -23.55, longitude: -46.63 },
+    });
+    await renderReport(defaultLocale, { ...EMPTY_VIEW, geo: "pins" }, EMPTY_FILTERS, [
+      minas,
+      neighbor,
+      elsewhere,
+    ]);
+    const map = maps.instances[0] as {
+      fire: (type: string, layer?: string, event?: unknown) => void;
+      sources: Map<
+        string,
+        { data?: { features: Array<{ geometry: { coordinates: number[] }; properties: { slug?: string } }> } }
+      >;
+    };
+    map.fire("style.load");
+    act(() => {
+      map.fire("click", "case-pins", {
+        point: { x: 120, y: 80 },
+        features: [{ properties: { slug: "minas" } }],
+      });
+    });
+    expect(push).not.toHaveBeenCalled();
+    expect(await screen.findByRole("dialog", { name: copy.mapStackedTitle })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Caso de Minas" })).toHaveAttribute(
+      "href",
+      "/cases/minas",
+    );
+    expect(screen.getByRole("link", { name: "Caso vizinho" })).toHaveAttribute(
+      "href",
+      "/cases/vizinho",
+    );
+    expect(screen.queryByRole("link", { name: "Caso longe" })).not.toBeInTheDocument();
+    expect(
+      map.sources.get("pins")?.data?.features.map((feature) => feature.geometry.coordinates),
+    ).toEqual([
+      [-45.43, -21.55],
+      [-45.43, -21.55],
+      [-46.63, -23.55],
+    ]);
+  });
+
+  it.each(locales)("lists stacked cases in %s", async (locale) => {
+    const copy = getDictionary(locale).metrics;
+    await renderReport(locale, { ...EMPTY_VIEW, geo: "pins" }, EMPTY_FILTERS, [minas, neighbor]);
+    const map = maps.instances[0] as {
+      fire: (type: string, layer?: string, event?: unknown) => void;
+    };
+    map.fire("style.load");
+    act(() => {
+      map.fire("click", "case-pins", {
+        features: [{ properties: { slug: "minas" } }],
+      });
+    });
+    expect(await screen.findByRole("dialog", { name: copy.mapStackedTitle })).toBeInTheDocument();
+    expect(screen.getByText(copy.mapStackedDescription)).toBeInTheDocument();
+  });
+
+  it("returns focus to the map after the stacked list closes", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    await renderReport(defaultLocale, { ...EMPTY_VIEW, geo: "pins" }, EMPTY_FILTERS, [
+      minas,
+      neighbor,
+    ]);
+    const map = maps.instances[0] as {
+      fire: (type: string, layer?: string, event?: unknown) => void;
+    };
+    map.fire("style.load");
+    act(() => {
+      map.fire("click", "case-pins", {
+        features: [{ properties: { slug: "minas" } }],
+      });
+    });
+    expect(await screen.findByRole("dialog", { name: copy.mapStackedTitle })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: copy.mapCloseStacked }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: copy.mapStackedTitle })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("region", { name: copy.mapPinLabel })).toHaveFocus();
+  });
+
+  it("closes the stacked list when the map moves", async () => {
+    const copy = getDictionary(defaultLocale).metrics;
+    await renderReport(defaultLocale, { ...EMPTY_VIEW, geo: "pins" }, EMPTY_FILTERS, [
+      minas,
+      neighbor,
+    ]);
+    const map = maps.instances[0] as {
+      fire: (type: string, layer?: string, event?: unknown) => void;
+    };
+    map.fire("style.load");
+    act(() => {
+      map.fire("click", "case-pins", {
+        features: [{ properties: { slug: "minas" } }],
+      });
+    });
+    expect(await screen.findByRole("dialog", { name: copy.mapStackedTitle })).toBeInTheDocument();
+    act(() => {
+      map.fire("move");
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: copy.mapStackedTitle })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("does not reopen the stacked list after switching to the table and back", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    await renderReport(defaultLocale, { ...EMPTY_VIEW, geo: "pins" }, EMPTY_FILTERS, [
+      minas,
+      neighbor,
+    ]);
+    const map = maps.instances[0] as {
+      fire: (type: string, layer?: string, event?: unknown) => void;
+    };
+    map.fire("style.load");
+    act(() => {
+      map.fire("click", "case-pins", {
+        features: [{ properties: { slug: "minas" } }],
+      });
+    });
+    expect(await screen.findByRole("dialog", { name: copy.mapStackedTitle })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: copy.tableView }));
+    expect(screen.queryByRole("dialog", { name: copy.mapStackedTitle })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: copy.chartView }));
+    expect(screen.queryByRole("dialog", { name: copy.mapStackedTitle })).not.toBeInTheDocument();
+  });
 });
 
 describe("UfMapReport mode exclusions", () => {

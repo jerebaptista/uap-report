@@ -3,19 +3,19 @@
 import { XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ChartCard } from "@/components/chart-card";
 import { UfMapCanvas } from "@/components/uf-map-canvas";
 import { Button } from "@/components/ui/button";
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+} from "@/components/ui/popover";
 import {
   Table,
   TableBody,
@@ -50,6 +50,17 @@ function formatShare(count: number, denominator: number) {
   return `${Number.isInteger(value) ? String(value) : value.toFixed(1)}%`;
 }
 
+function ChartMap({
+  children,
+  onUnmount,
+}: {
+  children: ReactNode;
+  onUnmount: () => void;
+}) {
+  useEffect(() => () => onUnmount(), [onUnmount]);
+  return <div className="flex flex-col gap-3">{children}</div>;
+}
+
 export function UfMapReport({
   cases,
   filters,
@@ -68,6 +79,9 @@ export function UfMapReport({
   const excludedCount = geo === "pins" ? result.pinUnknownCount : result.unknownCount;
   const included = geo === "pins" ? result.pins.length : result.denominator;
   const [stacked, setStacked] = useState<MapPin[]>([]);
+  const [stackedPoint, setStackedPoint] = useState({ x: 16, y: 16 });
+  const mapHostRef = useRef<HTMLDivElement>(null);
+  const closeStacked = useCallback(() => setStacked([]), []);
 
   function go(nextFilters: FilterState, nextView: ViewState = view) {
     router.replace(metricsHref(nextFilters, nextView), { scroll: false });
@@ -85,11 +99,12 @@ export function UfMapReport({
     router.push(caseWikiHref(slug));
   }
 
-  function openPins(pins: MapPin[]) {
+  function openPins(pins: MapPin[], point: { x: number; y: number }) {
     if (pins.length === 1) {
       openCase(pins[0].slug);
       return;
     }
+    setStackedPoint(point);
     setStacked(pins);
   }
 
@@ -144,15 +159,70 @@ export function UfMapReport({
           </ToggleGroup>
         }
         chart={
-          <div className="flex flex-col gap-3">
-            <UfMapCanvas
-              buckets={result.buckets}
-              pins={result.pins}
-              geo={geo}
-              selectedUfs={filters.uf}
-              onSelectUf={selectUf}
-              onOpenPins={openPins}
-            />
+          <ChartMap onUnmount={closeStacked}>
+            <div ref={mapHostRef} className="relative">
+              <UfMapCanvas
+                buckets={result.buckets}
+                pins={result.pins}
+                geo={geo}
+                selectedUfs={filters.uf}
+                onSelectUf={selectUf}
+                onOpenPins={openPins}
+                onMapMove={closeStacked}
+              />
+              <Popover
+                open={stacked.length > 1}
+                onOpenChange={(open) => {
+                  if (!open) closeStacked();
+                }}
+              >
+                <PopoverAnchor asChild>
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute size-px"
+                    style={{ left: stackedPoint.x, top: stackedPoint.y }}
+                  />
+                </PopoverAnchor>
+                <PopoverContent
+                  align="start"
+                  aria-label={copy.mapStackedTitle}
+                  className="relative"
+                  onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    mapHostRef.current
+                      ?.querySelector<HTMLElement>('[role="region"]')
+                      ?.focus();
+                  }}
+                >
+                  <PopoverHeader className="pr-8">
+                    <PopoverTitle>{copy.mapStackedTitle}</PopoverTitle>
+                    <PopoverDescription>{copy.mapStackedDescription}</PopoverDescription>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute top-3 right-3"
+                      aria-label={copy.mapCloseStacked}
+                      onClick={closeStacked}
+                    >
+                      <XIcon />
+                    </Button>
+                  </PopoverHeader>
+                  <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+                    {stacked.map((pin) => (
+                      <li key={pin.slug}>
+                        <Link
+                          href={caseWikiHref(pin.slug)}
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {pin.title}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </PopoverContent>
+              </Popover>
+            </div>
             <div className="flex flex-wrap gap-2" role="group" aria-label={copy.region}>
               {Object.keys(BRAZIL_REGIONS).map((region) => (
                 <Button
@@ -184,7 +254,7 @@ export function UfMapReport({
                 ))}
               </ul>
             ) : null}
-          </div>
+          </ChartMap>
         }
         table={
           <>
@@ -252,49 +322,6 @@ export function UfMapReport({
           </>
         }
       />
-      <Sheet
-        open={stacked.length > 1}
-        modal={false}
-        onOpenChange={(open) => {
-          if (!open) setStacked([]);
-        }}
-      >
-        <SheetContent
-          side="left"
-          showCloseButton={false}
-          showOverlay={false}
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onPointerDownOutside={(event) => event.preventDefault()}
-          onInteractOutside={(event) => event.preventDefault()}
-        >
-          <SheetHeader className="pr-14">
-            <SheetTitle>{copy.mapStackedTitle}</SheetTitle>
-            <SheetDescription>{copy.mapStackedDescription}</SheetDescription>
-            <SheetClose asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="absolute top-4 right-4"
-                aria-label={copy.mapCloseStacked}
-              >
-                <XIcon />
-              </Button>
-            </SheetClose>
-          </SheetHeader>
-          <ul className="flex flex-1 flex-col gap-3 overflow-y-auto px-6 pb-6">
-            {stacked.map((pin) => (
-              <li key={pin.slug}>
-                <Link
-                  href={caseWikiHref(pin.slug)}
-                  className="underline-offset-4 hover:underline"
-                >
-                  {pin.title}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </SheetContent>
-      </Sheet>
     </>
   );
 }

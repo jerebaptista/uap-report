@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { casePins, caseWikiHref, colorLevel, ufChoropleth, ufMapResult } from "./geo";
+import {
+  casePins,
+  caseWikiHref,
+  colorLevel,
+  pinsAtCoordinate,
+  ufChoropleth,
+  ufMapResult,
+} from "./geo";
 import { BRAZIL_UFS } from "./regions";
 import { metricsCase } from "./test-fixture";
 
@@ -108,6 +115,23 @@ describe("ufMapResult", () => {
     expect(result.pins.map((pin) => pin.slug)).toEqual(["minas", "abroad", "open-sea"]);
     expect(result.unknownCount).toBe(3);
     expect(result.pinUnknownCount).toBe(2);
+  });
+});
+
+describe("pinsAtCoordinate", () => {
+  it("returns every pin stored at the same latitude and longitude", () => {
+    const stacked = metricsCase({ slug: "vizinho", title: "Caso vizinho" });
+    const elsewhere = metricsCase({
+      slug: "longe",
+      coordinates: { latitude: -23.55, longitude: -46.63 },
+    });
+    const pins = casePins([minas, stacked, elsewhere]).pins;
+    expect(pinsAtCoordinate(pins, -21.55, -45.43).map((pin) => pin.slug)).toEqual([
+      "minas",
+      "vizinho",
+    ]);
+    expect(pins[0]).toMatchObject({ latitude: -21.55, longitude: -45.43 });
+    expect(pins[1]).toMatchObject({ latitude: -21.55, longitude: -45.43 });
   });
 });
 
