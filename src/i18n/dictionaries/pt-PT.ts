@@ -205,6 +205,7 @@ export const ptPT: Dictionary = {
     historySeriesToggle: "Alternar série por ano ou década",
     seasonalityTitle: "Sazonalidade",
     seasonalityCoverage: "{included} de {total} casos com mês.",
+    seasonalityExcludedSummary: "{count} de fora",
     seasonalityExcluded: "{count} de fora: {reasons}",
     seasonalityExcludedItem: "{reason} {count}",
     seasonalityReasons: {

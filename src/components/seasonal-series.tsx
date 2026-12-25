@@ -95,6 +95,13 @@ export function SeasonalSeries({
       excludedCount={result.unknownCount}
       excludedLabel={
         result.unknownCount > 0
+          ? fill(copy.seasonalityExcludedSummary, {
+              count: String(result.unknownCount),
+            })
+          : undefined
+      }
+      excludedDetail={
+        result.unknownCount > 0
           ? fill(copy.seasonalityExcluded, {
               count: String(result.unknownCount),
               reasons: excludedReasons,
@@ -116,7 +123,13 @@ export function SeasonalSeries({
               tickFormatter={(key) => monthLabel(String(key), true)}
             />
             <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} />
-            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartTooltip
+              content={
+                <ChartTooltipContent
+                  labelFormatter={(label) => monthLabel(String(label))}
+                />
+              }
+            />
             <Bar
               dataKey="count"
               fill="var(--color-count)"
@@ -133,32 +146,42 @@ export function SeasonalSeries({
         </ChartContainer>
       }
       table={
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{copy.tableMonth}</TableHead>
-              <TableHead>{copy.tableCount}</TableHead>
-              <TableHead>{copy.tableShare}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {result.buckets.map((bucket) => (
-              <TableRow key={bucket.key}>
-                <TableCell>
-                  <button
-                    type="button"
-                    className="underline-offset-4 hover:underline"
-                    onClick={() => selectBucket(bucket.key)}
-                  >
-                    {monthLabel(bucket.key)}
-                  </button>
-                </TableCell>
-                <TableCell>{bucket.count}</TableCell>
-                <TableCell>{formatShare(bucket.count, result.denominator)}</TableCell>
+        <>
+          {result.unknownCount > 0 ? (
+            <p className="mb-3 text-sm text-muted-foreground">
+              {fill(copy.seasonalityExcluded, {
+                count: String(result.unknownCount),
+                reasons: excludedReasons,
+              })}
+            </p>
+          ) : null}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{copy.tableMonth}</TableHead>
+                <TableHead>{copy.tableCount}</TableHead>
+                <TableHead>{copy.tableShare}</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {result.buckets.map((bucket) => (
+                <TableRow key={bucket.key}>
+                  <TableCell>
+                    <button
+                      type="button"
+                      className="underline-offset-4 hover:underline"
+                      onClick={() => selectBucket(bucket.key)}
+                    >
+                      {monthLabel(bucket.key)}
+                    </button>
+                  </TableCell>
+                  <TableCell>{bucket.count}</TableCell>
+                  <TableCell>{formatShare(bucket.count, result.denominator)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       }
     />
   );

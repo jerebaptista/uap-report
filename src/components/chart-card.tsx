@@ -28,6 +28,7 @@ type ChartCardProps = {
   coverageNote: string;
   excludedCount?: number;
   excludedLabel?: string;
+  excludedDetail?: string;
   chartLabel: string;
   tableLabel: string;
   viewToggleLabel: string;
@@ -41,6 +42,7 @@ export function ChartCard({
   coverageNote,
   excludedCount = 0,
   excludedLabel,
+  excludedDetail,
   chartLabel,
   tableLabel,
   viewToggleLabel,
@@ -55,13 +57,21 @@ export function ChartCard({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         <CardDescription>{coverageNote}</CardDescription>
-        <CardAction className="flex flex-wrap items-center justify-end gap-2">
+        <CardAction className="flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
           {excludedCount > 0 && excludedLabel ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Badge variant="outline">{excludedLabel}</Badge>
+                <Badge
+                  variant="outline"
+                  className="h-auto max-w-full shrink whitespace-normal text-left"
+                  aria-label={excludedDetail ?? excludedLabel}
+                >
+                  {excludedLabel}
+                </Badge>
               </TooltipTrigger>
-              <TooltipContent>{excludedLabel}</TooltipContent>
+              <TooltipContent className="max-w-xs whitespace-normal text-left">
+                {excludedDetail ?? excludedLabel}
+              </TooltipContent>
             </Tooltip>
           ) : null}
           {controls}
