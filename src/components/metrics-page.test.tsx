@@ -6,6 +6,7 @@ import { MetricsLoading } from "@/components/metrics-loading";
 import { MetricsPage } from "@/components/metrics-page";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { MetricsCaseList } from "@/db/cases";
+import type { MetricsChildRow } from "@/db/metrics-children";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { metricsCase } from "@/metrics/test-fixture";
@@ -13,6 +14,7 @@ import { renderWithProviders } from "@/test-utils";
 
 let currentLocale: Locale = defaultLocale;
 const loadMetricsCases = vi.fn<() => Promise<MetricsCaseList>>();
+const loadMetricsChildren = vi.fn<() => Promise<MetricsChildRow[]>>();
 const replace = vi.fn();
 const refresh = vi.fn();
 const push = vi.fn();
@@ -44,6 +46,10 @@ vi.mock("@/db/metrics-cases", () => ({
   loadMetricsCases: () => loadMetricsCases(),
 }));
 
+vi.mock("@/db/metrics-children", () => ({
+  loadMetricsChildren: () => loadMetricsChildren(),
+}));
+
 vi.mock("@/db/municipality-labels", () => ({
   loadMunicipalityLabels: async () => new Map(),
 }));
@@ -62,6 +68,8 @@ vi.mock("next/navigation", () => ({
 beforeEach(() => {
   currentLocale = defaultLocale;
   loadMetricsCases.mockReset();
+  loadMetricsChildren.mockReset();
+  loadMetricsChildren.mockResolvedValue([]);
   replace.mockReset();
   refresh.mockReset();
   push.mockReset();
@@ -150,6 +158,9 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByText(dictionary.metrics.mapTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.cityRankingTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.hynekTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.environmentTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.objectsTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.beingsTitle)).toBeInTheDocument();
     expect(
       screen.getByText(dictionary.metrics.documentaryTitle),
     ).toBeInTheDocument();
@@ -761,6 +772,88 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
           .replace("{vallee}", copy.valleeClasses.CE)
           .replace("{count}", "1"),
       }),
+    ).toBeInTheDocument();
+  });
+
+  it("joins child counts on the server and keeps URL filters on the objects report", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({ slug: "with-objects", caseCode: "2001", occurredYear: 1954 }),
+        metricsCase({ slug: "later", caseCode: "2002", occurredYear: 1977 }),
+      ],
+      failures: [],
+    });
+    loadMetricsChildren.mockResolvedValue([
+      {
+        caseCode: "2001",
+        slug: "with-objects",
+        objectCount: 1,
+        beingCount: 2,
+        witnesses: [],
+      },
+      {
+        caseCode: "2002",
+        slug: "later",
+        objectCount: 0,
+        beingCount: 0,
+        witnesses: [],
+      },
+    ]);
+
+    await renderMetricsPage({ year: "1954" });
+    const copy = getDictionary(locale).metrics;
+
+    expect(
+      screen.getByText(
+        copy.objectsCoverage.replace("{included}", "1").replace("{total}", "1"),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        copy.beingsCoverage.replace("{included}", "1").replace("{total}", "1"),
+      ),
+    ).toBeInTheDocument();
+    const environment = screen.getByText(copy.environmentTitle);
+    const objects = screen.getByText(copy.objectsTitle);
+    expect(
+      environment.compareDocumentPosition(objects) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("keeps child counts for a metrics case whose caseCode is null", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "uncoded-with-objects",
+          caseCode: null,
+          occurredYear: 1954,
+        }),
+      ],
+      failures: [],
+    });
+    loadMetricsChildren.mockResolvedValue([
+      {
+        caseCode: null,
+        slug: "uncoded-with-objects",
+        objectCount: 1,
+        beingCount: 2,
+        witnesses: [],
+      },
+    ]);
+
+    await renderMetricsPage();
+    const copy = getDictionary(locale).metrics;
+
+    expect(
+      screen.getByText(
+        copy.objectsCoverage.replace("{included}", "1").replace("{total}", "1"),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        copy.beingsCoverage.replace("{included}", "1").replace("{total}", "1"),
+      ),
     ).toBeInTheDocument();
   });
 

@@ -10,6 +10,7 @@ import { HistoricalSeries } from "@/components/historical-series";
 import { HourClockReport } from "@/components/hour-clock-report";
 import { HynekReport } from "@/components/hynek-report";
 import { MetricsFilters } from "@/components/metrics-filters";
+import { ObjectsBeingsReport } from "@/components/objects-beings-report";
 import { SeasonalSeries } from "@/components/seasonal-series";
 import { UfMapReport } from "@/components/uf-map-report";
 import { YearMonthMatrix } from "@/components/year-month-matrix";
@@ -32,6 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { loadMetricsCases } from "@/db/metrics-cases";
+import { loadMetricsChildren } from "@/db/metrics-children";
 import { loadMunicipalityLabels } from "@/db/municipality-labels";
 import type { MetricsCaseFailure } from "@/domain";
 import { getRequestDictionary } from "@/i18n/server";
@@ -41,6 +43,7 @@ import {
   aggregateDayPeriod,
   aggregateHourOfDay,
   aggregateSeasonality,
+  beingsSeries,
   documentaryBackingMatrix,
   effectHynekMatrix,
   effectSeries,
@@ -48,6 +51,7 @@ import {
   environmentSeries,
   hynekSeries,
   hynekValleeMatrix,
+  objectCountSeries,
   yearMonthMatrix,
   type HistoryGrain,
 } from "@/metrics/aggregate";
@@ -81,6 +85,7 @@ export async function MetricsPage({
   let casesCount = 0;
   let cases: Awaited<ReturnType<typeof loadMetricsCases>>["cases"] = [];
   let failures: MetricsCaseFailure[] = [];
+  let children: Awaited<ReturnType<typeof loadMetricsChildren>> = [];
   let readFailed = false;
 
   try {
@@ -88,6 +93,7 @@ export async function MetricsPage({
     cases = result.cases;
     casesCount = result.cases.length;
     failures = result.failures;
+    children = await loadMetricsChildren();
   } catch {
     readFailed = true;
   }
@@ -150,6 +156,27 @@ export async function MetricsPage({
     ignoreDimension: ORIGIN_DIMENSIONS.environmentMatrix,
   });
   const environmentMatrix = environmentHynekMatrix(environmentMatrixCases);
+  const childrenByCode = new Map(
+    children.flatMap((row) =>
+      row.caseCode === null ? [] : [[row.caseCode, row] as const],
+    ),
+  );
+  const childrenBySlug = new Map(
+    children.map((row) => [row.slug, row] as const),
+  );
+  const objectBeingRecords = filtered.map((record) => {
+    const child =
+      (record.caseCode === null
+        ? undefined
+        : childrenByCode.get(record.caseCode)) ??
+      childrenBySlug.get(record.slug);
+    return {
+      objectCount: child?.objectCount ?? 0,
+      beingCount: child?.beingCount ?? 0,
+    };
+  });
+  const objects = objectCountSeries(objectBeingRecords);
+  const beings = beingsSeries(objectBeingRecords);
   const documentaryCases = applyMetricsFilters(cases, parsed.filters, {
     ignoreDimension: ORIGIN_DIMENSIONS.documentaryBacking,
   });
@@ -341,6 +368,11 @@ export async function MetricsPage({
                   filters={parsed.filters}
                   view={parsed.view}
                 />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <ObjectsBeingsReport objects={objects} beings={beings} />
               </div>
             ) : null}
             {casesCount > 0 ? (
