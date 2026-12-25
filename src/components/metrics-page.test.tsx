@@ -89,6 +89,7 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
         .length,
     ).toBeGreaterThan(0);
     expect(screen.getByText(dictionary.metrics.historyTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.seasonalityTitle)).toBeInTheDocument();
   });
 
   it("shows the year series and the missing-year badge from the URL grain", async () => {
@@ -110,6 +111,36 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(
       screen.getByText(copy.historyExcluded.replace("{count}", "1")),
     ).toBeInTheDocument();
+  });
+
+  it("keeps every month on the seasonality chart when month is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "january",
+          occurredYear: 1996,
+          occurredMonth: 1,
+        }),
+        metricsCase({
+          slug: "june",
+          datePrecision: "MONTH",
+          occurredYear: 1960,
+          occurredMonth: 6,
+          occurredDay: null,
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ month: "1" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+
+    expect(screen.getByText(copy.seasonalityTitle)).toBeInTheDocument();
+    const tableToggles = screen.getAllByRole("radio", { name: copy.tableView });
+    await user.click(tableToggles[tableToggles.length - 1]);
+    expect(screen.getByRole("button", { name: copy.months["1"] })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: copy.months["6"] })).toBeInTheDocument();
   });
 
   it("shows the empty state when the reader returns no cases", async () => {

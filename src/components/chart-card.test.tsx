@@ -46,4 +46,26 @@ describe("ChartCard", () => {
 
     expect(screen.getByText("1 fora da métrica")).toBeInTheDocument();
   });
+
+  it("keeps a compact excluded badge and shows the full detail in the tooltip", async () => {
+    const user = userEvent.setup();
+    renderChartCard({
+      excludedCount: 4,
+      excludedLabel: "4 de fora",
+      excludedDetail:
+        "4 de fora: precisão só de ano 1, precisão só de década 1, data aproximada 1, sem mês 1",
+    });
+
+    const badge = screen.getByText("4 de fora");
+    expect(badge).toHaveClass("whitespace-normal", "max-w-full");
+    expect(badge).toHaveAttribute(
+      "aria-label",
+      "4 de fora: precisão só de ano 1, precisão só de década 1, data aproximada 1, sem mês 1",
+    );
+
+    await user.hover(badge);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "4 de fora: precisão só de ano 1, precisão só de década 1, data aproximada 1, sem mês 1",
+    );
+  });
 });

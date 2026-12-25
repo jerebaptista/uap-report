@@ -4,6 +4,7 @@ import type { MetricsCase } from "@/domain";
 
 import {
   aggregateByYearOrDecade,
+  aggregateSeasonality,
   citySeries,
   daySeries,
   hynekSeries,
@@ -187,6 +188,67 @@ describe("yearSeries", () => {
     ]);
     expect(result.denominator).toBe(3);
     expect(result.unknownCount).toBe(0);
+    expectInvariant(result);
+  });
+});
+
+describe("aggregateSeasonality", () => {
+  it("always returns twelve months and sums the same month across years", () => {
+    const otherJanuary = metricsCase({
+      slug: "other-january",
+      caseCode: "1997",
+      datePrecision: "MONTH",
+      occurredYear: 1997,
+      occurredMonth: 1,
+      occurredDay: null,
+    });
+    const result = aggregateSeasonality([monthOnly, exact, otherJanuary]);
+    expect(result.buckets).toHaveLength(12);
+    expect(result.buckets[0]).toEqual({ key: "01", count: 2 });
+    expect(result.buckets[1]).toEqual({ key: "02", count: 0 });
+    expect(result.buckets[5]).toEqual({ key: "06", count: 1 });
+    expect(result.buckets.at(-1)).toEqual({ key: "12", count: 0 });
+    expect(result.excluded).toEqual([]);
+    expect(result.denominator).toBe(3);
+    expectInvariant(result);
+  });
+
+  it("keeps year, decade, approximate and a case without month out, with separate counts", () => {
+    const missingMonth = metricsCase({
+      slug: "no-month",
+      caseCode: "1988",
+      datePrecision: "MONTH",
+      occurredYear: 1988,
+      occurredMonth: null,
+      occurredDay: null,
+    });
+    const result = aggregateSeasonality([
+      yearOnly,
+      decadeOnly,
+      approximate,
+      missingMonth,
+      monthOnly,
+      exact,
+    ]);
+    expect(result.buckets).toHaveLength(12);
+    expect(result.buckets[0]).toEqual({ key: "01", count: 1 });
+    expect(result.buckets[5]).toEqual({ key: "06", count: 1 });
+    expect(result.excluded).toEqual([
+      { reason: "yearOnly", count: 1 },
+      { reason: "decadeOnly", count: 1 },
+      { reason: "approximate", count: 1 },
+      { reason: "missingMonth", count: 1 },
+    ]);
+    expect(result.unknownCount).toBe(4);
+    expect(result.denominator).toBe(2);
+    expectInvariant(result);
+  });
+
+  it("still lists all twelve months when no case has a known month", () => {
+    const result = aggregateSeasonality([yearOnly, approximate]);
+    expect(result.buckets).toHaveLength(12);
+    expect(result.buckets.every((bucket) => bucket.count === 0)).toBe(true);
+    expect(result.unknownCount).toBe(2);
     expectInvariant(result);
   });
 });

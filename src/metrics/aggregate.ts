@@ -4,6 +4,7 @@ import { metricsCityName } from "./place";
 import { caseUf } from "./regions";
 
 export type ExclusionReason =
+  | "yearOnly"
   | "decadeOnly"
   | "missingYear"
   | "missingMonth"
@@ -181,6 +182,44 @@ export function monthSeries(cases: readonly MetricsCase[]): SeriesResult {
     (record) => (record.occurredMonth === null ? null : pad(record.occurredMonth)),
     monthReason,
   );
+}
+
+function hasValidMonth(record: MetricsCase): boolean {
+  return (
+    Number.isInteger(record.occurredMonth) &&
+    record.occurredMonth !== null &&
+    record.occurredMonth >= 1 &&
+    record.occurredMonth <= 12
+  );
+}
+
+function seasonalityReason(record: MetricsCase): ExclusionReason | null {
+  if (record.datePrecision === "APPROXIMATE") return "approximate";
+  if (record.datePrecision === "DECADE") return "decadeOnly";
+  if (record.datePrecision === "YEAR") return "yearOnly";
+  if (
+    (record.datePrecision === "EXACT" || record.datePrecision === "MONTH") &&
+    hasValidMonth(record)
+  ) {
+    return null;
+  }
+  return "missingMonth";
+}
+
+export function aggregateSeasonality(cases: readonly MetricsCase[]): SeriesResult {
+  const result = seriesFrom(
+    cases,
+    (record) => (record.occurredMonth === null ? null : pad(record.occurredMonth)),
+    seasonalityReason,
+  );
+  const counts = new Map(result.buckets.map((bucket) => [bucket.key, bucket.count]));
+  return {
+    ...result,
+    buckets: Array.from({ length: 12 }, (_, index) => {
+      const key = pad(index + 1);
+      return { key, count: counts.get(key) ?? 0 };
+    }),
+  };
 }
 
 export function daySeries(cases: readonly MetricsCase[]): SeriesResult {
