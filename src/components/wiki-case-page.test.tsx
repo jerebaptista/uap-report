@@ -99,7 +99,6 @@ describe.each(locales)("WikiCasePage in %s", (locale) => {
         article: {
           id: "11111111-1111-4111-8111-111111111111",
           caseId: "4b0b6a4e-1c1f-4a5e-9d3c-2f1a6b7c8d9e",
-          linearIssueIdentifier: "HEN-31",
           title: "Horror em Araçariguama: o caso João Prestes Filho (1946)",
           subtitle: null,
           slug: "horror-em-aracariguama-joao-prestes-1946",
@@ -112,8 +111,6 @@ describe.each(locales)("WikiCasePage in %s", (locale) => {
           researchedAt: null,
           reviewedAt: null,
           approvedAt: null,
-          approver: null,
-          editorialNotes: null,
           createdAt: new Date("2026-12-01T00:00:00.000Z"),
           updatedAt: new Date("2026-12-01T00:00:00.000Z"),
         },
