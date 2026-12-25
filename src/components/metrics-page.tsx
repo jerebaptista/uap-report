@@ -1,4 +1,5 @@
 import { ChartCard } from "@/components/chart-card";
+import { DailySeries } from "@/components/daily-series";
 import { HistoricalSeries } from "@/components/historical-series";
 import { MetricsFilters } from "@/components/metrics-filters";
 import { SeasonalSeries } from "@/components/seasonal-series";
@@ -26,6 +27,7 @@ import type { MetricsCaseFailure } from "@/domain";
 import { getRequestDictionary } from "@/i18n/server";
 import {
   aggregateByYearOrDecade,
+  aggregateDailyDistribution,
   aggregateSeasonality,
   yearMonthMatrix,
   type HistoryGrain,
@@ -88,6 +90,10 @@ export async function MetricsPage({
     ignoreDimension: ORIGIN_DIMENSIONS.yearMonthMatrix,
   });
   const matrix = yearMonthMatrix(matrixCases);
+  const dailyCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.daySeries,
+  });
+  const daily = aggregateDailyDistribution(dailyCases);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -205,6 +211,15 @@ export async function MetricsPage({
               <div className="md:col-span-2">
                 <YearMonthMatrix
                   result={matrix}
+                  filters={parsed.filters}
+                  view={parsed.view}
+                />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <DailySeries
+                  result={daily}
                   filters={parsed.filters}
                   view={parsed.view}
                 />

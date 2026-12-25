@@ -4,9 +4,11 @@ import type { MetricsCase } from "@/domain";
 
 import {
   aggregateByYearOrDecade,
+  aggregateDailyDistribution,
   aggregateSeasonality,
   citySeries,
   daySeries,
+  LEAP_YEAR_MONTH_DAYS,
   hynekSeries,
   monthSeries,
   shareOfDenominator,
@@ -387,6 +389,86 @@ describe("daySeries", () => {
       { reason: "missingDay", count: 2 },
       { reason: "approximate", count: 1 },
     ]);
+    expectInvariant(result);
+  });
+});
+
+describe("LEAP_YEAR_MONTH_DAYS", () => {
+  it("lists every month-day of a leap year, from 01-01 to 12-31", () => {
+    expect(LEAP_YEAR_MONTH_DAYS).toHaveLength(366);
+    expect(LEAP_YEAR_MONTH_DAYS[0]).toBe("01-01");
+    expect(LEAP_YEAR_MONTH_DAYS).toContain("02-29");
+    expect(LEAP_YEAR_MONTH_DAYS).not.toContain("02-30");
+    expect(LEAP_YEAR_MONTH_DAYS.at(-1)).toBe("12-31");
+  });
+});
+
+describe("aggregateDailyDistribution", () => {
+  it("always returns 366 days and counts an exact leap day", () => {
+    const leap = metricsCase({
+      slug: "leap",
+      caseCode: "2020",
+      datePrecision: "EXACT",
+      occurredYear: 2020,
+      occurredMonth: 2,
+      occurredDay: 29,
+    });
+    const result = aggregateDailyDistribution([exact, leap]);
+    expect(result.buckets).toHaveLength(366);
+    expect(result.buckets[0]).toEqual({ key: "01-01", count: 0 });
+    expect(result.buckets.find((bucket) => bucket.key === "01-20")).toEqual({
+      key: "01-20",
+      count: 1,
+    });
+    expect(result.buckets.find((bucket) => bucket.key === "02-29")).toEqual({
+      key: "02-29",
+      count: 1,
+    });
+    expect(result.buckets.at(-1)).toEqual({ key: "12-31", count: 0 });
+    expect(result.denominator).toBe(2);
+    expect(result.excluded).toEqual([]);
+    expectInvariant(result);
+  });
+
+  it("keeps month, year, decade, approximate and a case without day out, with separate counts", () => {
+    const missingDay = metricsCase({
+      slug: "no-day",
+      caseCode: "1988",
+      datePrecision: "EXACT",
+      occurredYear: 1988,
+      occurredMonth: 3,
+      occurredDay: null,
+    });
+    const result = aggregateDailyDistribution([
+      monthOnly,
+      yearOnly,
+      decadeOnly,
+      approximate,
+      missingDay,
+      exact,
+    ]);
+    expect(result.buckets).toHaveLength(366);
+    expect(result.buckets.find((bucket) => bucket.key === "01-20")).toEqual({
+      key: "01-20",
+      count: 1,
+    });
+    expect(result.excluded).toEqual([
+      { reason: "monthOnly", count: 1 },
+      { reason: "yearOnly", count: 1 },
+      { reason: "decadeOnly", count: 1 },
+      { reason: "approximate", count: 1 },
+      { reason: "missingDay", count: 1 },
+    ]);
+    expect(result.unknownCount).toBe(5);
+    expect(result.denominator).toBe(1);
+    expectInvariant(result);
+  });
+
+  it("still lists all 366 days when no case has an exact day", () => {
+    const result = aggregateDailyDistribution([yearOnly, monthOnly, approximate]);
+    expect(result.buckets).toHaveLength(366);
+    expect(result.buckets.every((bucket) => bucket.count === 0)).toBe(true);
+    expect(result.unknownCount).toBe(3);
     expectInvariant(result);
   });
 });
