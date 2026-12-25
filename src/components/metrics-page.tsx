@@ -157,13 +157,19 @@ export async function MetricsPage({
   });
   const environmentMatrix = environmentHynekMatrix(environmentMatrixCases);
   const childrenByCode = new Map(
-    children.map((row) => [row.caseCode, row] as const),
+    children.flatMap((row) =>
+      row.caseCode === null ? [] : [[row.caseCode, row] as const],
+    ),
+  );
+  const childrenBySlug = new Map(
+    children.map((row) => [row.slug, row] as const),
   );
   const objectBeingRecords = filtered.map((record) => {
     const child =
-      record.caseCode === null
+      (record.caseCode === null
         ? undefined
-        : childrenByCode.get(record.caseCode);
+        : childrenByCode.get(record.caseCode)) ??
+      childrenBySlug.get(record.slug);
     return {
       objectCount: child?.objectCount ?? 0,
       beingCount: child?.beingCount ?? 0,

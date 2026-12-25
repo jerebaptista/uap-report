@@ -16,21 +16,22 @@ export type MetricsChildWitness = {
 };
 
 export type MetricsChildRow = {
-  caseCode: string;
+  caseCode: string | null;
+  slug: string;
   objectCount: number;
   beingCount: number;
   witnesses: MetricsChildWitness[];
 };
 
-// Per-case child counts and restricted witness fields. Names, slugs, accounts,
-// descriptions and birth years stay out of this read.
+// Per-case child counts and restricted witness fields. Person names, person
+// slugs, accounts, descriptions and birth years stay out of this read.
 export async function listMetricsChildren(
   db: Database,
 ): Promise<MetricsChildRow[]> {
   const rows = await db.case.findMany({
-    where: { caseCode: { not: null } },
     select: {
       caseCode: true,
+      slug: true,
       _count: { select: { objects: true, beings: true } },
       witnesses: {
         select: {
@@ -43,28 +44,24 @@ export async function listMetricsChildren(
         },
       },
     },
-    orderBy: { caseCode: "asc" },
+    orderBy: { slug: "asc" },
   });
 
-  return rows.flatMap((row) => {
-    if (row.caseCode === null) return [];
-    return [
-      {
-        caseCode: row.caseCode,
-        objectCount: row._count.objects,
-        beingCount: row._count.beings,
-        witnesses: row.witnesses.map((witness) => ({
-          sex: witness.sex,
-          personSex: witness.person.sex,
-          ageYears: witness.ageYears,
-          ageBracket: witness.ageBracket,
-          occupation: witness.occupation,
-          redactedAt: witness.redactedAt,
-          personRedactedAt: witness.person.redactedAt,
-        })),
-      },
-    ];
-  });
+  return rows.map((row) => ({
+    caseCode: row.caseCode,
+    slug: row.slug,
+    objectCount: row._count.objects,
+    beingCount: row._count.beings,
+    witnesses: row.witnesses.map((witness) => ({
+      sex: witness.sex,
+      personSex: witness.person.sex,
+      ageYears: witness.ageYears,
+      ageBracket: witness.ageBracket,
+      occupation: witness.occupation,
+      redactedAt: witness.redactedAt,
+      personRedactedAt: witness.person.redactedAt,
+    })),
+  }));
 }
 
 export async function loadMetricsChildren(): Promise<MetricsChildRow[]> {

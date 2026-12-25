@@ -32,6 +32,15 @@ const withoutChildren = {
   status: "PUBLISHED",
 } as const;
 
+const uncodedWithChildren = {
+  slug: "fixture-uncoded-children",
+  title: "FIXTURE uncoded objects (not a real case)",
+  occurredOn: "2003-01-01",
+  datePrecision: "YEAR",
+  occurredYear: 2003,
+  status: "DRAFT",
+} as const;
+
 describeWithDatabase("metrics children reads on PostgreSQL", () => {
   let db: Database;
 
@@ -81,19 +90,37 @@ describeWithDatabase("metrics children reads on PostgreSQL", () => {
       account: "Synthetic account stays out of the metrics read",
     });
 
+    const uncoded = await cases.create(uncodedWithChildren);
+    await db.caseObject.create({
+      data: { caseId: uncoded.id, shape: "disc" },
+    });
+
     const rows = await listMetricsChildren(db);
-    expect(rows.map((row) => row.caseCode)).toEqual(["2001", "2002"]);
-    expect(rows[0]).toMatchObject({
+    expect(rows.map((row) => row.slug)).toEqual([
+      "fixture-no-children",
+      "fixture-objects-beings",
+      "fixture-uncoded-children",
+    ]);
+    expect(rows.find((row) => row.slug === "fixture-objects-beings")).toMatchObject({
       caseCode: "2001",
       objectCount: 1,
       beingCount: 2,
     });
-    expect(rows[1]).toMatchObject({
+    expect(rows.find((row) => row.slug === "fixture-no-children")).toMatchObject({
       caseCode: "2002",
       objectCount: 0,
       beingCount: 0,
     });
-    expect(rows[0]?.witnesses).toEqual([
+    expect(
+      rows.find((row) => row.slug === "fixture-uncoded-children"),
+    ).toMatchObject({
+      caseCode: null,
+      objectCount: 1,
+      beingCount: 0,
+    });
+    expect(
+      rows.find((row) => row.slug === "fixture-objects-beings")?.witnesses,
+    ).toEqual([
       {
         sex: "FEMALE",
         personSex: "FEMALE",

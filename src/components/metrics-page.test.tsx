@@ -786,12 +786,14 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     loadMetricsChildren.mockResolvedValue([
       {
         caseCode: "2001",
+        slug: "with-objects",
         objectCount: 1,
         beingCount: 2,
         witnesses: [],
       },
       {
         caseCode: "2002",
+        slug: "later",
         objectCount: 0,
         beingCount: 0,
         witnesses: [],
@@ -817,6 +819,42 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
       environment.compareDocumentPosition(objects) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("keeps child counts for a metrics case whose caseCode is null", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({
+          slug: "uncoded-with-objects",
+          caseCode: null,
+          occurredYear: 1954,
+        }),
+      ],
+      failures: [],
+    });
+    loadMetricsChildren.mockResolvedValue([
+      {
+        caseCode: null,
+        slug: "uncoded-with-objects",
+        objectCount: 1,
+        beingCount: 2,
+        witnesses: [],
+      },
+    ]);
+
+    await renderMetricsPage();
+    const copy = getDictionary(locale).metrics;
+
+    expect(
+      screen.getByText(
+        copy.objectsCoverage.replace("{included}", "1").replace("{total}", "1"),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        copy.beingsCoverage.replace("{included}", "1").replace("{total}", "1"),
+      ),
+    ).toBeInTheDocument();
   });
 
   it("shows the empty state when the reader returns no cases", async () => {
