@@ -162,6 +162,11 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByText(dictionary.metrics.objectsTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.beingsTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.witnessesTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.witnessSexTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.witnessAgeTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText(dictionary.metrics.witnessOccupationTitle),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(dictionary.metrics.documentaryTitle),
     ).toBeInTheDocument();
@@ -896,6 +901,104 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
       .closest("tr");
     expect(multipleRow).toHaveTextContent("1");
     expect(singleRow).toHaveTextContent("0");
+  });
+
+  it("places the witness profile after the witness count card and keeps URL filters", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({ slug: "with-profile", caseCode: "2001", occurredYear: 1954 }),
+        metricsCase({ slug: "later", caseCode: "2002", occurredYear: 1977 }),
+      ],
+      failures: [],
+    });
+    loadMetricsChildren.mockResolvedValue([
+      {
+        caseCode: "2001",
+        slug: "with-profile",
+        objectCount: 0,
+        beingCount: 0,
+        witnesses: [
+          {
+            sex: "MALE",
+            personSex: "UNKNOWN",
+            ageYears: 24,
+            ageBracket: null,
+            occupation: "Role One",
+            redactedAt: null,
+            personRedactedAt: null,
+          },
+          {
+            sex: "UNKNOWN",
+            personSex: "MALE",
+            ageYears: null,
+            ageBracket: null,
+            occupation: null,
+            redactedAt: null,
+            personRedactedAt: null,
+          },
+          {
+            sex: "MALE",
+            personSex: "MALE",
+            ageYears: null,
+            ageBracket: null,
+            occupation: null,
+            redactedAt: new Date("2020-01-01T00:00:00.000Z"),
+            personRedactedAt: null,
+          },
+        ],
+      },
+      {
+        caseCode: "2002",
+        slug: "later",
+        objectCount: 0,
+        beingCount: 0,
+        witnesses: [
+          {
+            sex: "FEMALE",
+            personSex: "FEMALE",
+            ageYears: 40,
+            ageBracket: null,
+            occupation: "Role Two",
+            redactedAt: null,
+            personRedactedAt: null,
+          },
+        ],
+      },
+    ]);
+
+    await renderMetricsPage({ year: "1954" });
+    const copy = getDictionary(locale).metrics;
+
+    const witnesses = screen.getByText(copy.witnessesTitle);
+    const sex = screen.getByText(copy.witnessSexTitle);
+    expect(
+      witnesses.compareDocumentPosition(sex) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getAllByText(
+        copy.witnessProfileCoverage
+          .replace("{witnesses}", "3")
+          .replace("{cases}", "1")
+          .replace("{total}", "1"),
+      ).length,
+    ).toBe(3);
+    expect(screen.queryByText("Role Two")).not.toBeInTheDocument();
+    expect(screen.queryByText("Fixture Witness")).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    const sexCard = sex.closest("[data-slot='card']");
+    expect(sexCard).not.toBeNull();
+    await user.click(
+      sexCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    const maleRow = screen
+      .getByRole("cell", { name: copy.witnessSexBuckets.male })
+      .closest("tr");
+    const femaleRow = screen
+      .getByRole("cell", { name: copy.witnessSexBuckets.female })
+      .closest("tr");
+    expect(maleRow).toHaveTextContent("2");
+    expect(femaleRow).toHaveTextContent("0");
   });
 
   it("keeps child counts for a metrics case whose caseCode is null", async () => {
