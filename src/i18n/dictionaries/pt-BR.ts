@@ -7,7 +7,7 @@ export const ptBR = {
   navigation: {
     label: "Navegação principal",
     home: "Métricas",
-    cases: "Wiki",
+    cases: "Casos",
     people: "Pessoas",
     analytics: "Análises",
     about: "Sobre",
@@ -124,6 +124,13 @@ export const ptBR = {
       "Estes registros falharam na validação e não entram na contagem.",
     failureItem: "{caseCode}: {field}",
     unknownCaseCode: "sem código",
+    gridLabel: "Grade de métricas",
+    chartView: "Gráfico",
+    tableView: "Tabela",
+    viewToggle: "Alternar gráfico ou tabela",
+    excluded: "{count} fora da métrica",
+    tableItem: "Item",
+    tableValue: "Valor",
   },
   pages: {
     home: {
@@ -132,7 +139,7 @@ export const ptBR = {
         "Números de todos os casos da base, sem filtro de status.",
     },
     cases: {
-      title: "Wiki",
+      title: "Casos",
       description:
         "Lista completa de casos, com filtros por período, região e tipo de ocorrência.",
     },

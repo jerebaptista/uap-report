@@ -9,7 +9,7 @@ export const ptPT: Dictionary = {
   navigation: {
     label: "Navegação principal",
     home: "Métricas",
-    cases: "Wiki",
+    cases: "Casos",
     people: "Pessoas",
     analytics: "Análises",
     about: "Sobre",
@@ -126,6 +126,13 @@ export const ptPT: Dictionary = {
       "Estes registos falharam na validação e não entram na contagem.",
     failureItem: "{caseCode}: {field}",
     unknownCaseCode: "sem código",
+    gridLabel: "Grelha de métricas",
+    chartView: "Gráfico",
+    tableView: "Tabela",
+    viewToggle: "Alternar entre gráfico e tabela",
+    excluded: "{count} fora da métrica",
+    tableItem: "Item",
+    tableValue: "Valor",
   },
   pages: {
     home: {
@@ -134,7 +141,7 @@ export const ptPT: Dictionary = {
         "Números de todos os casos da base, sem filtro de estado.",
     },
     cases: {
-      title: "Wiki",
+      title: "Casos",
       description:
         "Lista completa de casos, com filtros por período, região e tipo de ocorrência.",
     },

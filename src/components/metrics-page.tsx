@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { ChartCard } from "@/components/chart-card";
 import { PageShell } from "@/components/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { loadMetricsCases } from "@/db/metrics-cases";
 import type { MetricsCaseFailure } from "@/domain";
 import { getRequestDictionary } from "@/i18n/server";
@@ -18,8 +27,9 @@ function fill(template: string, values: Record<string, string>) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 }
 
-function failureKey(failure: MetricsCaseFailure, index: number) {
-  return `${failure.caseCode ?? "none"}:${failure.field}:${index}`;
+function excludedCaseCount(failures: MetricsCaseFailure[]) {
+  return new Set(failures.map((failure) => failure.caseCode ?? failure.field))
+    .size;
 }
 
 export async function MetricsPage() {
@@ -38,6 +48,8 @@ export async function MetricsPage() {
   } catch {
     readFailed = true;
   }
+
+  const excludedCount = excludedCaseCount(failures);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -61,7 +73,7 @@ export async function MetricsPage() {
           </CardHeader>
         </Card>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           <Card>
             <CardHeader>
               <CardTitle>{copy.coverageLabel}</CardTitle>
@@ -74,26 +86,55 @@ export async function MetricsPage() {
             </CardContent>
           </Card>
 
-          {failures.length > 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>{copy.failuresTitle}</CardTitle>
-                <CardDescription>{copy.failuresDescription}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="flex flex-col gap-2">
-                  {failures.map((failure, index) => (
-                    <li key={failureKey(failure, index)}>
-                      {fill(copy.failureItem, {
-                        caseCode: failure.caseCode ?? copy.unknownCaseCode,
-                        field: failure.field,
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          ) : null}
+          <section
+            aria-label={copy.gridLabel}
+            className="grid gap-4 md:grid-cols-2"
+          >
+            <ChartCard
+              title={copy.coverageLabel}
+              coverageNote={fill(copy.coverage, { count: String(casesCount) })}
+              excludedCount={excludedCount}
+              excludedLabel={
+                excludedCount > 0
+                  ? fill(copy.excluded, { count: String(excludedCount) })
+                  : undefined
+              }
+              chartLabel={copy.chartView}
+              tableLabel={copy.tableView}
+              viewToggleLabel={copy.viewToggle}
+              chart={
+                <p className="font-heading text-4xl font-semibold tracking-tight">
+                  {casesCount}
+                </p>
+              }
+              table={
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{copy.tableItem}</TableHead>
+                      <TableHead>{copy.tableValue}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow>
+                      <TableCell>{copy.coverageLabel}</TableCell>
+                      <TableCell>{casesCount}</TableCell>
+                    </TableRow>
+                    {failures.map((failure, index) => (
+                      <TableRow
+                        key={`${failure.caseCode ?? "none"}:${failure.field}:${index}`}
+                      >
+                        <TableCell>
+                          {failure.caseCode ?? copy.unknownCaseCode}
+                        </TableCell>
+                        <TableCell>{failure.field}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              }
+            />
+          </section>
         </div>
       )}
     </PageShell>

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HomePage from "@/app/page";
 import { InstitutionalPage } from "@/components/institutional-page";
 import { SectionPage } from "@/components/section-page";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { PageKey } from "@/lib/page-metadata";
@@ -40,7 +41,10 @@ describe.each(locales)("route shells in %s", (locale) => {
   });
 
   it("renders the metrics landing page with its empty state", async () => {
-    renderWithProviders(await HomePage(), locale);
+    renderWithProviders(
+      <TooltipProvider>{await HomePage()}</TooltipProvider>,
+      locale,
+    );
     const dictionary = getDictionary(locale);
 
     expect(

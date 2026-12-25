@@ -53,7 +53,7 @@ describe("dictionaries", () => {
 
 describe("translate", () => {
   it.each(locales)("resolves a nested key in %s", (locale) => {
-    expect(translate(getDictionary(locale), "navigation.cases")).toBe("Wiki");
+    expect(translate(getDictionary(locale), "navigation.cases")).toBe("Casos");
   });
 
   it("resolves every navigation label in every locale", () => {
