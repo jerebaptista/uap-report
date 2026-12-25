@@ -130,6 +130,7 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     expect(screen.getByText(dictionary.metrics.dailyTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.mapTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.cityRankingTitle)).toBeInTheDocument();
+    expect(screen.getByText(dictionary.metrics.hynekTitle)).toBeInTheDocument();
   });
 
   it("slices the city ranking by UF and keeps every city when city is already in the URL", async () => {
@@ -479,6 +480,87 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
         name: copy.dailyDayLabel
           .replace("{day}", "12")
           .replace("{month}", copy.months["6"]),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps every Hynek bar when hynek is already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({ slug: "nl", hynekScale: "NL", valleeClassification: "AN" }),
+        metricsCase({ slug: "dd", hynekScale: "DD", valleeClassification: "MA" }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({ hynek: "NL" });
+    const copy = getDictionary(locale).metrics;
+    const user = userEvent.setup();
+    const hynekCard = screen.getByText(copy.hynekTitle).closest("[data-slot='card']");
+    expect(hynekCard).not.toBeNull();
+    await user.click(
+      hynekCard!.querySelector(`[aria-label='${copy.tableView}']`) as HTMLElement,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: copy.hynekBarLabel
+          .replace("{scale}", copy.hynekScales.NL)
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.hynekBarLabel
+          .replace("{scale}", copy.hynekScales.DD)
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps every Hynek by Vallée cell when hynek and vallee are already in the URL", async () => {
+    loadMetricsCases.mockResolvedValue({
+      cases: [
+        metricsCase({ slug: "nl", hynekScale: "NL", valleeClassification: "AN" }),
+        metricsCase({
+          slug: "ce-iii",
+          hynekScale: "CE_III",
+          valleeClassification: "CE",
+        }),
+        metricsCase({
+          slug: "curitiba",
+          caseCode: "1475",
+          hynekScale: "DD",
+          valleeClassification: null,
+        }),
+      ],
+      failures: [],
+    });
+
+    await renderMetricsPage({
+      hynek: "NL",
+      vallee: "AN",
+      hynekView: "matrix",
+    });
+    const copy = getDictionary(locale).metrics;
+
+    expect(screen.getByText(copy.hynekMatrixTitle)).toBeInTheDocument();
+    expect(
+      screen.getByText(copy.hynekMatrixExcludedSummary.replace("{count}", "1")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.hynekMatrixCell
+          .replace("{hynek}", copy.hynekScales.NL)
+          .replace("{vallee}", copy.valleeClasses.AN)
+          .replace("{count}", "1"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: copy.hynekMatrixCell
+          .replace("{hynek}", copy.hynekScales.CE_III)
+          .replace("{vallee}", copy.valleeClasses.CE)
+          .replace("{count}", "1"),
       }),
     ).toBeInTheDocument();
   });

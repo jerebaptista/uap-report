@@ -293,12 +293,70 @@ export function citySeries(cases: readonly MetricsCase[]): SeriesResult {
   );
 }
 
+export const HYNEK_SCALE_ORDER = [
+  "NL",
+  "DD",
+  "RV",
+  "CE_I",
+  "CE_II",
+  "CE_III",
+  "CE_III_A",
+  "CE_III_B",
+  "CE_III_C",
+  "CE_III_D",
+  "CE_III_E",
+  "CE_III_F",
+  "CE_IV",
+  "CE_V",
+] as const;
+
+export const HYNEK_REPORT_SCALES = [
+  "NL",
+  "DD",
+  "RV",
+  "CE_I",
+  "CE_II",
+  "CE_III",
+  "CE_IV",
+  "CE_V",
+] as const;
+
+export const VALLEE_CLASS_ORDER = ["AN", "MA", "FB", "CE"] as const;
+
+const HYNEK_REPORT_SCALE_SET = new Set<string>(HYNEK_REPORT_SCALES);
+const HYNEK_SCALE_SET = new Set<string>(HYNEK_SCALE_ORDER);
+
+function hynekKeys(present: Iterable<string>): string[] {
+  const extras = [...new Set(present)].filter(
+    (key) => HYNEK_SCALE_SET.has(key) && !HYNEK_REPORT_SCALE_SET.has(key),
+  );
+  extras.sort(
+    (left, right) =>
+      HYNEK_SCALE_ORDER.indexOf(left as (typeof HYNEK_SCALE_ORDER)[number]) -
+      HYNEK_SCALE_ORDER.indexOf(right as (typeof HYNEK_SCALE_ORDER)[number]),
+  );
+  const keys: string[] = [];
+  for (const scale of HYNEK_REPORT_SCALES) {
+    keys.push(scale);
+    if (scale === "CE_III") keys.push(...extras);
+  }
+  return keys;
+}
+
 export function hynekSeries(cases: readonly MetricsCase[]): SeriesResult {
-  return seriesFrom(
+  const result = seriesFrom(
     cases,
     (record) => record.hynekScale,
     (record) => (record.hynekScale === null ? "missingHynek" : null),
   );
+  const counts = new Map(result.buckets.map((bucket) => [bucket.key, bucket.count]));
+  return {
+    ...result,
+    buckets: hynekKeys(counts.keys()).map((key) => ({
+      key,
+      count: counts.get(key) ?? 0,
+    })),
+  };
 }
 
 const YEAR_MONTH_COLUMNS = Array.from({ length: 12 }, (_, index) => pad(index + 1));
@@ -409,4 +467,27 @@ export function hynekValleeMatrix(cases: readonly MetricsCase[]): MatrixResult {
     total,
     denominator: total - unknownCount,
   };
+}
+
+export type HynekValleeGridCell = {
+  vallee: string;
+  count: number;
+};
+
+export type HynekValleeGridRow = {
+  hynek: string;
+  cells: HynekValleeGridCell[];
+};
+
+export function hynekValleeGrid(result: MatrixResult): HynekValleeGridRow[] {
+  const counts = new Map(
+    result.cells.map((cell) => [`${cell.row}\t${cell.column}`, cell.count]),
+  );
+  return hynekKeys(result.cells.map((cell) => cell.row)).map((hynek) => ({
+    hynek,
+    cells: VALLEE_CLASS_ORDER.map((vallee) => ({
+      vallee,
+      count: counts.get(`${hynek}\t${vallee}`) ?? 0,
+    })),
+  }));
 }
