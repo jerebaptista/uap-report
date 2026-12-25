@@ -583,8 +583,8 @@ export const PHYSICAL_EFFECT_ORDER = [
 
 const PHYSICAL_EFFECT_SET = new Set<string>(PHYSICAL_EFFECT_ORDER);
 
-function hasPhysicalEffects(record: MetricsCase): boolean {
-  return record.physicalEffects.some((effect) => PHYSICAL_EFFECT_SET.has(effect));
+function uniquePhysicalEffects(record: MetricsCase): string[] {
+  return [...new Set(record.physicalEffects.filter((effect) => PHYSICAL_EFFECT_SET.has(effect)))];
 }
 
 export function effectSeries(cases: readonly MetricsCase[]): SeriesResult {
@@ -593,13 +593,13 @@ export function effectSeries(cases: readonly MetricsCase[]): SeriesResult {
   );
   const reasons: Array<ExclusionReason | null> = [];
   for (const record of cases) {
-    if (!hasPhysicalEffects(record)) {
+    const effects = uniquePhysicalEffects(record);
+    if (effects.length === 0) {
       reasons.push("missingEffect");
       continue;
     }
     reasons.push(null);
-    for (const effect of record.physicalEffects) {
-      if (!PHYSICAL_EFFECT_SET.has(effect)) continue;
+    for (const effect of effects) {
       counts.set(effect, (counts.get(effect) ?? 0) + 1);
     }
   }
@@ -621,7 +621,8 @@ export function effectHynekMatrix(cases: readonly MetricsCase[]): MatrixResult {
   const counts = new Map<string, number>();
   const reasons: Array<ExclusionReason | null> = [];
   for (const record of cases) {
-    if (!hasPhysicalEffects(record)) {
+    const effects = uniquePhysicalEffects(record);
+    if (effects.length === 0) {
       reasons.push("missingEffect");
       continue;
     }
@@ -630,8 +631,7 @@ export function effectHynekMatrix(cases: readonly MetricsCase[]): MatrixResult {
       continue;
     }
     reasons.push(null);
-    for (const effect of record.physicalEffects) {
-      if (!PHYSICAL_EFFECT_SET.has(effect)) continue;
+    for (const effect of effects) {
       const key = `${effect}\t${record.hynekScale}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }

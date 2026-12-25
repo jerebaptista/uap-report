@@ -702,6 +702,20 @@ describe("effectSeries", () => {
     expect(result.buckets.some((bucket) => bucket.key === "burn")).toBe(false);
     expect(result.buckets.some((bucket) => bucket.key === "paralysis")).toBe(false);
   });
+
+  it("counts a duplicated effect once per case", () => {
+    const result = effectSeries([
+      metricsCase({
+        slug: "duplicate",
+        physicalEffects: ["GROUND_MARKS", "GROUND_MARKS"],
+      }),
+    ]);
+    expect(result.denominator).toBe(1);
+    expect(result.buckets.find((bucket) => bucket.key === "GROUND_MARKS")?.count).toBe(
+      1,
+    );
+    expectInvariant(result);
+  });
 });
 
 describe("effectHynekMatrix", () => {
@@ -744,6 +758,21 @@ describe("effectHynekMatrix", () => {
         (cell) => cell.hynek === "CE_II",
       )?.count,
     ).toBe(1);
+  });
+
+  it("counts a duplicated effect once in a matrix cell", () => {
+    const matrix = effectHynekMatrix([
+      metricsCase({
+        slug: "duplicate-cell",
+        hynekScale: "CE_II",
+        physicalEffects: ["GROUND_MARKS", "GROUND_MARKS"],
+      }),
+    ]);
+    expect(matrix.cells).toEqual([
+      { row: "GROUND_MARKS", column: "CE_II", count: 1 },
+    ]);
+    expect(matrix.denominator).toBe(1);
+    expectInvariant(matrix);
   });
 });
 
