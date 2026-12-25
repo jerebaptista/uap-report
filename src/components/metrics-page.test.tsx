@@ -740,7 +740,10 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
       screen.getByLabelText(
         copy.hynekMatrixExcluded
           .replace("{count}", "1")
-          .replace("{reasons}", `${copy.hynekMatrixReasons.missingVallee} 1`),
+          .replace(
+            "{reasons}",
+            `${copy.hynekMatrixReasons.missingVallee} 1`,
+          ),
       ),
     ).toBeInTheDocument();
     expect(

@@ -40,11 +40,16 @@ export type EditorialArticleRecord = z.infer<typeof editorialArticleRecordSchema
 // Public wiki article: editorial internals stay off the visitor payload.
 export const publicEditorialArticleSchema = editorialArticleRecordSchema.omit({
   linearIssueIdentifier: true,
+  authorAgent: true,
   approver: true,
   editorialNotes: true,
 });
 
 export type PublicEditorialArticle = z.infer<typeof publicEditorialArticleSchema>;
+
+// Public media: reviewer identity stays off the visitor payload.
+// Zod v4 forbids .omit() on schemas with refinements (mediaAssetRecordSchema).
+export type PublicMediaAsset = Omit<z.infer<typeof mediaAssetRecordSchema>, "reviewedBy">;
 
 // On-demand case page: body, open questions, sources, media, tags and latest article.
 export const caseWikiDetailSchema = metricsCaseRecordSchema.safeExtend({
@@ -59,14 +64,24 @@ export const caseWikiDetailSchema = metricsCaseRecordSchema.safeExtend({
 
 export type CaseWikiDetail = z.infer<typeof caseWikiDetailSchema>;
 
-export type PublicCaseWikiDetail = Omit<CaseWikiDetail, "article"> & {
+export type PublicCaseWikiDetail = Omit<CaseWikiDetail, "article" | "media"> & {
   article: PublicEditorialArticle | null;
+  media: PublicMediaAsset[];
 };
+
+function toPublicMediaAsset(
+  asset: z.infer<typeof mediaAssetRecordSchema>,
+): PublicMediaAsset {
+  const { reviewedBy, ...publicAsset } = asset;
+  void reviewedBy;
+  return publicAsset;
+}
 
 export function toPublicCaseWikiDetail(detail: CaseWikiDetail): PublicCaseWikiDetail {
   return {
     ...detail,
     article:
       detail.article === null ? null : publicEditorialArticleSchema.parse(detail.article),
+    media: detail.media.map(toPublicMediaAsset),
   };
 }

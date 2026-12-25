@@ -4,6 +4,7 @@ import { CityRanking } from "@/components/city-ranking";
 import { DailySeries } from "@/components/daily-series";
 import { DayPeriodReport } from "@/components/day-period-report";
 import { DocumentaryBacking } from "@/components/documentary-backing";
+import { EffectsReport } from "@/components/effects-report";
 import { HistoricalSeries } from "@/components/historical-series";
 import { HourClockReport } from "@/components/hour-clock-report";
 import { HynekReport } from "@/components/hynek-report";
@@ -40,6 +41,8 @@ import {
   aggregateHourOfDay,
   aggregateSeasonality,
   documentaryBackingMatrix,
+  effectHynekMatrix,
+  effectSeries,
   hynekSeries,
   hynekValleeMatrix,
   yearMonthMatrix,
@@ -128,6 +131,14 @@ export async function MetricsPage({
   });
   const hynekBars = hynekSeries(hynekCases);
   const hynekMatrix = hynekValleeMatrix(hynekCases);
+  const effectSeriesCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.effectSeries,
+  });
+  const effectBars = effectSeries(effectSeriesCases);
+  const effectMatrixCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.effectMatrix,
+  });
+  const effectMatrix = effectHynekMatrix(effectMatrixCases);
   const documentaryCases = applyMetricsFilters(cases, parsed.filters, {
     ignoreDimension: ORIGIN_DIMENSIONS.documentaryBacking,
   });
@@ -296,6 +307,16 @@ export async function MetricsPage({
                   series={hynekBars}
                   matrix={hynekMatrix}
                   hynekView={parsed.view.hynekView}
+                  filters={parsed.filters}
+                  view={parsed.view}
+                />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <EffectsReport
+                  series={effectBars}
+                  matrix={effectMatrix}
                   filters={parsed.filters}
                   view={parsed.view}
                 />

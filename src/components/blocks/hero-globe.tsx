@@ -9,7 +9,8 @@ import type { MetricsCase } from "@/domain";
 import { useI18n } from "@/i18n/provider";
 import { casePins } from "@/metrics/geo";
 
-const NO_ARCS: GlobeArc[] = [];
+const EMPTY_ARCS: GlobeArc[] = [];
+const BRAZIL_CENTER: [number, number] = [-14, -52];
 
 function fill(template: string, values: Record<string, string>) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
@@ -81,8 +82,8 @@ export function HeroGlobe({ cases }: { cases: readonly MetricsCase[] }) {
         >
           <Globe
             markers={markers}
-            arcs={NO_ARCS}
-            center={[-14, -52]}
+            arcs={EMPTY_ARCS}
+            center={BRAZIL_CENTER}
             speed={5}
             className="max-w-[min(100%,34rem)]"
             label={fill(copy.heroGlobeLabel, { count: String(pins.length) })}

@@ -256,7 +256,7 @@ export function Globe({
       kick();
     };
     const onMove = (e: PointerEvent) => {
-      if (!drag) return;
+      if (!drag || R <= 0) return;
       const k = 57 / R;
       v.vx = -(e.clientX - drag.x) * k;
       v.vy = (e.clientY - drag.y) * k;
