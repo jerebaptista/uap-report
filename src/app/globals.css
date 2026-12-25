@@ -47,6 +47,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-brand: var(--brand);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -72,6 +73,7 @@
   --popover-foreground: hsl(215 22% 16%);
   --primary: hsl(154 32% 36%);
   --primary-foreground: #ffffff;
+  --brand: hsl(154 32% 36%);
   --secondary: hsl(208 42% 88%);
   --secondary-foreground: hsl(210 38% 20%);
   --muted: hsl(40 14% 94%);
@@ -121,6 +123,7 @@
   --popover-foreground: hsl(40 18% 92%);
   --primary: hsl(156 38% 64%);
   --primary-foreground: #0f1419;
+  --brand: hsl(156 38% 64%);
   --secondary: hsl(208 24% 26%);
   --secondary-foreground: hsl(208 40% 90%);
   --muted: #1c252f;

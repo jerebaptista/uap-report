@@ -112,6 +112,12 @@ export const ptPT: Dictionary = {
     clear: "Limpar pesquisa e filtros",
   },
   metrics: {
+    heroTitle: "Casos no globo",
+    heroDescription:
+      "Cada ponto é a coordenada já registada de um caso da base.",
+    heroMapped: "Casos com coordenada",
+    heroMissing: "Casos sem coordenada",
+    heroGlobeLabel: "Globo com {count} coordenadas registadas dos casos",
     coverageLabel: "Casos na base",
     coverage: "{count} casos lidos, sem filtro de estado.",
     emptyTitle: "Nenhum caso para mostrar",

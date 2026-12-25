@@ -124,6 +124,18 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
       screen.getAllByText(dictionary.metrics.coverage.replace("{count}", "2"))
         .length,
     ).toBeGreaterThan(0);
+    expect(screen.getByText(dictionary.metrics.heroTitle)).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", {
+        name: dictionary.metrics.heroGlobeLabel.replace("{count}", "2"),
+      }),
+    ).toHaveAttribute("data-mapped-count", "2");
+    expect(screen.getByText(dictionary.metrics.heroMissing)).toBeInTheDocument();
+    const hero = screen.getByText(dictionary.metrics.heroTitle);
+    const grid = screen.getByRole("region", { name: dictionary.metrics.gridLabel });
+    expect(
+      hero.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.getByText(dictionary.metrics.historyTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.seasonalityTitle)).toBeInTheDocument();
     expect(screen.getByText(dictionary.metrics.matrixTitle)).toBeInTheDocument();
@@ -377,6 +389,11 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     const copy = getDictionary(locale).metrics;
     const user = userEvent.setup();
 
+    expect(
+      screen.getByRole("img", {
+        name: copy.heroGlobeLabel.replace("{count}", "2"),
+      }),
+    ).toHaveAttribute("data-mapped-count", "2");
     expect(screen.getByText(copy.mapTitle)).toBeInTheDocument();
     const mapCard = screen.getByText(copy.mapTitle).closest("[data-slot='card']");
     expect(mapCard).not.toBeNull();
@@ -628,6 +645,7 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
 
     expect(screen.getByText(copy.emptyTitle)).toBeInTheDocument();
     expect(screen.getByText(copy.emptyDescription)).toBeInTheDocument();
+    expect(screen.queryByText(copy.heroTitle)).not.toBeInTheDocument();
   });
 
   it("shows the read error without treating it as an empty archive", async () => {
@@ -637,6 +655,7 @@ describe.each(locales)("MetricsPage in %s", (locale) => {
     const copy = getDictionary(locale).metrics;
 
     expect(screen.getByText(copy.errorTitle)).toBeInTheDocument();
+    expect(screen.queryByText(copy.heroTitle)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: copy.retry })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: copy.retry })).not.toBeInTheDocument();
     expect(screen.queryByText(copy.emptyTitle)).not.toBeInTheDocument();

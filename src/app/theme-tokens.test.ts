@@ -83,6 +83,11 @@ describe("pastel zen theme tokens", () => {
     }
   });
 
+  it("defines brand in light and dark for the globe accent", () => {
+    expect(light.get("brand")).toBe("hsl(154 32% 36%)");
+    expect(dark.get("brand")).toBe("hsl(156 38% 64%)");
+  });
+
   it("covers the five mesh levels in light and dark", () => {
     for (let i = 0; i <= 4; i++) {
       expect(light.has(`mesh-${i}`)).toBe(true);

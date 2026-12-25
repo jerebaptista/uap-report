@@ -1,3 +1,4 @@
+import { HeroGlobe } from "@/components/blocks/hero-globe";
 import { ChartCard } from "@/components/chart-card";
 import { CityRanking } from "@/components/city-ranking";
 import { DailySeries } from "@/components/daily-series";
@@ -143,6 +144,7 @@ export async function MetricsPage({
         </Card>
       ) : (
         <div className="flex flex-col gap-6">
+          <HeroGlobe cases={cases} />
           <Card>
             <CardHeader>
               <CardTitle>{copy.coverageLabel}</CardTitle>
