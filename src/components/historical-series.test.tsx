@@ -35,7 +35,10 @@ const cases = [
   }),
 ];
 
-function renderSeries(grain: "year" | "decade" = "year") {
+function renderSeries(
+  grain: "year" | "decade" = "year",
+  series: "year" | "decade" | "month" | "day" = grain,
+) {
   const result = aggregateByYearOrDecade(cases, grain);
   return renderWithProviders(
     <TooltipProvider>
@@ -43,7 +46,7 @@ function renderSeries(grain: "year" | "decade" = "year") {
         grain={grain}
         result={result}
         filters={EMPTY_FILTERS}
-        view={{ ...EMPTY_VIEW, series: grain }}
+        view={{ ...EMPTY_VIEW, series }}
       />
     </TooltipProvider>,
     defaultLocale,
@@ -76,5 +79,25 @@ describe("HistoricalSeries", () => {
     expect(replace).toHaveBeenCalledWith("/?decade=1950&series=decade", {
       scroll: false,
     });
+  });
+
+  it("returns a month series URL to the year view when Ano is chosen", async () => {
+    const user = userEvent.setup();
+    const copy = getDictionary(defaultLocale).metrics;
+    renderSeries("year", "month");
+
+    expect(
+      screen.getByRole("radio", { name: copy.series.year }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: copy.series.decade }),
+    ).not.toBeChecked();
+
+    await user.click(screen.getByRole("radio", { name: copy.series.year }));
+    expect(replace).toHaveBeenCalledWith("/", { scroll: false });
+
+    replace.mockReset();
+    await user.click(screen.getByRole("radio", { name: copy.series.decade }));
+    expect(replace).toHaveBeenCalledWith("/?series=decade", { scroll: false });
   });
 });

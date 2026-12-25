@@ -64,6 +64,17 @@ describe("parseMetricsSearch", () => {
     const parsed = parseMetricsSearch("series=pie&geo=heat&hynekView=3d");
     expect(parsed.view).toEqual(EMPTY_VIEW);
   });
+
+  it("rejects prototype keys in uf and region instead of keeping inherited values", () => {
+    const parsed = parseMetricsSearch("uf=constructor&region=constructor&region=__proto__");
+    expect(parsed.filters.uf).toEqual([]);
+    expect(parsed.filters.region).toEqual([]);
+    expect(parsed.rejected).toEqual([
+      { key: "uf", value: "constructor" },
+      { key: "region", value: "constructor" },
+      { key: "region", value: "__proto__" },
+    ]);
+  });
 });
 
 describe("serializeMetricsSearch", () => {
