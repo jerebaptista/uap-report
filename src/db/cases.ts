@@ -105,7 +105,9 @@ const METRICS_CASE_SELECT = {
   datePrecision: true,
   countryCode: true,
   adminLevel1: true,
+  adminLevel2: true,
   ibgeMunicipalityCode: true,
+  placeName: true,
   locationPrecision: true,
   hynekScale: true,
   valleeClassification: true,
@@ -131,7 +133,9 @@ export type MetricsCaseRow = {
   datePrecision: Case["datePrecision"];
   countryCode: string;
   adminLevel1: string | null;
+  adminLevel2: string | null;
   ibgeMunicipalityCode: string | null;
+  placeName: string | null;
   locationPrecision: Case["locationPrecision"];
   hynekScale: Case["hynekScale"];
   valleeClassification: Case["valleeClassification"];
@@ -175,7 +179,9 @@ export function toMetricsCase(
     datePrecision: row.datePrecision,
     countryCode: row.countryCode,
     adminLevel1: row.adminLevel1,
+    adminLevel2: row.adminLevel2,
     ibgeMunicipalityCode: row.ibgeMunicipalityCode,
+    placeName: row.placeName,
     locationPrecision: row.locationPrecision,
     coordinates,
     hynekScale: row.hynekScale,

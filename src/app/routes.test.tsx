@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import AnalyticsPage from "@/app/analytics/page";
 import HomePage from "@/app/page";
 import { InstitutionalPage } from "@/components/institutional-page";
 import { SectionPage } from "@/components/section-page";
+import { metricsCase } from "@/metrics/test-fixture";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { PageKey } from "@/lib/page-metadata";
@@ -12,6 +14,15 @@ import { renderWithProviders } from "@/test-utils";
 let currentLocale: Locale = defaultLocale;
 
 vi.mock("@/db/map-points", () => ({ loadMapPoints: async () => [] }));
+vi.mock("@/db/metrics-cases", () => ({
+  loadMetricsCases: async () => ({
+    cases: [metricsCase({ slug: "minas", adminLevel1: "MG" })],
+    failures: [],
+  }),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: () => undefined }),
+}));
 vi.mock("maplibre-gl", () => ({
   Map: class {
     on() {}
@@ -28,7 +39,7 @@ vi.mock("@/i18n/server", () => ({
   }),
 }));
 
-const sectionKeys: PageKey[] = ["cases", "people", "analytics"];
+const sectionKeys: PageKey[] = ["cases", "people"];
 const institutionalKeys = ["about", "privacy"] as const;
 
 beforeEach(() => {
@@ -53,6 +64,33 @@ describe.each(locales)("route shells in %s", (locale) => {
     const { map } = getDictionary(locale);
     expect(screen.getByRole("region", { name: map.label })).toBeInTheDocument();
     expect(screen.getByText(map.empty.title)).toBeInTheDocument();
+  });
+
+  it("renders the analytics filters from the URL and keeps the view mode", async () => {
+    renderWithProviders(
+      await AnalyticsPage({
+        searchParams: Promise.resolve({ uf: "MG", series: "decade" }),
+      }),
+      locale,
+    );
+    const dictionary = getDictionary(locale);
+    expect(
+      screen.getByRole("heading", { level: 1, name: dictionary.pages.analytics.title }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: dictionary.metrics.chip
+          .replace("{label}", dictionary.metrics.dimensions.uf)
+          .replace("{value}", "MG"),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: `${dictionary.metrics.seriesLabel}: ${dictionary.metrics.series.decade}`,
+        pressed: true,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(dictionary.common.comingSoon)).not.toBeInTheDocument();
   });
 
   it.each(sectionKeys)("renders the %s shell with translated copy", async (key) => {
