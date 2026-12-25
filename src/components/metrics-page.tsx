@@ -1,4 +1,5 @@
 import { ChartCard } from "@/components/chart-card";
+import { CityRanking } from "@/components/city-ranking";
 import { DailySeries } from "@/components/daily-series";
 import { HistoricalSeries } from "@/components/historical-series";
 import { MetricsFilters } from "@/components/metrics-filters";
@@ -33,6 +34,7 @@ import {
   yearMonthMatrix,
   type HistoryGrain,
 } from "@/metrics/aggregate";
+import { cityRanking } from "@/metrics/city-ranking";
 import { applyMetricsFilters, ORIGIN_DIMENSIONS } from "@/metrics/filter";
 import { parseMetricsSearch } from "@/metrics/url";
 
@@ -98,6 +100,10 @@ export async function MetricsPage({
   const mapCases = applyMetricsFilters(cases, parsed.filters, {
     ignoreDimension: ORIGIN_DIMENSIONS.ufSeries,
   });
+  const rankingCases = applyMetricsFilters(cases, parsed.filters, {
+    ignoreDimension: ORIGIN_DIMENSIONS.citySeries,
+  });
+  const ranking = cityRanking(rankingCases);
 
   return (
     <PageShell title={page.title} description={page.description}>
@@ -233,6 +239,15 @@ export async function MetricsPage({
               <div className="md:col-span-2">
                 <UfMapReport
                   cases={mapCases}
+                  filters={parsed.filters}
+                  view={parsed.view}
+                />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <CityRanking
+                  result={ranking}
                   filters={parsed.filters}
                   view={parsed.view}
                 />
