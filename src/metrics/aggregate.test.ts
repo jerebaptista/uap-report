@@ -37,6 +37,10 @@ import {
   beingsSeries,
   objectCountSeries,
   witnessCountSeries,
+  witnessSexSeries,
+  witnessAgeSeries,
+  witnessOccupationSeries,
+  type WitnessProfileRecord,
 } from "./aggregate";
 import { metricsCase } from "./test-fixture";
 
@@ -1183,6 +1187,218 @@ describe("witnessCountSeries", () => {
     expect(result.denominator).toBe(1);
     expect(result.unknownCount).toBe(162);
     expect(result.total).toBe(163);
+    expectInvariant(result);
+  });
+});
+
+function profileWitness(
+  overrides: Partial<WitnessProfileRecord> = {},
+): WitnessProfileRecord {
+  return {
+    sex: null,
+    personSex: "UNKNOWN",
+    ageYears: null,
+    ageBracket: null,
+    occupation: null,
+    redactedAt: null,
+    personRedactedAt: null,
+    ...overrides,
+  };
+}
+
+describe("witnessSexSeries", () => {
+  it("uses witness sex, falls back to person sex, and keeps fixed female and male buckets", () => {
+    const result = witnessSexSeries([
+      profileWitness({ sex: "MALE" }),
+      profileWitness({ sex: "UNKNOWN", personSex: "FEMALE" }),
+      profileWitness({ sex: null, personSex: "MALE" }),
+      profileWitness({ sex: "UNKNOWN", personSex: "UNKNOWN" }),
+    ]);
+
+    expect(result.buckets).toEqual([
+      { key: "female", count: 1 },
+      { key: "male", count: 2 },
+    ]);
+    expect(result.total).toBe(4);
+    expect(result.unknownCount).toBe(1);
+    expect(result.denominator).toBe(3);
+    expect(result.excluded).toEqual([{ reason: "missingSex", count: 1 }]);
+    expectInvariant(result);
+  });
+
+  it("excludes redacted witnesses and redacted people with redactedWitness", () => {
+    const result = witnessSexSeries([
+      profileWitness({
+        sex: "MALE",
+        redactedAt: new Date("2020-01-01T00:00:00.000Z"),
+      }),
+      profileWitness({
+        sex: "FEMALE",
+        personRedactedAt: new Date("2020-01-01T00:00:00.000Z"),
+      }),
+      profileWitness({ sex: "MALE" }),
+    ]);
+
+    expect(result.buckets).toEqual([
+      { key: "female", count: 0 },
+      { key: "male", count: 1 },
+    ]);
+    expect(result.excluded).toEqual([{ reason: "redactedWitness", count: 2 }]);
+    expect(result.unknownCount).toBe(2);
+    expect(result.denominator).toBe(1);
+    expect(result.total).toBe(3);
+    expectInvariant(result);
+  });
+
+  it("keeps the unfiltered production split of three male witnesses", () => {
+    const result = witnessSexSeries([
+      profileWitness({ sex: "MALE" }),
+      profileWitness({ sex: "MALE" }),
+      profileWitness({ sex: "MALE" }),
+    ]);
+
+    expect(result.buckets).toEqual([
+      { key: "female", count: 0 },
+      { key: "male", count: 3 },
+    ]);
+    expect(result.denominator).toBe(3);
+    expect(result.unknownCount).toBe(0);
+    expect(result.total).toBe(3);
+    expectInvariant(result);
+  });
+});
+
+describe("witnessAgeSeries", () => {
+  it("derives closed age brackets from ageYears", () => {
+    const result = witnessAgeSeries([
+      profileWitness({ ageYears: 0 }),
+      profileWitness({ ageYears: 12 }),
+      profileWitness({ ageYears: 13 }),
+      profileWitness({ ageYears: 17 }),
+      profileWitness({ ageYears: 18 }),
+      profileWitness({ ageYears: 29 }),
+      profileWitness({ ageYears: 30 }),
+      profileWitness({ ageYears: 44 }),
+      profileWitness({ ageYears: 45 }),
+      profileWitness({ ageYears: 59 }),
+      profileWitness({ ageYears: 60 }),
+      profileWitness({ ageYears: 91 }),
+    ]);
+
+    expect(result.buckets).toEqual([
+      { key: "0 a 12", count: 2 },
+      { key: "13 a 17", count: 2 },
+      { key: "18 a 29", count: 2 },
+      { key: "30 a 44", count: 2 },
+      { key: "45 a 59", count: 2 },
+      { key: "60 ou mais", count: 2 },
+    ]);
+    expect(result.denominator).toBe(12);
+    expect(result.unknownCount).toBe(0);
+    expectInvariant(result);
+  });
+
+  it("uses a normalized free-text ageBracket when ageYears is missing", () => {
+    const result = witnessAgeSeries([
+      profileWitness({ ageBracket: "  jovem   adulto  " }),
+      profileWitness({ ageYears: 24 }),
+      profileWitness({}),
+    ]);
+
+    expect(result.buckets.find((bucket) => bucket.key === "18 a 29")).toEqual({
+      key: "18 a 29",
+      count: 1,
+    });
+    expect(result.buckets.find((bucket) => bucket.key === "jovem adulto")).toEqual({
+      key: "jovem adulto",
+      count: 1,
+    });
+    expect(result.excluded).toEqual([{ reason: "missingAge", count: 1 }]);
+    expect(result.unknownCount).toBe(1);
+    expect(result.denominator).toBe(2);
+    expect(result.total).toBe(3);
+    expectInvariant(result);
+  });
+
+  it("excludes redacted witnesses from the age recorte", () => {
+    const result = witnessAgeSeries([
+      profileWitness({
+        ageYears: 40,
+        redactedAt: new Date("2020-01-01T00:00:00.000Z"),
+      }),
+      profileWitness({ ageYears: 24 }),
+    ]);
+
+    expect(result.buckets.find((bucket) => bucket.key === "30 a 44")?.count).toBe(0);
+    expect(result.buckets.find((bucket) => bucket.key === "18 a 29")?.count).toBe(1);
+    expect(result.excluded).toEqual([{ reason: "redactedWitness", count: 1 }]);
+    expectInvariant(result);
+  });
+
+  it("keeps the unfiltered production age coverage of one witness in 18 a 29", () => {
+    const result = witnessAgeSeries([
+      profileWitness({ ageYears: 24 }),
+      profileWitness({}),
+      profileWitness({}),
+    ]);
+
+    expect(result.buckets.find((bucket) => bucket.key === "18 a 29")).toEqual({
+      key: "18 a 29",
+      count: 1,
+    });
+    expect(result.unknownCount).toBe(2);
+    expect(result.total).toBe(3);
+    expect(result.denominator).toBe(1);
+    expectInvariant(result);
+  });
+});
+
+describe("witnessOccupationSeries", () => {
+  it("groups occupations case-insensitively and keeps the first spelling", () => {
+    const result = witnessOccupationSeries([
+      profileWitness({ occupation: "  Role   One  " }),
+      profileWitness({ occupation: "role one" }),
+      profileWitness({ occupation: "Role Two" }),
+      profileWitness({ occupation: "   " }),
+      profileWitness({}),
+    ]);
+
+    expect(result.buckets).toEqual([
+      { key: "Role One", count: 2 },
+      { key: "Role Two", count: 1 },
+    ]);
+    expect(result.excluded).toEqual([{ reason: "missingOccupation", count: 2 }]);
+    expect(result.unknownCount).toBe(2);
+    expect(result.denominator).toBe(3);
+    expect(result.total).toBe(5);
+    expectInvariant(result);
+  });
+
+  it("excludes redacted witnesses from the occupation recorte", () => {
+    const result = witnessOccupationSeries([
+      profileWitness({
+        occupation: "Role One",
+        personRedactedAt: new Date("2020-01-01T00:00:00.000Z"),
+      }),
+      profileWitness({ occupation: "Role Two" }),
+    ]);
+
+    expect(result.buckets).toEqual([{ key: "Role Two", count: 1 }]);
+    expect(result.excluded).toEqual([{ reason: "redactedWitness", count: 1 }]);
+    expectInvariant(result);
+  });
+
+  it("keeps the unfiltered production occupation coverage of one recorded occupation", () => {
+    const result = witnessOccupationSeries([
+      profileWitness({ occupation: "Role One" }),
+      profileWitness({}),
+      profileWitness({}),
+    ]);
+
+    expect(result.buckets).toEqual([{ key: "Role One", count: 1 }]);
+    expect(result.unknownCount).toBe(2);
+    expect(result.total).toBe(3);
+    expect(result.denominator).toBe(1);
     expectInvariant(result);
   });
 });

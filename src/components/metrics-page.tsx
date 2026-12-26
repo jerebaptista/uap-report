@@ -14,6 +14,7 @@ import { ObjectsBeingsReport } from "@/components/objects-beings-report";
 import { SeasonalSeries } from "@/components/seasonal-series";
 import { UfMapReport } from "@/components/uf-map-report";
 import { WitnessCountReport } from "@/components/witness-count-report";
+import { WitnessProfileReport } from "@/components/witness-profile-report";
 import { YearMonthMatrix } from "@/components/year-month-matrix";
 import { PageShell } from "@/components/page-shell";
 import { RetryMetricsButton } from "@/components/retry-metrics-button";
@@ -53,7 +54,10 @@ import {
   hynekSeries,
   hynekValleeMatrix,
   objectCountSeries,
+  witnessAgeSeries,
   witnessCountSeries,
+  witnessOccupationSeries,
+  witnessSexSeries,
   yearMonthMatrix,
   type HistoryGrain,
 } from "@/metrics/aggregate";
@@ -176,11 +180,21 @@ export async function MetricsPage({
       objectCount: child?.objectCount ?? 0,
       beingCount: child?.beingCount ?? 0,
       witnessCount: child?.witnesses.length ?? 0,
+      witnesses: child?.witnesses ?? [],
     };
   });
   const objects = objectCountSeries(childRecords);
   const beings = beingsSeries(childRecords);
   const witnesses = witnessCountSeries(childRecords);
+  const profileWitnesses = childRecords.flatMap((record) => record.witnesses);
+  const witnessSex = witnessSexSeries(profileWitnesses);
+  const witnessAge = witnessAgeSeries(profileWitnesses);
+  const witnessOccupation = witnessOccupationSeries(profileWitnesses);
+  const witnessProfileCoverage = {
+    witnesses: profileWitnesses.length,
+    cases: childRecords.filter((record) => record.witnessCount > 0).length,
+    total: filtered.length,
+  };
   const documentaryCases = applyMetricsFilters(cases, parsed.filters, {
     ignoreDimension: ORIGIN_DIMENSIONS.documentaryBacking,
   });
@@ -382,6 +396,16 @@ export async function MetricsPage({
             {casesCount > 0 ? (
               <div className="md:col-span-2">
                 <WitnessCountReport result={witnesses} />
+              </div>
+            ) : null}
+            {casesCount > 0 ? (
+              <div className="md:col-span-2">
+                <WitnessProfileReport
+                  sex={witnessSex}
+                  age={witnessAge}
+                  occupation={witnessOccupation}
+                  coverage={witnessProfileCoverage}
+                />
               </div>
             ) : null}
             {casesCount > 0 ? (

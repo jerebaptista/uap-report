@@ -1,4 +1,4 @@
-import type { MetricsCase } from "@/domain";
+import type { MetricsCase, PersonSex } from "@/domain";
 
 import { metricsCityName } from "./place";
 import { caseUf } from "./regions";
@@ -23,7 +23,11 @@ export type ExclusionReason =
   | "missingEnvironment"
   | "missingObjects"
   | "missingBeings"
-  | "missingWitnesses";
+  | "missingWitnesses"
+  | "missingSex"
+  | "missingAge"
+  | "missingOccupation"
+  | "redactedWitness";
 
 export type ExcludedGroup = {
   reason: ExclusionReason;
@@ -925,6 +929,146 @@ export function witnessCountSeries(
     total,
     denominator: total - unknownCount,
   };
+}
+
+export type WitnessProfileRecord = {
+  sex: PersonSex | null;
+  personSex: PersonSex;
+  ageYears: number | null;
+  ageBracket: string | null;
+  occupation: string | null;
+  redactedAt: Date | null;
+  personRedactedAt: Date | null;
+};
+
+export type WitnessProfileCoverage = {
+  witnesses: number;
+  cases: number;
+  total: number;
+};
+
+export const WITNESS_SEX_ORDER = ["female", "male"] as const;
+
+export const WITNESS_AGE_ORDER = [
+  "0 a 12",
+  "13 a 17",
+  "18 a 29",
+  "30 a 44",
+  "45 a 59",
+  "60 ou mais",
+] as const;
+
+function collapseWhitespace(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function witnessIsRedacted(record: WitnessProfileRecord): boolean {
+  return record.redactedAt !== null || record.personRedactedAt !== null;
+}
+
+function knownSex(value: PersonSex | null): "female" | "male" | null {
+  if (value === "FEMALE") return "female";
+  if (value === "MALE") return "male";
+  return null;
+}
+
+function ageBracketFromYears(ageYears: number): string | null {
+  if (!Number.isInteger(ageYears) || ageYears < 0) return null;
+  if (ageYears <= 12) return "0 a 12";
+  if (ageYears <= 17) return "13 a 17";
+  if (ageYears <= 29) return "18 a 29";
+  if (ageYears <= 44) return "30 a 44";
+  if (ageYears <= 59) return "45 a 59";
+  return "60 ou mais";
+}
+
+function seriesFromWitnesses(
+  records: readonly WitnessProfileRecord[],
+  classify: (
+    record: WitnessProfileRecord,
+  ) => { key: string } | { reason: ExclusionReason },
+  fixedKeys?: readonly string[],
+): SeriesResult {
+  const counts = new Map<string, number>(
+    (fixedKeys ?? []).map((key) => [key, 0]),
+  );
+  const extraKeys: string[] = [];
+  const reasons: Array<ExclusionReason | null> = [];
+  for (const record of records) {
+    const classified = classify(record);
+    if ("reason" in classified) {
+      reasons.push(classified.reason);
+      continue;
+    }
+    reasons.push(null);
+    if (!counts.has(classified.key)) extraKeys.push(classified.key);
+    counts.set(classified.key, (counts.get(classified.key) ?? 0) + 1);
+  }
+  const { unknownCount, excluded } = collectExcluded(reasons);
+  const total = records.length;
+  const reserved = new Set(fixedKeys ?? []);
+  const keys = fixedKeys
+    ? [...fixedKeys, ...extraKeys.filter((key) => !reserved.has(key))]
+    : extraKeys;
+  return {
+    buckets: keys.map((key) => ({ key, count: counts.get(key) ?? 0 })),
+    unknownCount,
+    excluded,
+    total,
+    denominator: total - unknownCount,
+  };
+}
+
+export function witnessSexSeries(
+  records: readonly WitnessProfileRecord[],
+): SeriesResult {
+  return seriesFromWitnesses(
+    records,
+    (record) => {
+      if (witnessIsRedacted(record)) return { reason: "redactedWitness" };
+      const sex = knownSex(record.sex) ?? knownSex(record.personSex);
+      if (sex === null) return { reason: "missingSex" };
+      return { key: sex };
+    },
+    WITNESS_SEX_ORDER,
+  );
+}
+
+export function witnessAgeSeries(
+  records: readonly WitnessProfileRecord[],
+): SeriesResult {
+  return seriesFromWitnesses(
+    records,
+    (record) => {
+      if (witnessIsRedacted(record)) return { reason: "redactedWitness" };
+      if (record.ageYears !== null) {
+        const derived = ageBracketFromYears(record.ageYears);
+        if (derived !== null) return { key: derived };
+      }
+      if (record.ageBracket !== null) {
+        const text = collapseWhitespace(record.ageBracket);
+        if (text !== "") return { key: text };
+      }
+      return { reason: "missingAge" };
+    },
+    WITNESS_AGE_ORDER,
+  );
+}
+
+export function witnessOccupationSeries(
+  records: readonly WitnessProfileRecord[],
+): SeriesResult {
+  const firstSpelling = new Map<string, string>();
+  const result = seriesFromWitnesses(records, (record) => {
+    if (witnessIsRedacted(record)) return { reason: "redactedWitness" };
+    if (record.occupation === null) return { reason: "missingOccupation" };
+    const spelling = collapseWhitespace(record.occupation);
+    if (spelling === "") return { reason: "missingOccupation" };
+    const group = spelling.toLocaleLowerCase("pt");
+    if (!firstSpelling.has(group)) firstSpelling.set(group, spelling);
+    return { key: firstSpelling.get(group) ?? spelling };
+  });
+  return result;
 }
 
 export function beingsSeries(
