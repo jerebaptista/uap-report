@@ -1,21 +1,33 @@
-import { CaseExplorer } from "@/components/case-explorer";
-import { PageShell } from "@/components/page-shell";
-import { loadMapPoints } from "@/db/map-points";
-import { getRequestDictionary } from "@/i18n/server";
+import { Suspense } from "react";
+
+import { MetricsLoading } from "@/components/metrics-loading";
+import { MetricsPage } from "@/components/metrics-page";
 import { getPageMetadata } from "@/lib/page-metadata";
 
 export function generateMetadata() {
   return getPageMetadata("home");
 }
 
-export default async function HomePage() {
-  const { dictionary } = await getRequestDictionary();
-  const page = dictionary.pages.home;
-  const points = await loadMapPoints();
-
+async function MetricsContent({
+  searchParams,
+}: {
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   return (
-    <PageShell title={page.title} description={page.description}>
-      <CaseExplorer points={points} />
-    </PageShell>
+    <MetricsPage
+      searchParams={searchParams ? await searchParams : {}}
+    />
+  );
+}
+
+export default function HomePage(
+  props: {
+    searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
+  } = {},
+) {
+  return (
+    <Suspense fallback={<MetricsLoading />}>
+      <MetricsContent searchParams={props.searchParams} />
+    </Suspense>
   );
 }

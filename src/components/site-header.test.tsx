@@ -57,7 +57,7 @@ describe("SiteHeader", () => {
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Mapa" })).not.toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Métricas" })).not.toHaveAttribute(
       "aria-current",
     );
   });

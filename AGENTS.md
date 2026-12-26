@@ -23,7 +23,7 @@ Cada caso tem um ID único de 4 dígitos, gravado em `cases.case_code`. Exemplo:
 - Caso que ainda não foi pesquisado não tem ID de 4 dígitos. Cite pelo `fenom_id`.
 - Não invente nem reaproveite um ID.
 
-**Situação em 23/12/2026:** o banco já tem `case_code` (com índice único), `fenom_id`, `obsidian_markdown` e `open_questions` em `cases`, e a tabela `editorial_articles`. Nada disso está em `prisma/schema.prisma` nem nas migrations. Antes de usar o ID no código, essa diferença precisa ser resolvida por uma migration revisada.
+No código, o campo é `caseCode` (`prisma/schema.prisma` e `src/domain/case.ts`).
 
 ## Onde fica cada coisa
 
@@ -43,8 +43,16 @@ O caminho é um só: pesquisa, Supabase, sincronização, vault. Correção de c
 ## Regras
 
 1. **Este repositório é público.** Não traga para cá texto de caso, mídia, chave, e-mail, link do Drive nem nada dos repositórios privados.
-2. Toda mídia tem direito de uso pendente (`restricted_pending`) e sem aprovação. O site só mostra mídia aprovada, e só o Henrique aprova.
-3. Um `storage_url` pode ser de imagem (Supabase) ou de documento (Drive). Documento vira link, não imagem na página. O Drive é restrito, então falta decidir como o visitante abre um PDF.
+2. Mídia com direito de uso pendente (`restricted_pending`) aparece no site. Siga a política de mídia, no fim deste arquivo. Não mude a licença nem a aprovação de uma mídia sem o sim do Henrique.
+3. Um `storage_url` pode ser de imagem (Supabase) ou de documento (Drive). Documento vira link, não imagem na página. A pasta do Drive é restrita. Como o visitante abre um PDF: A validar.
 4. O endereço das mídias pode mudar. Leia sempre de `media_assets` e nunca monte o endereço no código.
 5. Não invente dado de caso. O que falta fica como "A validar".
-6. Migration, merge e publicação só com o sim do Henrique.
+6. PR aponta para `develop`. Merge na `main`, migration no banco de produção e publicação só com o sim do Henrique.
+
+## UAP Report: política de mídia (HEN-580)
+
+Decisão editorial (25/12/2026): o UAP Report faz curadoria aberta de conteúdo já público na internet. A prioridade de segurança é impedir escrita, exclusão ou destruição do banco e do Storage, não ocultar mídia.
+
+- Mídias com `restricted_pending` permanecem visíveis na wiki v1.
+- Remoção sob demanda: se o autor reclamar, use `contato@uapreport.app`.
+- Não feche a leitura pública do bucket `case-media` por causa de direito de uso pendente.

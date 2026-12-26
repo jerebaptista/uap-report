@@ -5,7 +5,11 @@ import { defineConfig } from "vitest/config";
 const shared = {
   plugins: [react()],
   resolve: {
-    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Vitest is not the Next.js server graph, so the marker package would throw.
+      "server-only": fileURLToPath(new URL("./node_modules/server-only/empty.js", import.meta.url)),
+    },
   },
 };
 

@@ -19,7 +19,8 @@ jobs:
     # exist inside this job.
     services:
       postgres:
-        image: postgis/postgis:16-3.4
+        # Postgres 17 with PostGIS (production is 17.6). Tag verified on Docker Hub.
+        image: postgis/postgis:17-3.5
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

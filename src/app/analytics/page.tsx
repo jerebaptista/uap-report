@@ -1,10 +1,13 @@
-import { SectionPage } from "@/components/section-page";
-import { getPageMetadata } from "@/lib/page-metadata";
+import { redirect } from "next/navigation";
 
-export function generateMetadata() {
-  return getPageMetadata("analytics");
-}
+import { parseMetricsSearch, serializeMetricsSearch } from "@/metrics/url";
 
-export default function AnalyticsPage() {
-  return <SectionPage pageKey="analytics" />;
+export default async function AnalyticsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const parsed = parseMetricsSearch(await searchParams);
+  const query = serializeMetricsSearch(parsed.filters, parsed.view);
+  redirect(query === "" ? "/" : `/?${query}`);
 }
